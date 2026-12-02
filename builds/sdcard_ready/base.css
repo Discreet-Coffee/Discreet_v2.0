@@ -162,3 +162,41 @@ a[href="/upload.html"] .btn-wide:hover { border-color: var(--border-bright); col
 .delete-btn { margin-left: 10px; color: var(--red); cursor: pointer; letter-spacing: 0.05em; background: none; border: none; width: auto; height: auto; font-size: 13px; box-shadow: none; padding: 0; }
 .apply-btn { margin-left: 10px; color: var(--gold); cursor: pointer; background: none; border: none; width: auto; height: auto; font-size: 13px; box-shadow: none; padding: 0; }
 .apply-btn.active-theme { color: var(--teal); cursor: default; }
+
+/* ── Alerts from the machine (alerts.js) ── */
+.alert-strip {
+  position: sticky; top: 0; z-index: 900;
+  background: var(--red); color: #fff;
+  padding: 8px 12px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em;
+}
+.alert-popup-backdrop {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.alert-popup-backdrop.hidden, .alert-strip.hidden, .alert-message.hidden { display: none; }
+.alert-popup {
+  max-width: 420px; width: 100%;
+  background: var(--bg); color: var(--text);
+  border: 2px solid var(--red); border-radius: 8px;
+  padding: 20px; text-align: center;
+}
+.alert-popup-code { color: var(--red); font-size: 13px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; }
+.alert-popup-title { color: var(--text-bright); font-size: 20px; margin: 8px 0 12px; }
+.alert-popup-advice { font-size: 14px; line-height: 1.5; }
+.alert-popup-note { color: var(--red); font-size: 13px; margin-top: 10px; }
+.alert-popup-note:empty { display: none; }
+button.alert-popup-ok {
+  width: auto; height: auto; border-radius: 4px; margin: 18px 0 0;
+  padding: 10px 40px; font-size: 16px;
+  background: var(--red); color: #fff; border: none;
+}
+.alert-message {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 950;
+  max-width: calc(100% - 32px); width: max-content;
+  background: var(--bg); color: var(--text-bright);
+  border: 2px solid var(--teal); border-radius: 8px;
+  padding: 10px 18px; font-size: 14px;
+}
+.alert-message.heads-up { border-color: var(--gold); }
+.alert-message.good-news { border-color: var(--teal); }

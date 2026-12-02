@@ -32,6 +32,7 @@ const api = (() => {
     limits: () => request('GET', '/api/limits'),
     calibrate: (knownWeightG) => request('POST', '/api/calibrate', { knownWeightG }),
     calibration: () => request('GET', '/api/calibration'),
+    alerts: () => request('GET', '/api/alerts'),
     files: () => request('GET', '/api/files'),
     deleteFile: (name) => request('DELETE', '/api/files?name=' + encodeURIComponent(name)),
     currentTheme: () => request('GET', '/api/themes/current'),
