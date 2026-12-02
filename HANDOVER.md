@@ -67,6 +67,7 @@ The whole machine firmware has been rewritten: 43 source files (about 4,300 line
 | Alerts on the screen and web page (2026-12-02) | Yes | New address `/api/alerts`. Errors: pop-up with OK, then a red strip while still active. Heads-ups and good news: shown 3 s, no button. Dismissing only affects that display. Beeps unchanged |
 | Screen update scope (2026-12-02) | New addresses + alerts only | Calibrate screen and matched limits later. Then `web_legacy.cpp` is removed once the updated screen is checked on the machine |
 | Prototype quirks (2026-12-02) | Decide later | The five quirks in section 5 stay for now |
+| E1 limit (2026-12-02) | Fix | A flush with no portafilter read 0.7 to 1.2 bar on the machine, so the old 0.5 bar limit never triggered. The limit is now 1.8 bar, or half the target for that part of the shot if lower (`kNoPressureBelowBar`, `kNoPressureTargetFraction`) |
 
 ## 5. Where behaviour differs from the prototype
 
@@ -78,7 +79,7 @@ These are the only intended differences. Everything else was compared against th
    - The shot clock starts when the pump starts.
    - No weight stop in the first 5 seconds of pumping; the weight must stay near zero for the first 3 seconds; a weight climbing faster than 3 g plus 10 g per second, or falling more than 5 g below its peak, is not believed (H3); 3 readings in a row at or over target are needed.
    - The Bluetooth scale keeps the prototype's behaviour exactly.
-3. **Faults:** pressure stuck at the top, no pressure, no temperature reading, heater not heating, 90 second shot limit (these end the shot or switch the heater off).
+3. **Faults:** pressure stuck at the top, no pressure, no temperature reading, heater not heating, 90 second shot limit (these end the shot or switch the heater off). E1 counts as "no pressure" under 1.8 bar, or half the target for that part of the shot if lower (changed from 0.5 bar on 2026-12-02, approved). The `shot_vs_prototype` comparison keeps its random pressures at 2 bar or more, so it compares the pump and valve logic and leaves E1 to `shot_new_features`.
 4. **Beeps:** a new, non-blocking beep language. The old beeps no longer sound.
 5. **Settings:**
    - The file now always holds every setting, with new key names.
@@ -152,7 +153,7 @@ Built with ESP32 core 2.0.17 and the prototype's libraries: flash 1,193,853 byte
 - **Compiling for the board.** The Bluetooth (NimBLE), update (ArduinoOTA), web server upload and streaming, mDNS and HX711 code was checked only against stand-ins. Expect to fix small compile differences.
 - **Memory.** Task stack sizes and heap use are unchanged from the prototype but unmeasured with the new code.
 - **Loop speed.** The brew-off debounce counts loop passes. Check the serial line `Loop: N passes/s` (every 10 s) against the prototype. If the new loop is much faster, raise `kBrewSwitchOffPasses`.
-- **E1 and group flushes.** Running the pump with no portafilter builds no pressure and will stop the flush with E1 after 4 seconds.
+- **E1 and group flushes.** Running the pump with no portafilter stops the flush with E1 after 4 seconds (on purpose). With no portafilter the shower screen still reads about 1 bar, so the limit is 1.8 bar, or half the target if lower. Check a real shot is never stopped by it.
 - **The 170 °C limit** sits above the 165 °C steam thermostat. The thermostat acts first. A steam target of 150 plus an offset of 15 is 165.
 - **The tuning numbers** (config.h, marked TUNE): hold times, 5 s lockout, 3 s zero window, flow limit, 3 readings, fault thresholds, beep timings.
 - **SD card rename.** The safe save relies on rename working on your card.

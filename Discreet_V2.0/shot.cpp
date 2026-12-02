@@ -106,9 +106,15 @@ void endShot() {
 }
 
 // E1: the pump has been at half power or more for a while and no pressure has built.
-void watchForNoPressure(uint32_t nowMs, double pressureBar) {
+// "No pressure" means under kNoPressureBelowBar, but never more than a fraction of
+// the pressure this part of the shot is aiming for, so a gentle pre-infusion (1 or
+// 2 bar) is not mistaken for no pressure. (With no portafilter the shower screen
+// still reads about 1 bar, which is why the limit is above that.)
+void watchForNoPressure(uint32_t nowMs, double pressureBar, double phaseTargetBar) {
   const bool pumping = s_state != ShotState::kBloom && pump::power() >= config::kNoPressurePumpMin;
-  if (pumping && pressureBar < config::kNoPressureBelowBar) {
+  double limitBar = phaseTargetBar * config::kNoPressureTargetFraction;
+  if (limitBar > config::kNoPressureBelowBar) limitBar = config::kNoPressureBelowBar;
+  if (pumping && pressureBar < limitBar) {
     if (s_noPressureSinceMs == 0) s_noPressureSinceMs = nowMs ? nowMs : 1;
     else if (nowMs - s_noPressureSinceMs >= config::kNoPressureMs) abortShot(FaultCode::kNoPressure, nowMs);
   } else {
@@ -155,7 +161,9 @@ void runPhases(uint32_t nowMs) {
     }
   }
 
-  watchForNoPressure(nowMs, pressureBar);
+  const double phaseTargetBar = (s_state == ShotState::kPreinfusion) ? live.preinfusionPressureBar
+                                                                     : live.extractionPressureBar;
+  watchForNoPressure(nowMs, pressureBar, phaseTargetBar);
 }
 
 }  // namespace

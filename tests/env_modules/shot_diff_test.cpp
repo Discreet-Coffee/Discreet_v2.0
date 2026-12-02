@@ -82,7 +82,9 @@ int main() {
       bool bleOn = kind != 2; o.scaleConnected = bleOn; shots++; reachedThisShot = false;
       for (long ms = 0; ms < onMs + offMs; ms++) {
         fakeNow()++; unsigned long now = fakeNow(); bool brewOn = ms < onMs;
-        if (ms % 9 == 0) p += ((rand() % 61) - 30) / 100.0; if (p < 1) p = 1; if (p > 12) p = 12; raw = (int)(p / 12.0 * 4095); analogValues()[pins::kPressureSensor] = raw;
+        // pressure never below 2 bar: E1 (no pressure, a V2-only fault the prototype does not have, limit
+        // at most 1.8 bar since 2026-12-02) is tested in shot_test, not compared here
+        if (ms % 9 == 0) p += ((rand() % 61) - 30) / 100.0; if (p < 2) p = 2; if (p > 12) p = 12; raw = (int)(p / 12.0 * 4095); analogValues()[pins::kPressureSensor] = raw;
         bool connected = bleOn && !(kind == 3 && ms > lostAt);
         w = (kind == 1 && ms < 2000) ? 2.5 : (ms < flowStart ? 0.0 : (ms - flowStart) * flow / 1000.0);
         float bw = connected ? (float)w : 0.0f; if (!bleOn) bw = 0;

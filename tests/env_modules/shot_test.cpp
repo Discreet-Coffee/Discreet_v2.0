@@ -56,13 +56,23 @@ int main() {
   printf("E1 no pressure:\n");
   { freshShot(); fakeLoadCellValid(false); g_switchOn = true; setPressure(0.2); settings::fakeLive().preinfusionS = 0;
     run(3500); CHECK(!faults::isActive(FaultCode::kNoPressure) && shot::state() != ShotState::kAborted, "no error before 4 seconds");
-    run(1000); CHECK(faults::isActive(FaultCode::kNoPressure) && shot::state() == ShotState::kAborted && pump::power() == 0 && DimHistory::last() == 0, "pump at full, pressure under 0.5 bar for 4 s: E1, shot aborted, pump off");
+    run(1000); CHECK(faults::isActive(FaultCode::kNoPressure) && shot::state() == ShotState::kAborted && pump::power() == 0 && DimHistory::last() == 0, "pump at full, pressure under the limit for 4 s: E1, shot aborted, pump off");
     CHECK(!valve::isReleased(), "E1 does not fire the valve");
     g_switchOn = false; run(200); CHECK(!faults::isActive(FaultCode::kNoPressure) && shot::state() == ShotState::kIdle, "E1 clears when the brew switch goes off"); }
   { freshShot(); fakeLoadCellValid(false); g_switchOn = true; setPressure(0.2); settings::fakeLive().preinfusionS = 0; run(3000); setPressure(6.0); run(2000);
     CHECK(!faults::isActive(FaultCode::kNoPressure), "pressure building in time: no error"); g_switchOn = false; run(200); }
   { freshShot(); fakeLoadCellValid(false); g_switchOn = true; setPressure(0.2); settings::fakeLive().preinfusionS = 20; settings::fakeLive().preinfusionPressureBar = 3; run(5000);
     CHECK(faults::isActive(FaultCode::kNoPressure), "pre-infusion also counts (pump at full while pressure builds)"); g_switchOn = false; run(200); }
+  // A flush with no portafilter: the shower screen still reads about 1.2 bar (measured on the machine)
+  { freshShot(); fakeLoadCellValid(false); g_switchOn = true; setPressure(1.2); settings::fakeLive().preinfusionS = 0; settings::fakeLive().extractionPressureBar = 9;
+    run(3500); CHECK(!faults::isActive(FaultCode::kNoPressure), "flush, straight to extraction: no error before 4 s");
+    run(1000); CHECK(faults::isActive(FaultCode::kNoPressure) && shot::state() == ShotState::kAborted, "flush at 1.2 bar against a 9 bar target: E1 after 4 s (limit 1.8 bar)"); g_switchOn = false; run(200); }
+  { freshShot(); fakeLoadCellValid(false); g_switchOn = true; setPressure(1.2); settings::fakeLive().preinfusionS = 20; settings::fakeLive().preinfusionPressureBar = 3; run(5000);
+    CHECK(faults::isActive(FaultCode::kNoPressure), "flush during a 3 bar pre-infusion: E1 (limit 1.5 bar)"); g_switchOn = false; run(200); }
+  { freshShot(); fakeLoadCellValid(false); g_switchOn = true; setPressure(0.8); settings::fakeLive().preinfusionS = 20; settings::fakeLive().preinfusionPressureBar = 1; run(8000);
+    CHECK(!faults::isActive(FaultCode::kNoPressure) && shot::state() == ShotState::kPreinfusion, "gentle 1 bar pre-infusion holding 0.8 bar: no E1 (limit 0.5 bar)"); g_switchOn = false; run(200); }
+  { freshShot(); fakeLoadCellValid(false); g_switchOn = true; setPressure(1.2); settings::fakeLive().preinfusionS = 20; settings::fakeLive().preinfusionPressureBar = 2; run(8000);
+    CHECK(!faults::isActive(FaultCode::kNoPressure), "2 bar pre-infusion at 1.2 bar: no E1 (limit 1.0 bar)"); g_switchOn = false; run(200); }
 
   printf("E2 pressure sensor fault during a shot:\n");
   { freshShot(); fakeLoadCellValid(false); g_switchOn = true; run(1000); faults::raise(FaultCode::kPressureSensor); run(50);

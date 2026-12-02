@@ -157,11 +157,15 @@ constexpr uint32_t kCalibrationTimeoutMs  = 5000;
 //  10. Faults and heads-ups (thresholds for the codes in the beep document)
 // ---------------------------------------------------------------------------
 // E1 no pressure: pump at or above this power, for this long, with pressure
-// under the minimum. NOTE: rinsing the group with no portafilter in place can
-// trigger this, because no pressure builds.
+// under the limit. The limit is kNoPressureBelowBar, or kNoPressureTargetFraction
+// of the target for that part of the shot if that is lower (3 bar pre-infusion
+// -> 1.5 bar, 9 bar extraction -> 1.8 bar, 1 bar pre-infusion -> 0.5 bar).
+// Rinsing the group with no portafilter triggers it on purpose (Skorch's decision):
+// measured on the machine 2026-12-02, a flush reads 0.7 to 1.2 bar at full pump.
 constexpr uint8_t  kNoPressurePumpMin     = 128;
 constexpr uint32_t kNoPressureMs          = 4000;
-constexpr float    kNoPressureBelowBar    = 0.5f;
+constexpr float    kNoPressureBelowBar    = 1.8f;   // TUNE. Was 0.5, which a flush never got under
+constexpr float    kNoPressureTargetFraction = 0.5f; // TUNE
 
 // E2 pressure sensor stuck at the top of its scale.
 constexpr float    kSensorStuckHighCount  = 4090;
