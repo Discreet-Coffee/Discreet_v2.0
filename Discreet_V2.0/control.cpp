@@ -68,23 +68,6 @@ const CommandName kCommands[] = {
     {"pumpResume", Command::kPumpResume},
     {"tare", Command::kTare},
 };
-// the prototype's names for the same things (the old /adjust?var= addresses)
-const ParameterName kLegacyParameters[] = {
-    {"preinftime", Parameter::kPreinfusionS},
-    {"bloomtime", Parameter::kBloomS},
-    {"setpoint", Parameter::kBrewTempC},
-    {"pressuresetpoint", Parameter::kExtractionPressureBar},
-    {"prepressure", Parameter::kPreinfusionPressureBar},
-    {"targetweight", Parameter::kTargetWeightG},
-    {"weightoffset", Parameter::kWeightOffsetG},
-};
-const CommandName kLegacyCommands[] = {
-    {"steam", Command::kSteamOn},
-    {"stopsteam", Command::kSteamOff},
-    {"Pause", Command::kPumpPause},
-    {"Resume", Command::kPumpResume},
-    {"tare", Command::kTare},
-};
 }  // namespace
 
 bool parseParameter(const char* name, Parameter* out) {
@@ -99,17 +82,6 @@ bool parseCommand(const char* name, Command* out) {
   if (name == nullptr) return false;
   for (const CommandName& c : kCommands) {
     if (strcmp(name, c.name) == 0) { *out = c.command; return true; }
-  }
-  return false;
-}
-
-bool parseLegacyAdjust(const char* name, Parameter* parameterOut, Command* commandOut, bool* isCommand) {
-  if (name == nullptr) return false;
-  for (const ParameterName& p : kLegacyParameters) {
-    if (strcmp(name, p.name) == 0) { *parameterOut = p.parameter; *isCommand = false; return true; }
-  }
-  for (const CommandName& c : kLegacyCommands) {
-    if (strcmp(name, c.name) == 0) { *commandOut = c.command; *isCommand = true; return true; }
   }
   return false;
 }

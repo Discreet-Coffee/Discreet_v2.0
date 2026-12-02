@@ -6,7 +6,6 @@
 #include "config.h"
 #include "web_api.h"
 #include "web_files.h"
-#include "web_legacy.h"
 
 namespace web_server {
 
@@ -17,7 +16,6 @@ WebServer s_server(config::kHttpPort);
 void begin() {
   web_files::registerRoutes(s_server);
   web_api::registerRoutes(s_server);
-  web_legacy::registerRoutes(s_server);
   s_server.onNotFound([]() { web_files::serveRequestedFile(s_server); });
   s_server.begin();
   Serial.println("HTTP server started.");

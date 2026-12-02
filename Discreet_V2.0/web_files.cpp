@@ -228,14 +228,10 @@ void registerRoutes(WebServer& server) {
   server.on("/upload", HTTP_POST, [&server]() { handleUploadDone(server); }, [&server]() { handleUploadData(server); });
   server.on("/api/files/upload", HTTP_POST, [&server]() { handleUploadDone(server); }, [&server]() { handleUploadData(server); });
 
-  server.on("/listFiles", HTTP_GET, [&server]() { handleList(server); });
   server.on("/api/files", HTTP_GET, [&server]() { handleList(server); });
-  server.on("/delete", HTTP_GET, [&server]() { handleDelete(server); });
   server.on("/api/files", HTTP_DELETE, [&server]() { handleDelete(server); });
 
-  server.on("/applyTheme", HTTP_GET, [&server]() { handleApplyTheme(server); });
   server.on("/api/themes/apply", HTTP_POST, [&server]() { handleApplyTheme(server); });
-  server.on("/getCurrentTheme", HTTP_GET, [&server]() { handleCurrentTheme(server); });
   server.on("/api/themes/current", HTTP_GET, [&server]() { handleCurrentTheme(server); });
 }
 

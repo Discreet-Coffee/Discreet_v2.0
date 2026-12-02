@@ -16,67 +16,21 @@
 #include "shot.h"
 #include "temperature.h"
 #include "web_api.h"
-#include "web_legacy.h"
 namespace settings { Settings& fakeActive(); LiveSettings& fakeLive(); }
 void fakeLoadCellSample(float); void fakeLoadCellValid(bool); void fakeLoadCellReset(); void fakeBle(bool, float);
 std::vector<AlertEvent>& fakeAlertEvents();
 static int failures = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s  (line %d)\n", msg, __LINE__); failures++; } } while (0)
 
-// ---- the prototype's data feed code, copied as it was, driven by the same numbers ----
-static String oldGetValues(double setpoint, double offset, int preinftime, int bloomtime, double currentPressure, int pumppower, int pressuresetpoint, int actime, double input,
-                           double Kp, double Ki, double Kd, double steamSetpoint, bool scaleConnected, float scaleWeight, bool loadCellValid, float loadCellWeight, double targetWeight, double weightOffset, int PrePressureSetpoint) {
-  String brewTemp;
-  StaticJsonDocument<1024> doc;        // 512 on the 32 bit ESP32; this computer's pointers are twice the size, so it needs more room for the same values
-  doc["setpoint"] = int(setpoint - offset); doc["preinftime"] = preinftime; doc["bloomtime"] = bloomtime; doc["pressure"] = currentPressure; doc["pumppower"] = pumppower;
-  doc["pressuresetpoint"] = int(pressuresetpoint); doc["actime"] = actime; doc["temp"] = input - offset; doc["Kp"] = Kp; doc["Ki"] = Ki; doc["Kd"] = Kd;
-  doc["brewTemp"] = brewTemp; doc["steamSetpoint"] = steamSetpoint;
-  if (scaleConnected) { doc["weight"] = scaleWeight; doc["scaleOn"] = true; } else if (loadCellValid) { doc["weight"] = loadCellWeight; doc["scaleOn"] = true; } else { doc["weight"] = 0; doc["scaleOn"] = false; }
-  doc["targetweight"] = targetWeight; doc["weightoffset"] = weightOffset; doc["prepressure"] = PrePressureSetpoint;
-  String response; serializeJson(doc, response); return response; }
-static String oldTemp(double input, double offset, double setpoint, double currentPressure) { StaticJsonDocument<128> doc; doc["temp"] = input - offset; doc["setpoint"] = setpoint - offset; doc["pressure"] = currentPressure; String r; serializeJson(doc, r); return r; }
-static String oldPressure(double p) { char t[24]; snprintf(t, sizeof t, "%.2f", p); return t; }
-
 int main() {
   settings::load(); temperature::begin(); pump::begin(); pressure::begin(); shot::begin(); faults::begin();
-  srand(4242); uint32_t T = 9000000;
 
-  printf("Old data feed against the new one (random machine states):\n");
-  { long same = 0, diff = 0; bool shown = false;
-    for (int i = 0; i < 4000; i++) {
-      Settings& a = settings::fakeActive(); LiveSettings& l = settings::fakeLive();
-      float kps[] = {75, 48, 0.1f, 3.5f, 199.9f, 500}; a.pidKp = kps[rand() % 6]; a.pidKi = (rand() % 2000) / 10.0f; a.pidKd = (float)(rand() % 200);
-      a.tempOffsetC = (float)(rand() % 16); a.steamTempC = (float)(120 + rand() % 31); a.brewTempC = (float)(10 + rand() % 87); a.targetWeightG = (float)(rand() % 101); a.weightOffsetG = (float)(rand() % 21);
-      l.preinfusionS = rand() % 21; l.bloomS = rand() % 21; l.extractionPressureBar = 3 + rand() % 11; l.preinfusionPressureBar = 1 + rand() % 9;
-      temperature::begin(); ThermoFake::value() = 20.0 + (rand() % 14000) / 100.0; PidFake::forced() = 0; T += 300; fakeNow() = T; temperature::update(T);
-      if (rand() % 3 == 0) temperature::steam(true); if (rand() % 3 == 0) temperature::adjustBrewTarget((rand() % 40) - 20);
-      pump::startAt(3 + rand() % 11); if (rand() % 2) pump::boost();
-      analogValues()[pins::kPressureSensor] = rand() % 4096; pressure::begin(); pressure::update(true, T + 100); pressure::update(true, T + 200);
-      int kind = rand() % 3; float w = (rand() % 6000) / 100.0f - 5.0f; fakeLoadCellReset(); fakeBle(false, 0);
-      if (kind == 0) fakeBle(true, w); else if (kind == 1) { fakeLoadCellSample(w); } else fakeLoadCellValid(false);
-      double off = a.tempOffsetC; double input = temperature::sensorC(); double setpoint = temperature::targetSensorC();
-      float scaleWeight = (kind == 0) ? w : 0; float lcW = (kind == 1) ? w : 0;
-      String oldJ = oldGetValues(setpoint, off, l.preinfusionS, l.bloomS, pressure::bar(), pump::power(), l.extractionPressureBar, (int)shot::shotSeconds(), input, a.pidKp, a.pidKi, a.pidKd, a.steamTempC + off,
-                                 kind == 0, scaleWeight, kind == 1, lcW, a.targetWeightG, a.weightOffsetG, l.preinfusionPressureBar);
-      String newJ = web_legacy::valuesJson();
-      if (oldJ == newJ) same++; else { diff++; if (!shown) { shown = true; printf("first difference:\n  old %s\n  new %s\n", oldJ.c_str(), newJ.c_str()); } }
-      CHECK(web_legacy::tempJson() == oldTemp(input, off, setpoint, pressure::bar()), "/temp identical");
-      CHECK(web_legacy::pressureText() == oldPressure(pressure::bar()), "/pressure identical");
-      fakeLoadCellValid(true);
-    }
-    CHECK(diff == 0, "/getValues identical to the prototype's"); printf("  %ld states compared, %ld differences\n", same + diff, diff); }
-  settings::load(); fakeLoadCellReset(); fakeBle(false, 0);
-
-  WebServer server; web_legacy::registerRoutes(server); web_api::registerRoutes(server);
-  printf("Old addresses (touchscreen):\n");
-  { auto r = server.request(HTTP_GET, "/getValues"); DynamicJsonDocument d(1024); CHECK(r.code == 200 && r.type == "application/json" && !deserializeJson(d, r.body) && d.containsKey("targetweight") && d.containsKey("prepressure") && d.containsKey("scaleOn"), "/getValues answers with the old names");
-    auto a = server.request(HTTP_GET, "/adjust", {{"var", "targetweight"}, {"val", "-6"}}); CHECK(a.code == 200 && a.body == "OK" && settings::active().targetWeightG == 30, "/adjust?var=targetweight&val=-6 -> 30");
-    server.request(HTTP_GET, "/adjust", {{"var", "preinftime"}, {"val", "2"}}); CHECK(settings::live().preinfusionS == 10, "/adjust preinftime");
-    server.request(HTTP_GET, "/adjust", {{"var", "steam"}, {"val", "0"}}); CHECK(temperature::steamMode(), "/adjust steam"); server.request(HTTP_GET, "/adjust", {{"var", "stopsteam"}}); CHECK(!temperature::steamMode(), "/adjust stopsteam");
-    a = server.request(HTTP_GET, "/adjust", {{"var", "nonsense"}, {"val", "5"}}); CHECK(a.code == 200 && a.body == "OK", "unknown variable: still answers OK, does nothing");
-    a = server.request(HTTP_POST, "/adjust", {{"var", "bloomtime"}, {"val", "1"}}); CHECK(a.code == 200 && settings::live().bloomS == 1, "/adjust answers any method");
-    a = server.request(HTTP_GET, "/adjust", {{"var", "bloomtime"}, {"val", "abc"}}); CHECK(a.code == 200 && settings::live().bloomS == 1, "a non-numeric val counts as 0");
-    CHECK(server.request(HTTP_GET, "/getConfig").code == 500 || server.request(HTTP_GET, "/getConfig").code == 200, "/getConfig answers"); }
+  WebServer server; web_api::registerRoutes(server);
+  printf("Old (version 1) addresses are gone (removed 2026-12-02):\n");
+  { const char* old[] = {"/getValues", "/temp", "/pressure", "/adjust", "/getConfig", "/saveConfig"};
+    for (auto path : old) CHECK(!server.hasRoute(path, HTTP_GET) && !server.hasRoute(path, HTTP_POST), path); }
+  { auto a = server.request(HTTP_POST, "/api/adjust", {}, "{\"parameter\":\"targetWeightG\",\"delta\":-6}"); CHECK(a.code == 200 && settings::active().targetWeightG == 30, "/api/adjust targetWeightG -6 -> 30");
+    a = server.request(HTTP_POST, "/api/adjust", {}, "{\"parameter\":\"preinfusionS\",\"delta\":2}"); CHECK(a.code == 200 && settings::live().preinfusionS == 10, "/api/adjust preinfusionS +2 -> 10"); }
 
   printf("Standard interface:\n");
   { auto r = server.request(HTTP_GET, "/api/status"); DynamicJsonDocument d(2048);

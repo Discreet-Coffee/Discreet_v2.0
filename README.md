@@ -99,14 +99,16 @@ and ArduinoJson 6.21.5). They run the firmware logic against stand-ins for the h
 
 ## Web addresses
 
-New interface (changes use POST with a JSON body): `GET /api/status`, `POST /api/adjust`,
+All changes use POST with a JSON body: `GET /api/status`, `POST /api/adjust`,
 `POST /api/command`, `GET`/`POST /api/config`, `GET /api/limits`, `POST /api/calibrate`,
 `GET /api/calibration`, `GET /api/alerts`, `GET /api/files`, `DELETE /api/files?name=`, `POST /upload`,
 `POST /api/themes/apply?name=`, `GET /api/themes/current`.
 
-The version 1 addresses still work for the touchscreen: `/getValues`,
-`/adjust?var=&val=`, `/getConfig`, `/saveConfig`, `/temp`, `/pressure`, `/listFiles`,
-`/delete`, `/applyTheme`, `/getCurrentTheme`.
+**Upgrading from version 1:** the version 1 addresses (`/getValues`, `/adjust?var=`,
+`/getConfig`, `/saveConfig`, ...) were removed. Update the touchscreen
+([Screen_Discreet](https://github.com/Discreet-Coffee/Screen_Discreet)) and the SD card
+pages (`builds/sdcard_ready/`) at the same time as the machine, or they will not connect.
+A version 1 `config.json` is still read as it is.
 
 ---
 

@@ -26,7 +26,7 @@ The whole machine firmware has been rewritten: 43 source files (about 4,300 line
 | The machine | `temperature`, `pressure`, `pump`, `valve` | Heater and PID, pressure sensor, pump dimmer, release valve relay |
 | Weighing | `load_cell`, `ble_scale`, `scale` | The two scales, and the rules for trusting them |
 | The shot | `shot`, `control`, `machine_status` | Pre-infusion, bloom, extraction, weight stop. Commands from the buttons. One snapshot of the whole machine |
-| Network | `network`, `web_server`, `web_api`, `web_files`, `web_legacy` | Wi-Fi and updates, the standard interface, files and themes, and the old addresses for the touchscreen |
+| Network | `network`, `web_server`, `web_api`, `web_files` | Wi-Fi and updates, the standard interface (also used by the touchscreen), files and themes |
 
 **Naming standard:** files `lower_snake_case`; types `PascalCase`; functions and variables `camelCase`; constants `kPascalCase`; units in names (`Ms`, `C`, `Bar`, `G`); one namespace per module (`pressure::bar()`); JSON names `camelCase`.
 
@@ -36,7 +36,7 @@ The whole machine firmware has been rewritten: 43 source files (about 4,300 line
 2. Use the **same libraries as the prototype**: ArduinoJson (tested with 6.21.5; the code uses the version 6 calls), DimmableLight (`dimmable_light.h`), MAX6675 (`max6675.h`), PID\_v1, NimBLE-Arduino 2.x (the code uses `NimBLEScanCallbacks`), HX711 (Bogdan Necula). The Wi-Fi, WebServer, SD, SPI, ArduinoOTA and ESPmDNS libraries come with the ESP32 board package.
 3. Choose a partition scheme with **two app slots** (updates over Wi-Fi need it).
 4. Copy the contents of `sdcard/` to the card, **keeping your own** `chart.js`, `gauge.min.js`, `wall.png` and any extra themes. Your old `config.json` is read as it is (old key names accepted) and is rewritten with the new names on the first save.
-5. Your existing web pages also still work, because the old addresses are kept.
+5. Version 1 web pages and the version 1 touchscreen firmware do not work with V2: the old addresses were removed on 2026-12-02. Use the pages in `sdcard/` and the updated touchscreen.
 
 ## 4. Decisions you made (and how they were applied)
 
@@ -67,6 +67,7 @@ The whole machine firmware has been rewritten: 43 source files (about 4,300 line
 | Alerts on the screen and web page (2026-12-02) | Yes | New address `/api/alerts`. Errors: pop-up with OK, then a red strip while still active. Heads-ups and good news: shown 3 s, no button. Dismissing only affects that display. Beeps unchanged |
 | Screen update scope (2026-12-02) | New addresses + alerts only | Calibrate screen and matched limits later. Then `web_legacy.cpp` is removed once the updated screen is checked on the machine |
 | Prototype quirks (2026-12-02) | Decide later | The five quirks in section 5 stay for now |
+| Old web addresses (2026-12-02) | Remove | After Skorch checked the updated touchscreen on the machine: `web_legacy.cpp` and the old file and theme routes are gone. Builders update the screen and SD card pages with the machine |
 | E1 limit (2026-12-02) | Fix | A flush with no portafilter read 0.7 to 1.2 bar on the machine, so the old 0.5 bar limit never triggered. The limit is now 1.8 bar, or half the target for that part of the shot if lower (`kNoPressureBelowBar`, `kNoPressureTargetFraction`) |
 
 ## 5. Where behaviour differs from the prototype
@@ -94,6 +95,7 @@ These are the only intended differences. Everything else was compared against th
    - The heater output is driven off at the very start of `setup()`, right after the valve relay. In the prototype it floated until after Wi-Fi connected (up to about 24 s).
    - When a Wi-Fi update starts, the heater and pump are switched off (`ArduinoOTA.onStart`), because the main loop does not run during the update. If the update fails, the loop resumes and the controls take over again.
    - Uploads are refused while the brew switch is on: the connection is dropped at once, so the upload cannot stop the loop during a shot. Uploads work as before otherwise.
+10. **Version 1 web addresses removed (2026-12-02):** `/getValues`, `/adjust?var=`, `/getConfig`, `/saveConfig`, `/temp`, `/pressure` and the old file and theme routes are gone. The touchscreen and the pages use `/api/...`. A version 1 `config.json` is still read.
 
 **Prototype quirks kept on purpose:** adjusting the brew temperature while steaming drops the target into the brew range; the pump power shown still follows the pre-infusion and extraction pressure buttons; the shown pump power stays at its last value between shots; Pause is overwritten by the control loop during a shot.
 
@@ -121,7 +123,7 @@ Run `tests/run_all.sh`. The tests use stand-ins for the Arduino libraries, so th
 | --- | --- |
 | `shot_vs_prototype` | The prototype's loop was copied into the test and run side by side with the new shot code: 889 random shots, **22,299,092 loop passes, 0 differences** (pump brightness, pump power, pressure, valve, shot timer, weight stop, brew-off detection). 100 shots were stopped by weight |
 | `valve_pump_pressure` | Pump matches the prototype's `SetPump` on 2,000,000 ticks; pressure matches `GetPressure` on 200,000 readings; E2 raises and clears |
-| `web_api_and_old_feed` | `/getValues`, `/temp`, `/pressure` identical to the prototype for 4,000 random states; old `/adjust` names; the standard interface |
+| `web_api` | The standard interface, alerts, and that the version 1 addresses are gone (until 2026-12-02 it also proved `/getValues`, `/temp` and `/pressure` matched the prototype for 4,000 random states) |
 | `storage_power_cut` | Power cut before every card operation and mid-write: a valid settings copy always survives |
 | `settings` | Old and new key names, bad values, recovery order, saves, power cuts during a save |
 | `shot_new_features` | Hold, weight stop, E1, E2, E8, brew-off minimum, PID only |
@@ -163,7 +165,7 @@ Built with ESP32 core 2.0.17 and the prototype's libraries: flash 1,193,853 byte
 
 **Standard (new):** `GET /api/status`, `POST /api/adjust`, `POST /api/command`, `GET` and `POST /api/config`, `GET /api/limits`, `POST /api/calibrate`, `GET /api/calibration`, `GET /api/alerts` (errors active now and the last 8 events, for pop-ups; see `web_api.h`), `GET /api/files`, `DELETE /api/files?name=`, `POST /upload`, `POST /api/themes/apply?name=`, `GET /api/themes/current`. Changes need POST with a JSON body. Fault codes are not in the data feed (your decision).
 
-**Old (kept for the touchscreen, delete `web_legacy.cpp` when the screen moves):** `/getValues`, `/adjust?var=&val=`, `/getConfig`, `/saveConfig`, `/temp`, `/pressure`, `/listFiles`, `/delete`, `/applyTheme`, `/getCurrentTheme`.
+**Old (version 1) addresses:** removed on 2026-12-02 (`/getValues`, `/adjust?var=&val=`, `/getConfig`, `/saveConfig`, `/temp`, `/pressure`, `/listFiles`, `/delete`, `/applyTheme`, `/getCurrentTheme`). The touchscreen uses the standard ones.
 
 ## 10. Next steps
 
@@ -172,4 +174,4 @@ Built with ESP32 core 2.0.17 and the prototype's libraries: flash 1,193,853 byte
 3. Calibrate the load cell, then run shots and compare with your recorded baseline.
 4. Before release: change the update password in `config.h` (`kOtaPassword`), set `kLoopRateReportMs` to 0, decide on E1 for flushing.
 5. Update the touchscreen: move it to POST and `/api/...`, add a calibrate screen, and match its limits to `/api/limits` (they are currently wider than the machine allows: Kp to 500, steam to 170, offset to -30, weight offset to 20).
-6. Remove `web_legacy.cpp` once the screen has moved.
+6. ~~Remove `web_legacy.cpp` once the screen has moved.~~ Done 2026-12-02.

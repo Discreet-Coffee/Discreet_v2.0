@@ -1,8 +1,8 @@
 // ============================================================================
 //  web_api.h  -  the machine's web interface under /api/...
 //
-//  The standard interface for the web page (and, once it is updated, the
-//  touchscreen). Changes are made with POST requests whose body is JSON.
+//  The standard interface for the web page and the touchscreen (the version 1
+//  addresses were removed on 2026-12-02). Changes are POST requests with a JSON body.
 //
 //    GET  /api/status        everything the screen shows
 //    POST /api/adjust        {"parameter":"preinfusionS","delta":1}

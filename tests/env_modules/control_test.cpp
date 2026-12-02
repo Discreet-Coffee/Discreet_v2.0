@@ -24,13 +24,9 @@ int main() {
   control::run(Command::kSteamOn); CHECK(temperature::steamMode(), "steam on"); control::run(Command::kSteamOff); CHECK(!temperature::steamMode(), "steam off");
   int l0 = fakeLoadCellTares(), b0 = fakeBleTares(); control::run(Command::kTare); CHECK(fakeLoadCellTares() == l0 + 1 && fakeBleTares() == b0 + 1, "tare zeroes both scales");
   DimHistory::last() = 99; control::run(Command::kPumpPause); CHECK(DimHistory::last() == 0, "pause: dimmer to zero"); control::run(Command::kPumpResume); CHECK(DimHistory::last() == pump::power(), "resume: back to the stored power");
-  Parameter p; Command c; bool isCmd;
-  CHECK(control::parseParameter("targetWeightG", &p) && p == Parameter::kTargetWeightG && !control::parseParameter("targetweight", &p), "standard names only for the new interface");
+  Parameter p; Command c;
+  CHECK(control::parseParameter("targetWeightG", &p) && p == Parameter::kTargetWeightG && !control::parseParameter("targetweight", &p), "standard names only (the version 1 names were removed with the old addresses)");
   CHECK(control::parseCommand("steamOn", &c) && c == Command::kSteamOn && !control::parseCommand("steam", &c), "standard command names");
-  CHECK(control::parseLegacyAdjust("targetweight", &p, &c, &isCmd) && !isCmd && p == Parameter::kTargetWeightG, "old name: targetweight");
-  CHECK(control::parseLegacyAdjust("preinftime", &p, &c, &isCmd) && p == Parameter::kPreinfusionS && control::parseLegacyAdjust("pressuresetpoint", &p, &c, &isCmd) && p == Parameter::kExtractionPressureBar, "old names: preinftime, pressuresetpoint");
-  CHECK(control::parseLegacyAdjust("setpoint", &p, &c, &isCmd) && p == Parameter::kBrewTempC && control::parseLegacyAdjust("prepressure", &p, &c, &isCmd) && p == Parameter::kPreinfusionPressureBar && control::parseLegacyAdjust("weightoffset", &p, &c, &isCmd) && p == Parameter::kWeightOffsetG && control::parseLegacyAdjust("bloomtime", &p, &c, &isCmd) && p == Parameter::kBloomS, "old names: setpoint, prepressure, weightoffset, bloomtime");
-  CHECK(control::parseLegacyAdjust("steam", &p, &c, &isCmd) && isCmd && c == Command::kSteamOn && control::parseLegacyAdjust("stopsteam", &p, &c, &isCmd) && c == Command::kSteamOff && control::parseLegacyAdjust("Pause", &p, &c, &isCmd) && c == Command::kPumpPause && control::parseLegacyAdjust("Resume", &p, &c, &isCmd) && c == Command::kPumpResume && control::parseLegacyAdjust("tare", &p, &c, &isCmd) && c == Command::kTare, "old command names");
-  CHECK(!control::parseLegacyAdjust("nonsense", &p, &c, &isCmd) && !control::parseLegacyAdjust(nullptr, &p, &c, &isCmd), "unknown names are refused");
+  CHECK(!control::parseParameter("nonsense", &p) && !control::parseParameter(nullptr, &p) && !control::parseCommand(nullptr, &c), "unknown names are refused");
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All control checks passed\n", failures); return failures ? 1 : 0;
 }

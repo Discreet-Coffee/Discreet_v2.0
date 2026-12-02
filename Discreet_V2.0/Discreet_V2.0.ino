@@ -11,7 +11,7 @@
 //    temperature pressure pump valve             the machine
 //    load_cell ble_scale scale                   weighing
 //    shot control machine_status                 the shot and the commands
-//    network web_server web_api web_files web_legacy   Wi-Fi and the web pages
+//    network web_server web_api web_files              Wi-Fi and the web pages
 //
 //  Arduino IDE: keep all of these files in this sketch folder.
 // ============================================================================

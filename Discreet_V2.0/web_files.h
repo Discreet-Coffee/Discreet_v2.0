@@ -13,8 +13,7 @@
 
 namespace web_files {
 
-// "/", the file manager, and the theme routes. Both the standard /api/... names
-// and the prototype's names are registered.
+// "/", the file manager (/api/files, /upload) and the theme routes (/api/themes/...).
 void registerRoutes(WebServer& server);
 
 // Serves the file named in the address. Used as the "not found" handler, so any

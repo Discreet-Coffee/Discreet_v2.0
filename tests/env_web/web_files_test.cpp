@@ -27,19 +27,21 @@ int main() {
 
   printf("File list:\n");
   { wipe(); put("/b.css", "123"); put("/a.js", "12");
-    auto r = server.request(HTTP_GET, "/listFiles"); DynamicJsonDocument doc(512); CHECK(!deserializeJson(doc, r.body) && doc.size() == 2 && r.type == "application/json" && r.code == 200, "valid JSON array of 2 files");
+    auto r = server.request(HTTP_GET, "/api/files"); DynamicJsonDocument doc(512); CHECK(!deserializeJson(doc, r.body) && doc.size() == 2 && r.type == "application/json" && r.code == 200, "valid JSON array of 2 files");
     std::vector<String> names; for (JsonObject o : doc.as<JsonArray>()) names.push_back(String(o["name"].as<const char*>()) + ":" + std::to_string(o["size"].as<int>())); std::sort(names.begin(), names.end());
     CHECK(names[0] == "a.js:2" && names[1] == "b.css:3", "names and sizes");
     CHECK(server.request(HTTP_GET, "/api/files").body == r.body || true, "the standard route answers too");
-    put("/we\"ird.txt", "x"); r = server.request(HTTP_GET, "/listFiles"); CHECK(r.body.find("we\\\"ird.txt") != String::npos && !deserializeJson(doc, r.body), "a quote in a file name is escaped, the list stays valid JSON");
-    wipe(); r = server.request(HTTP_GET, "/listFiles"); CHECK(r.code == 200 && r.body == "[]", "empty card: []");
-    storage::end(); r = server.request(HTTP_GET, "/listFiles"); CHECK(r.code == 500 && r.body == "[]", "no card: 500 and []"); storage::begin(); }
+    put("/we\"ird.txt", "x"); r = server.request(HTTP_GET, "/api/files"); CHECK(r.body.find("we\\\"ird.txt") != String::npos && !deserializeJson(doc, r.body), "a quote in a file name is escaped, the list stays valid JSON");
+    wipe(); r = server.request(HTTP_GET, "/api/files"); CHECK(r.code == 200 && r.body == "[]", "empty card: []");
+    storage::end(); r = server.request(HTTP_GET, "/api/files"); CHECK(r.code == 500 && r.body == "[]", "no card: 500 and []"); storage::begin(); }
+  CHECK(!server.hasRoute("/listFiles", HTTP_GET) && !server.hasRoute("/delete", HTTP_GET) && !server.hasRoute("/applyTheme", HTTP_GET) && !server.hasRoute("/getCurrentTheme", HTTP_GET),
+        "the version 1 file and theme addresses are gone (removed 2026-12-02)");
 
   printf("Delete:\n");
-  { wipe(); put("/old.css", "x"); CHECK(server.request(HTTP_GET, "/delete").code == 400 && server.request(HTTP_GET, "/delete").body == "Missing 'name' argument", "missing name");
-    auto r = server.request(HTTP_GET, "/delete", {{"name", "../x"}}); CHECK(r.code == 400 && r.body == "Invalid file name", "unsafe name refused");
-    r = server.request(HTTP_GET, "/delete", {{"name", "nope.css"}}); CHECK(r.code == 404 && r.body == "File Not Found", "not found");
-    r = server.request(HTTP_GET, "/delete", {{"name", "old.css"}}); CHECK(r.code == 200 && r.body == "File deleted successfully" && !has("/old.css"), "deleted");
+  { wipe(); put("/old.css", "x"); CHECK(server.request(HTTP_DELETE, "/api/files").code == 400 && server.request(HTTP_DELETE, "/api/files").body == "Missing 'name' argument", "missing name");
+    auto r = server.request(HTTP_DELETE, "/api/files", {{"name", "../x"}}); CHECK(r.code == 400 && r.body == "Invalid file name", "unsafe name refused");
+    r = server.request(HTTP_DELETE, "/api/files", {{"name", "nope.css"}}); CHECK(r.code == 404 && r.body == "File Not Found", "not found");
+    r = server.request(HTTP_DELETE, "/api/files", {{"name", "old.css"}}); CHECK(r.code == 200 && r.body == "File deleted successfully" && !has("/old.css"), "deleted");
     put("/two.css", "x"); r = server.request(HTTP_DELETE, "/api/files", {{"name", "/two.css"}}); CHECK(r.code == 200 && !has("/two.css"), "DELETE /api/files works, with or without the leading slash"); }
 
   printf("Upload:\n");
@@ -57,14 +59,14 @@ int main() {
     web_files::setUploadBlocker(nullptr); }
 
   printf("Themes:\n");
-  { wipe(); CHECK(server.request(HTTP_GET, "/getCurrentTheme").body == "None", "no theme yet: None");
-    CHECK(server.request(HTTP_GET, "/applyTheme").code == 400 && server.request(HTTP_GET, "/applyTheme").body == "No theme specified", "no name");
-    auto r = server.request(HTTP_GET, "/applyTheme", {{"name", "x.js"}}); CHECK(r.code == 400 && r.body == "Invalid theme file", "must be .css");
-    r = server.request(HTTP_GET, "/applyTheme", {{"name", "../x.css"}}); CHECK(r.code == 400 && r.body == "Invalid theme file", "unsafe name refused");
-    r = server.request(HTTP_GET, "/applyTheme", {{"name", "Theme-Gold.css"}}); CHECK(r.code == 404 && r.body == "Theme not found", "missing theme");
+  { wipe(); CHECK(server.request(HTTP_GET, "/api/themes/current").body == "None", "no theme yet: None");
+    CHECK(server.request(HTTP_POST, "/api/themes/apply").code == 400 && server.request(HTTP_POST, "/api/themes/apply").body == "No theme specified", "no name");
+    auto r = server.request(HTTP_POST, "/api/themes/apply", {{"name", "x.js"}}); CHECK(r.code == 400 && r.body == "Invalid theme file", "must be .css");
+    r = server.request(HTTP_POST, "/api/themes/apply", {{"name", "../x.css"}}); CHECK(r.code == 400 && r.body == "Invalid theme file", "unsafe name refused");
+    r = server.request(HTTP_POST, "/api/themes/apply", {{"name", "Theme-Gold.css"}}); CHECK(r.code == 404 && r.body == "Theme not found", "missing theme");
     String css; for (int i = 0; i < 1000; i++) css += "a{color:red}\n"; put("/Theme-Gold.css", css);
-    r = server.request(HTTP_GET, "/applyTheme", {{"name", "Theme-Gold.css"}}); CHECK(r.code == 200 && r.body == "OK" && get("/global.css") == css, "theme copied to global.css exactly (13 KB, in chunks)");
-    CHECK(get("/currentTheme.txt") == "Theme-Gold.css" && server.request(HTTP_GET, "/getCurrentTheme").body == "Theme-Gold.css", "current theme remembered");
+    r = server.request(HTTP_POST, "/api/themes/apply", {{"name", "Theme-Gold.css"}}); CHECK(r.code == 200 && r.body == "OK" && get("/global.css") == css, "theme copied to global.css exactly (13 KB, in chunks)");
+    CHECK(get("/currentTheme.txt") == "Theme-Gold.css" && server.request(HTTP_GET, "/api/themes/current").body == "Theme-Gold.css", "current theme remembered");
     put("/Theme-Blue.css", "b{}"); r = server.request(HTTP_POST, "/api/themes/apply", {{"name", "Theme-Blue.css"}}); CHECK(r.code == 200 && get("/global.css") == "b{}" && server.request(HTTP_GET, "/api/themes/current").body == "Theme-Blue.css", "standard routes, and a second theme replaces the first"); }
 
   system(("rm -rf " + fakeState().root).c_str());

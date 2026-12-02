@@ -35,11 +35,9 @@ enum class Command : uint8_t {
 void adjust(Parameter parameter, int delta);
 void run(Command command);
 
-// Turning text from a web request into the values above. Return false if the
-// text is not known. The new interface uses standard names, the old addresses
-// used the prototype's.
+// Turning text from a web request into the values above (the standard names).
+// Return false if the text is not known.
 bool parseParameter(const char* name, Parameter* out);
 bool parseCommand(const char* name, Command* out);
-bool parseLegacyAdjust(const char* name, Parameter* parameterOut, Command* commandOut, bool* isCommand);
 
 }  // namespace control
