@@ -56,6 +56,7 @@ void goodNews(GoodNews code);
 uint32_t lastEventId();              // 0 until the first event
 uint8_t  recentEvents(AlertEvent* out, uint8_t max);
 uint32_t raisedAtMs(FaultCode code); // millis() when an active error was raised (0 if not active)
+uint32_t raisedEventId(FaultCode code); // the history id of the event that raised it (0 if not active)
 
 // Names for the serial log and the web pages, and one line of advice for each
 // error and heads-up (the same wording as docs/beep_cheat_sheet.html).

@@ -61,11 +61,11 @@ int main() {
     CHECK(ev[0].id == 1 && ev[0].kind == BeepKind::kError && ev[0].number == 3 && ev[0].atMs == 50000, "first: E3 at 50 s");
     CHECK(ev[1].id == 2 && ev[1].kind == BeepKind::kHeadsUp && ev[1].number == 1 && ev[1].atMs == 52000, "second: H1");
     CHECK(ev[2].id == 3 && ev[2].kind == BeepKind::kGoodNews && ev[2].number == 2, "third: Wi-Fi connected (good news 2)");
-    CHECK(faults::raisedAtMs(FaultCode::kNoTemperature) == 50000, "an active error remembers when it was raised");
+    CHECK(faults::raisedAtMs(FaultCode::kNoTemperature) == 50000 && faults::raisedEventId(FaultCode::kNoTemperature) == 1, "an active error remembers when it was raised, and by which event");
     faults::clear(FaultCode::kNoTemperature);
     CHECK(faults::raisedAtMs(FaultCode::kNoTemperature) == 0 && faults::lastEventId() == 3, "clearing removes it from the active list and adds no event");
     fakeNow() = 60000; faults::raise(FaultCode::kNoTemperature);
-    CHECK(faults::lastEventId() == 4 && faults::raisedAtMs(FaultCode::kNoTemperature) == 60000, "raised again later: a new event and a new start time");
+    CHECK(faults::lastEventId() == 4 && faults::raisedAtMs(FaultCode::kNoTemperature) == 60000 && faults::raisedEventId(FaultCode::kNoTemperature) == 4, "raised again later: a new event, a new start time and a new id");
     for (int i = 0; i < 10; i++) faults::goodNews(GoodNews::kSteamReady);              // events 5 to 14
     n = faults::recentEvents(ev, C::kAlertHistoryLength);
     bool order = true; for (uint8_t i = 0; i < n; i++) order = order && ev[i].id == 14u - C::kAlertHistoryLength + 1 + i;

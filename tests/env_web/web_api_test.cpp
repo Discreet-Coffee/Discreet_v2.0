@@ -117,7 +117,7 @@ int main() {
     CHECK(al["events"][0]["id"] == 41 && al["events"][0]["kind"] == "goodNews" && al["events"][0]["number"] == 2 && al["events"][0]["code"] == "" && al["events"][0]["agoS"] == 5, "good news: no code letter, 5 s ago");
     CHECK(al["events"][1]["kind"] == "headsUp" && al["events"][1]["code"] == "H1" && al["events"][1]["title"] == "heads-up" && al["events"][1]["advice"] == "heads-up advice", "heads-up H1 with title and advice");
     CHECK(al["events"][2]["kind"] == "error" && al["events"][2]["code"] == "E3" && al["events"][2]["agoS"] == 1, "error E3, oldest first order kept");
-    CHECK(al["active"].size() == 1 && al["active"][0]["code"] == "E3" && al["active"][0]["number"] == 3 && al["active"][0]["title"] == "fault" && al["active"][0]["advice"] == "fault advice"
+    CHECK(al["active"].size() == 1 && al["active"][0]["id"] == 43 && al["active"][0]["code"] == "E3" && al["active"][0]["number"] == 3 && al["active"][0]["title"] == "fault" && al["active"][0]["advice"] == "fault advice"
           && al["active"][0]["forS"] == 100 && al["active"][0]["latched"] == false, "the active error with its title, advice and how long it has been on");
     CHECK(!server.hasRoute("/api/alerts", HTTP_POST), "alerts are read only");
     faults::begin(); fakeAlertEvents().clear(); }

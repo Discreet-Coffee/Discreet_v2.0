@@ -255,6 +255,7 @@ String alertsJson() {
     const FaultCode code = static_cast<FaultCode>(n);
     if (!faults::isActive(code)) continue;
     JsonObject o = active.createNestedObject();
+    o["id"] = faults::raisedEventId(code);
     o["kind"] = "error";
     o["number"] = n;
     o["code"] = codeText(BeepKind::kError, n);

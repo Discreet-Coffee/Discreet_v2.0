@@ -34,6 +34,7 @@ namespace faults {
   uint32_t lastEventId() { return events().empty() ? 0 : events().back().id; }
   uint8_t recentEvents(AlertEvent* out, uint8_t max) { uint8_t n = 0; size_t from = events().size() > max ? events().size() - max : 0; for (size_t i = from; i < events().size(); i++) out[n++] = events()[i]; return n; }
   uint32_t raisedAtMs(FaultCode c) { return isActive(c) ? 1000 : 0; }
+  uint32_t raisedEventId(FaultCode c) { return isActive(c) ? 43 : 0; }
 }
 std::vector<HeadsUpCode>& fakeHeadsUps() { return FD::heads(); } std::vector<GoodNews>& fakeGoodNews() { return FD::good(); }
 std::vector<AlertEvent>& fakeAlertEvents() { return faults::events(); }

@@ -15,18 +15,21 @@ namespace {
 uint16_t s_active = 0;          // bit N = error number N is active
 uint32_t s_nextRepeatMs = 0;
 uint32_t s_raisedAtMs[10] = {}; // when each active error was raised (index = error number)
+uint32_t s_raisedId[10] = {};   // the history id of the event that raised each active error
 
 // Alert history for /api/alerts: a ring of the last kAlertHistoryLength events.
 portMUX_TYPE s_historyLock = portMUX_INITIALIZER_UNLOCKED;
 AlertEvent   s_history[config::kAlertHistoryLength];
 uint32_t     s_lastId = 0;      // also the total number of events since power-on
 
-void record(BeepKind kind, uint8_t number) {
+// Adds an event and returns its id.
+uint32_t record(BeepKind kind, uint8_t number) {
   const uint32_t now = millis();
   portENTER_CRITICAL(&s_historyLock);
-  s_lastId++;
-  s_history[(s_lastId - 1) % config::kAlertHistoryLength] = {s_lastId, now, kind, number};
+  const uint32_t id = ++s_lastId;
+  s_history[(id - 1) % config::kAlertHistoryLength] = {id, now, kind, number};
   portEXIT_CRITICAL(&s_historyLock);
+  return id;
 }
 
 uint16_t bitFor(FaultCode code) { return static_cast<uint16_t>(1u << static_cast<uint8_t>(code)); }
@@ -57,7 +60,7 @@ void raise(FaultCode code) {
   s_raisedAtMs[static_cast<uint8_t>(code)] = millis();
   Serial.printf("[fault] E%u raised: %s\n", static_cast<unsigned>(code), name(code));
   buzzer::play(beepFor(code));
-  record(BeepKind::kError, static_cast<uint8_t>(code));
+  s_raisedId[static_cast<uint8_t>(code)] = record(BeepKind::kError, static_cast<uint8_t>(code));
   s_nextRepeatMs = millis() + config::kErrorRepeatMs;
 }
 
@@ -120,6 +123,10 @@ uint8_t recentEvents(AlertEvent* out, uint8_t max) {
   }
   portEXIT_CRITICAL(&s_historyLock);
   return count;
+}
+
+uint32_t raisedEventId(FaultCode code) {
+  return isActive(code) ? s_raisedId[static_cast<uint8_t>(code)] : 0;
 }
 
 uint32_t raisedAtMs(FaultCode code) {

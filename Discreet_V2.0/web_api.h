@@ -14,12 +14,14 @@
 //    GET  /api/limits        the default, minimum and maximum of every setting (from settings_table.h)
 //    GET  /api/alerts        errors active now, and the last few events, for pop-ups:
 //                            {"lastId":43,
-//                             "active":[{"kind":"error","number":3,"code":"E3","title":..,
+//                             "active":[{"id":43,"kind":"error","number":3,"code":"E3","title":..,
 //                                        "advice":..,"forS":120,"latched":false}],
 //                             "events":[{"id":43,"kind":"headsUp","number":1,"code":"H1",
 //                                        "title":..,"advice":..,"agoS":5}, ...]}
 //                            kind is error, headsUp or goodNews. Events are oldest first.
-//                            Ids count up from 1 at each power-on (see faults.h).
+//                            Ids count up from 1 at each power-on (see faults.h). An active
+//                            error's id is the event that raised it, so a display can
+//                            remember which ones it has already shown.
 //
 //  The file and theme routes are in web_files.cpp.
 //  Names in the JSON are the standard ones (camelCase), see settings_table.h.
