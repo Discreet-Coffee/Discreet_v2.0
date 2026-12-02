@@ -1,0 +1,176 @@
+#include "temperature.h"
+
+#include <Arduino.h>
+#include <PID_v1.h>
+#include <math.h>
+#include <max6675.h>
+
+#include "config.h"
+#include "faults.h"
+#include "pins.h"
+#include "settings.h"
+#include "types.h"
+
+namespace temperature {
+
+namespace {
+
+MAX6675 s_thermo(pins::kThermoClk, pins::kThermoCs, pins::kThermoDo);
+
+double s_input = 0, s_output = 0, s_target = 0;     // the PID works on these
+double s_brewTarget = 0;                            // where "Brew" goes back to
+double s_steamTarget = 0;
+PID    s_pid(&s_input, &s_output, &s_target, 48.0, 8.0, 50.0, DIRECT);   // real tunings are set in begin()
+
+bool     s_steamMode = false;
+bool     s_steamReady = false;      // the temperature has reached the steam target
+bool     s_heaterOn = false;
+uint32_t s_lastPidMs = 0;
+uint32_t s_lastSaveCount = 0;
+
+// E3
+uint8_t  s_invalidReads = 0;
+uint32_t s_validSinceMs = 0;
+// E7
+uint32_t s_fullSinceMs = 0;
+double   s_fullStartC = 0;
+
+double offsetC() { return settings::active().tempOffsetC; }
+
+void setHeater(bool on) {
+  s_heaterOn = on;
+  digitalWrite(pins::kHeaterSsr, on ? HIGH : LOW);
+}
+
+// Takes the targets and tunings from the settings. A save also puts the
+// heater target back to the saved brew temperature.
+void applySettings(bool resetTarget) {
+  const Settings& s = settings::active();
+  s_pid.SetTunings(s.pidKp, s.pidKi, s.pidKd);
+  s_steamTarget = s.steamTempC + s.tempOffsetC;
+  if (resetTarget) {
+    s_target = s.brewTempC + s.tempOffsetC;
+    s_brewTarget = s_target;
+    s_steamMode = false;
+  }
+  s_lastSaveCount = settings::saveCount();
+}
+
+// "Steam ready" beeps once when the temperature reaches the steam target, and
+// is re-armed once it has fallen well below it.
+void watchSteam() {
+  if (s_input > s_steamTarget - config::kSteamReadyBelowC && !s_steamReady) {
+    faults::goodNews(GoodNews::kSteamReady);
+    s_steamReady = true;
+  }
+  if (s_input < s_steamTarget - config::kSteamEndedBelowC && s_steamReady) s_steamReady = false;
+}
+
+// E7: heater at full output for a long time without the temperature rising.
+void watchHeaterWorks(uint32_t nowMs) {
+  if (s_output < config::kHeaterFullOutput) {
+    s_fullSinceMs = 0;
+    return;
+  }
+  if (s_fullSinceMs == 0) {
+    s_fullSinceMs = nowMs ? nowMs : 1;
+    s_fullStartC = s_input;
+    return;
+  }
+  if (nowMs - s_fullSinceMs >= config::kHeaterTestMs) {
+    if (s_input - s_fullStartC < config::kHeaterMinRiseC) faults::raise(FaultCode::kHeaterNotHeating);
+    s_fullSinceMs = nowMs;           // start the next window
+    s_fullStartC = s_input;
+  }
+}
+
+void readAndControl(uint32_t nowMs) {
+  s_input = s_thermo.readCelsius();
+
+  // E3: no usable reading. The heater goes off at once.
+  if (isnan(s_input) || s_input < config::kThermocoupleMinC) {
+    setHeater(false);
+    s_validSinceMs = 0;
+    if (s_invalidReads < 255) s_invalidReads++;
+    if (s_invalidReads >= config::kTempInvalidReads) faults::raise(FaultCode::kNoTemperature);
+    return;
+  }
+  s_invalidReads = 0;
+  if (s_validSinceMs == 0) s_validSinceMs = nowMs ? nowMs : 1;
+  if (faults::isActive(FaultCode::kNoTemperature) && nowMs - s_validSinceMs >= config::kTempOkClearMs) {
+    faults::clear(FaultCode::kNoTemperature);
+  }
+
+  // E6: too hot. Latched, only a power cycle clears it.
+  if (s_input > config::kOverTemperatureC) faults::raise(FaultCode::kOverTemperature);
+
+  if (lockedOut() || faults::isActive(FaultCode::kNoTemperature)) {
+    setHeater(false);
+    return;
+  }
+
+  s_pid.Compute();
+  setHeater(s_output >= config::kHeaterOnOutput);
+  watchHeaterWorks(nowMs);
+}
+
+}  // namespace
+
+void heaterOff() {
+  digitalWrite(pins::kHeaterSsr, LOW);   // off level first ...
+  pinMode(pins::kHeaterSsr, OUTPUT);     // ... then drive it
+  s_heaterOn = false;
+}
+
+void begin() {
+  heaterOff();
+  s_input = 0;
+  s_output = 0;
+  s_heaterOn = false;
+  s_steamReady = false;
+  s_lastPidMs = 0;
+  s_invalidReads = 0;
+  s_validSinceMs = 0;
+  s_fullSinceMs = 0;
+  s_pid.SetSampleTime(config::kPidIntervalMs);
+  s_pid.SetOutputLimits(config::kPidOutputMin, config::kPidOutputMax);
+  s_pid.SetMode(AUTOMATIC);
+  applySettings(true);
+}
+
+void update(uint32_t nowMs) {
+  if (settings::saveCount() != s_lastSaveCount) applySettings(true);
+
+  watchSteam();
+
+  if (nowMs - s_lastPidMs >= config::kPidIntervalMs) {
+    s_lastPidMs = nowMs;
+    readAndControl(nowMs);
+  }
+}
+
+double sensorC()        { return s_input; }
+double displayC()       { return s_input - offsetC(); }
+double targetSensorC()  { return s_target; }
+double targetDisplayC() { return s_target - offsetC(); }
+bool   heaterOn()       { return s_heaterOn; }
+bool   steamMode()      { return s_steamMode; }
+bool   lockedOut() {
+  return faults::isActive(FaultCode::kOverTemperature) || faults::isActive(FaultCode::kHeaterNotHeating);
+}
+
+void adjustBrewTarget(int deltaC) {
+  // Same as the prototype: the target moves within 10..96 (as displayed), and
+  // "Brew" will return to wherever it was left.
+  const double lo = settings::kAdjustBrewTempMinC + offsetC();
+  const double hi = settings::kAdjustBrewTempMaxC + offsetC();
+  s_target = constrain(s_target + deltaC, lo, hi);
+  s_brewTarget = s_target;
+}
+
+void steam(bool on) {
+  s_target = on ? s_steamTarget : s_brewTarget;
+  s_steamMode = on;
+}
+
+}  // namespace temperature

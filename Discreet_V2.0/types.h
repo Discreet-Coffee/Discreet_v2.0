@@ -1,0 +1,175 @@
+// ============================================================================
+//  types.h  -  the shared vocabulary of the firmware
+//
+//  The names and data structures that more than one module needs. Modules hand
+//  each other these structures instead of sharing global variables.
+//
+//  The numbers inside the code enums match the beep codes in the "Beep and
+//  Error Codes" document, so error E4 is FaultCode::kNoWifi = 4 and its beeps
+//  are two long then four short.
+// ============================================================================
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+// ---------------------------------------------------------------------------
+//  Scale
+// ---------------------------------------------------------------------------
+// Which scale is driving the weight cut-off for the current shot. The numbers
+// are the same as the prototype's weightSource values.
+enum class ScaleSource : uint8_t {
+  kNone      = 0,
+  kBluetooth = 1,
+  kLoadCell  = 2,
+};
+
+// What the checks have decided about the chosen scale during the current shot.
+enum class ScaleTrust : uint8_t {
+  kChecking = 0,   // still proving itself (zero check or pump hold)
+  kTrusted  = 1,   // passed, the weight cut-off may use it
+  kIgnored  = 2,   // failed, the cut-off ignores it for the rest of the shot
+};
+
+// ---------------------------------------------------------------------------
+//  Shot
+// ---------------------------------------------------------------------------
+enum class ShotState : uint8_t {
+  kIdle          = 0,   // brew switch is off
+  kHold          = 1,   // load cell only: pump held off while the scale is zeroed and checked
+  kPreinfusion   = 2,
+  kBloom         = 3,   // pump off pause between pre-infusion and extraction
+  kExtraction    = 4,
+  kWeightReached = 5,   // target weight reached: pump off, valve relay released
+  kAborted       = 6,   // a fault ended the shot (E1, E2 or E8)
+};
+
+// ---------------------------------------------------------------------------
+//  Codes announced by the beeper
+//  The number is also the count of short beeps. Zero means "none".
+// ---------------------------------------------------------------------------
+enum class FaultCode : uint8_t {          // errors: two long beeps, then the number in short beeps
+  kNone             = 0,
+  kNoPressure       = 1,   // E1
+  kPressureSensor   = 2,   // E2
+  kNoTemperature    = 3,   // E3
+  kNoWifi           = 4,   // E4
+  kNoSdCard         = 5,   // E5
+  kOverTemperature  = 6,   // E6
+  kHeaterNotHeating = 7,   // E7
+  kMaxShotTime      = 8,   // E8
+  kUpdateFailed     = 9,   // E9
+};
+
+enum class HeadsUpCode : uint8_t {        // short beeps (the number), then one long beep
+  kNone                 = 0,
+  kBluetoothScaleLost   = 1,   // H1
+  kScaleFailedZeroCheck = 2,   // H2
+  kScaleNotBelievable   = 3,   // H3
+  kLoadCellNotResponding = 4,  // H4
+  kSettingsBackupUsed   = 5,   // H5
+  kSettingsReset        = 6,   // H6
+};
+
+enum class GoodNews : uint8_t {           // short beeps only. Numbers chosen by Skorch (2026-12-02)
+  kNone                   = 0,
+  kSdCardFound            = 1,
+  kWifiConnected          = 2,
+  kBluetoothScaleConnected = 3,
+  kSteamReady             = 4,
+};
+
+enum class BeepKind : uint8_t { kGoodNews, kHeadsUp, kError };
+
+struct BeepRequest {
+  BeepKind kind;
+  uint8_t  count;    // number of short beeps
+};
+
+inline BeepRequest beepFor(FaultCode c)   { return {BeepKind::kError,    static_cast<uint8_t>(c)}; }
+inline BeepRequest beepFor(HeadsUpCode c) { return {BeepKind::kHeadsUp,  static_cast<uint8_t>(c)}; }
+inline BeepRequest beepFor(GoodNews c)    { return {BeepKind::kGoodNews, static_cast<uint8_t>(c)}; }
+
+// ---------------------------------------------------------------------------
+//  Settings
+// ---------------------------------------------------------------------------
+constexpr uint8_t kWifiSsidMaxLen     = 32;   // Wi-Fi standard limits
+constexpr uint8_t kWifiPasswordMaxLen = 63;
+
+// The values saved in config.json. Temperatures are as shown on the screen,
+// the sensor offset is added separately by the firmware.
+struct Settings {
+  float pidKp          = 0;
+  float pidKi          = 0;
+  float pidKd          = 0;
+  float brewTempC      = 0;
+  float tempOffsetC    = 0;
+  float steamTempC     = 0;
+  float targetWeightG  = 0;
+  float weightOffsetG  = 0;
+  bool  pidOnly        = false;
+  float loadCellFactor = 0;
+  char  wifiSsid[kWifiSsidMaxLen + 1]         = {0};
+  char  wifiPassword[kWifiPasswordMaxLen + 1] = {0};
+};
+
+// Values changed from the screen or web page that return to their defaults at
+// power-up.
+struct LiveSettings {
+  int preinfusionS            = 0;
+  int bloomS                  = 0;
+  int extractionPressureBar   = 0;
+  int preinfusionPressureBar  = 0;
+};
+
+// Where the settings came from at start-up, so the right heads-up can be given.
+enum class LoadSource : uint8_t {
+  kMainFile = 0,   // config.json read normally
+  kTempFile = 1,   // config.json missing, a complete config.tmp was recovered
+  kBackup   = 2,   // config.json damaged, config.bak used (heads-up H5)
+  kDefaults = 3,   // nothing readable, built-in defaults used (heads-up H6)
+};
+
+// What happened when new settings were posted.
+enum class SaveResult : uint8_t {
+  kSaved             = 0,
+  kSavedWithDefaults = 1,   // saved, but one or more values were out of range and were reset
+  kInvalidJson       = 2,
+  kWriteFailed       = 3,
+};
+
+// ---------------------------------------------------------------------------
+//  Status snapshot
+//  One picture of the whole machine at one moment. Both web interfaces are
+//  built from this, so they can never disagree with each other.
+// ---------------------------------------------------------------------------
+struct MachineStatus {
+  // Temperature. "Display" values already have the sensor offset taken off.
+  float temperatureC       = 0;    // current temperature, display value
+  float targetTempC        = 0;    // what the heater is aiming for, display value
+  bool  heaterOn           = false;
+  bool  steaming           = false;
+
+  // Pressure and pump
+  float   pressureBar      = 0;
+  uint8_t pumpPower        = 0;
+
+  // Shot
+  ShotState shotState      = ShotState::kIdle;
+  uint32_t  shotSeconds    = 0;    // shot timer
+  bool      brewSwitchOn   = false;
+  bool      valveReleased  = false;
+
+  // Scale
+  bool        scaleOn      = false;              // some scale is providing a weight
+  ScaleSource scaleSource  = ScaleSource::kNone; // the one chosen for this shot
+  ScaleTrust  scaleTrust   = ScaleTrust::kChecking;
+  float       weightG      = 0;
+
+  // Faults
+  FaultCode   activeFault  = FaultCode::kNone;
+
+  // Settings in force
+  Settings     settings;
+  LiveSettings live;
+};

@@ -1,0 +1,98 @@
+// Whole-firmware smoke test: the real setup() and loop() running on fake hardware.
+#include <Arduino.h>
+#include <dimmable_light.h>
+#include <PID_v1.h>
+#include <max6675.h>
+#include <HX711.h>
+#include <WiFi.h>
+#include <vector>
+#include "Discreet_V2.0.ino"
+#include "ble_scale.h"
+#include "load_cell.h"
+#include "pins.h"
+#include "settings.h"
+static int failures = 0;
+#define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s  (line %d)\n", msg, __LINE__); failures++; } } while (0)
+static void put(const char* path, const String& s) { FILE* f = fopen((fakeState().root + path).c_str(), "w"); if (f) { fwrite(s.data(), 1, s.size(), f); fclose(f); } }
+static bool has(const char* path) { struct stat st; return stat((fakeState().root + path).c_str(), &st) == 0; }
+static void wipe() { system(("rm -rf " + fakeState().root + " && mkdir -p " + fakeState().root).c_str()); }
+// decode the buzzer pin into beeps: 'l' long (>=500 ms) or 's' short; groups separated by a quiet gap over 600 ms
+static String decode(size_t from) {
+  String out; bool on = false; uint32_t t0 = 0, lastOff = 0; bool first = true;
+  for (size_t i = from; i < edges().size(); i++) { Edge e = edges()[i];
+    if (e.level == 1) { if (!first && e.t - lastOff > 600) out += " "; on = true; t0 = e.t; first = false; }
+    else if (on) { out += (e.t - t0 >= 500) ? 'l' : 's'; on = false; lastOff = e.t; } }
+  return out; }
+static void runLoop(uint32_t ms, double temp = 93.0) { uint32_t end = fakeNow() + ms; while (fakeNow() < end) { fakeNow() += 1; ThermoFake::value() = temp; if (fakeNow() % 100 == 0) load_cell::step(fakeNow()); loop(); } }
+static void bootScenario() { edges().clear(); pinLevels().clear(); pinInputs().clear(); pinInputs()[pins::kDimmerSync] = 1; fakeNow() = 100000; fakeState().mountOk = true; wifiUp() = true; HxFake::ready() = true; HxFake::units() = 0; ThermoFake::value() = 93; PidFake::forced() = 0; }
+
+int main(int argc, char** argv) {
+  const int only = argc > 1 ? atoi(argv[1]) : 0; int idx = 0;
+  char tmpl[] = "/tmp/smokeXXXXXX"; fakeState().root = mkdtemp(tmpl);
+  const char* legacy = "{\"ssid\":\"MyNet\",\"password\":\"pw123456\",\"Kp\":80,\"Ki\":6,\"Kd\":55,\"setpoint\":93,\"targetWeight\":36,\"weightOffset\":1,\"offset\":8,\"steamSetpoint\":135,\"PIDonly\":false}";
+
+  idx++; if (only == 0 || only == idx) {
+  printf("Boot with a prototype config file, card and Wi-Fi fine:\n");
+  { wipe(); put("/config.json", legacy); bootScenario(); setup(); runLoop(8000);
+    CHECK(pinLevels()[pins::kValveRelay] == HIGH, "valve relay is off after boot");
+    CHECK(settings::active().pidKp == 80 && settings::active().tempOffsetC == 8 && std::string(settings::active().wifiSsid) == "MyNet", "settings read from the old config file");
+    String beeps = decode(0); printf("  [debug] beeps='%s' fault=%d edges=%zu\n", beeps.c_str(), (int)faults::current(), edges().size()); CHECK(beeps == "ss s", "good news: Wi-Fi connected (2 short) then SD found (1 short), and nothing else");
+    CHECK(faults::current() == FaultCode::kNone, "no errors");
+    CHECK(temperature::targetDisplayC() == 93, "heater target = saved brew temp");
+    CHECK(has("/config.json"), "the settings file is still there");
+    PidFake::forced() = 255; runLoop(1000); CHECK(pinLevels()[pins::kHeaterSsr] == HIGH, "heater on before the update");
+    ArduinoOTA.fireStart();
+    CHECK(pinLevels()[pins::kHeaterSsr] == LOW && DimHistory::last() == 0, "a Wi-Fi update starting switches the heater and the pump off");
+    PidFake::forced() = 0; }
+  }
+  idx++; if (only == 0 || only == idx) {
+  printf("Boot without a card:\n");
+  { wipe(); bootScenario(); fakeState().mountOk = false; setup(); runLoop(10000);
+    String beeps = decode(0); CHECK(beeps.find("ll sssss") != String::npos, "E5 sounds: two long, five short");
+    CHECK(faults::isActive(FaultCode::kNoSdCard) && settings::active().pidKp == 75, "E5 active, built-in defaults in use");
+    CHECK(beeps.find("lsssss ssss") == String::npos && beeps.find("s sssss") == String::npos, "no extra heads-up for the missing card"); }
+  }
+  idx++; if (only == 0 || only == idx) {
+  printf("Boot with no Wi-Fi:\n");
+  { wipe(); put("/config.json", legacy); bootScenario(); wifiUp() = false; setup(); runLoop(10000);
+    CHECK(faults::isActive(FaultCode::kNoWifi), "E4 raised"); CHECK(decode(0).find("ll ssss") != String::npos, "E4 sounds: two long, four short"); }
+  }
+  idx++; if (only == 0 || only == idx) {
+  printf("Boot with a damaged settings file:\n");
+  { wipe(); put("/config.json", String(legacy).substr(0, 50)); put("/config.bak", legacy); bootScenario(); setup(); runLoop(15000);
+    CHECK(settings::active().pidKp == 80 && has("/config.json"), "settings recovered from the backup, config.json rebuilt");
+    CHECK(decode(0).find("sssssl") != String::npos, "heads-up H5: five short then a long"); }
+  { wipe(); put("/config.json", "garbage"); bootScenario(); setup(); runLoop(15000);
+    CHECK(settings::active().pidKp == 75 && decode(0).find("ssssssl") != String::npos, "nothing readable: defaults, and heads-up H6 (six short then a long)"); }
+  }
+  idx++; if (only == 0 || only == idx) {
+  printf("A whole shot with the load cell:\n");
+  { wipe(); put("/config.json", legacy); bootScenario(); setup(); runLoop(15000); size_t e0 = edges().size();
+    HxFake::units() = 0; load_cell::step(fakeNow()); 
+    // brew switch on, pressure builds, water starts to reach the cup after pre-infusion
+    int pressureRaw = 0; long stopMs = -1; bool sawHold = false, sawPreinf = false, sawExtraction = false; uint32_t start = fakeNow();
+    for (long ms = 0; ms < 70000; ms++) { fakeNow() += 1; uint32_t now = fakeNow(); ThermoFake::value() = 93;
+      pinInputs()[pins::kDimmerSync] = (now % 10 != 9) ? 0 : 1;
+      double bar = ms < 1200 ? 0.5 : (ms < 3000 ? 3.0 : 9.0); pressureRaw = (int)(bar / 12.0 * 4095); analogValues()[pins::kPressureSensor] = pressureRaw;
+      HxFake::units() = ms < 14000 ? 0.0f : (ms - 14000) * 0.0025f * 1.0f * 1.0f;   // 2.5 g/s once flowing
+      if (now % 100 == 0) load_cell::step(now); loop();
+      if (shot::state() == ShotState::kHold) sawHold = true; if (shot::state() == ShotState::kPreinfusion) sawPreinf = true; if (shot::state() == ShotState::kExtraction) sawExtraction = true;
+      if (stopMs < 0 && shot::state() == ShotState::kWeightReached) stopMs = ms; if (stopMs >= 0 && ms > stopMs + 300) break; }
+    printf("  [debug] sawHold=%d pre=%d ext=%d stopMs=%ld state=%d trust=%d source=%d holding=%d fault=%d weight=%.1f lcvalid=%d\n", sawHold, sawPreinf, sawExtraction, stopMs, (int)shot::state(), (int)scale::trust(), (int)scale::source(), scale::holding(), (int)faults::current(), scale::weightG(), load_cell::valid());
+    CHECK(sawHold && sawPreinf && sawExtraction, "the shot goes through hold, pre-infusion and extraction");
+    CHECK(stopMs > 0 && pump::power() == 0 && DimHistory::last() == 0, "stopped by weight, pump off");
+    CHECK(pinLevels()[pins::kValveRelay] == LOW, "valve relay released");
+    CHECK(settings::live().preinfusionS == 8, "pre-infusion setting untouched");
+    pinInputs()[pins::kDimmerSync] = 1; runLoop(300);
+    CHECK(!shot::brewSwitchOn() && pinLevels()[pins::kValveRelay] == HIGH, "brew switch off: idle, valve closed"); CHECK(decode(e0) == "", "no beeps and no errors during a normal shot"); }
+  }
+  idx++; if (only == 0 || only == idx) {
+  printf("Heater fault through the whole firmware:\n");
+  { wipe(); put("/config.json", legacy); bootScenario(); setup(); runLoop(15000); size_t e0 = edges().size();
+    runLoop(2500, NAN); CHECK(faults::isActive(FaultCode::kNoTemperature) && pinLevels()[pins::kHeaterSsr] == LOW, "no thermocouple reading: E3 and the heater is off");
+    runLoop(8000, 93); CHECK(decode(e0).find("ll sss") != String::npos, "E3 beeps: two long, three short"); CHECK(!faults::isActive(FaultCode::kNoTemperature), "E3 clears when the reading returns"); }
+
+  system(("rm -rf " + fakeState().root).c_str());
+  printf(failures ? "\n%d CHECK(S) FAILED\n" : "All whole-firmware checks passed\n", failures); return failures ? 1 : 0;
+}
+  }

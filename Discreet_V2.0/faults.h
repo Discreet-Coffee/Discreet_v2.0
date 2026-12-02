@@ -1,0 +1,51 @@
+// ============================================================================
+//  faults.h  -  the list of what is wrong, and what the beeper says about it
+//
+//  Every module that can detect a problem reports it here, so the rules for
+//  beeping, repeating and clearing live in one place.
+//
+//  Errors (FaultCode, two long beeps then N short):
+//    - Repeat every kErrorRepeatMs while they are active, except the one-off
+//      start-up and update errors (E4 no Wi-Fi, E5 no SD card, E9 update failed),
+//      which sound once.
+//    - E6 (over-temperature) and E7 (heater not heating) are LATCHED. Once
+//      raised they cannot be cleared until the machine is turned off and on.
+//  Heads-ups and good news sound once each.
+//
+//  Calls are only made from the main loop, except headsUp()/goodNews() which are
+//  also safe from tasks (they only add a beep to the waiting list).
+// ============================================================================
+#pragma once
+
+#include <stdint.h>
+
+#include "types.h"
+
+namespace faults {
+
+void begin();
+
+// Call on every pass of the main loop. Repeats the beeps of active errors.
+void update(uint32_t nowMs);
+
+// An error has been detected. Does nothing if it is already active. The first
+// time, it is logged and its beeps start straight away.
+void raise(FaultCode code);
+
+// The cause has gone. Ignored for latched errors.
+void clear(FaultCode code);
+
+bool      isActive(FaultCode code);
+bool      isLatched(FaultCode code);
+FaultCode current();                 // the lowest-numbered active error, or kNone
+uint16_t  activeMask();              // bit N is set while error number N is active
+
+// One-off messages.
+void headsUp(HeadsUpCode code);
+void goodNews(GoodNews code);
+
+// Names for the serial log and the web pages.
+const char* name(FaultCode code);
+const char* name(HeadsUpCode code);
+
+}  // namespace faults

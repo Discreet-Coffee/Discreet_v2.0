@@ -1,0 +1,107 @@
+// ============================================================================
+//  Discreet Coffee controller
+//
+//  Gaggia Classic controller: PID heater, pressure-profiled pump, weight-stop
+//  with a Bluetooth scale or a load cell, web interface, and update over Wi-Fi.
+//
+//  This file only starts the modules and keeps them running. The work is done in:
+//    pins.h config.h settings_table.h types.h    settings and constants
+//    storage settings                            the SD card and the saved settings
+//    buzzer faults                               beeps and error codes
+//    temperature pressure pump valve             the machine
+//    load_cell ble_scale scale                   weighing
+//    shot control machine_status                 the shot and the commands
+//    network web_server web_api web_files web_legacy   Wi-Fi and the web pages
+//
+//  Arduino IDE: keep all of these files in this sketch folder.
+// ============================================================================
+#include <Arduino.h>
+
+#include "buzzer.h"
+#include "config.h"
+#include "faults.h"
+#include "network.h"
+#include "pressure.h"
+#include "pump.h"
+#include "scale.h"
+#include "settings.h"
+#include "shot.h"
+#include "storage.h"
+#include "temperature.h"
+#include "valve.h"
+#include "web_files.h"
+#include "web_server.h"
+
+namespace {
+
+uint32_t s_loopPasses = 0;
+uint32_t s_lastLoopReportMs = 0;
+
+// Prints how many times the main loop ran per second, if switched on in config.h.
+void reportLoopRate(uint32_t nowMs) {
+  if (config::kLoopRateReportMs == 0) return;
+  s_loopPasses++;
+  if (nowMs - s_lastLoopReportMs >= config::kLoopRateReportMs) {
+    Serial.printf("Loop: %lu passes/s\n", static_cast<unsigned long>(s_loopPasses * 1000UL / (nowMs - s_lastLoopReportMs)));
+    s_loopPasses = 0;
+    s_lastLoopReportMs = nowMs;
+  }
+}
+
+}  // namespace
+
+void setup() {
+  valve::begin();                           // first of all, so the relay can never pulse on at start-up
+  temperature::heaterOff();                 // and the heater is driven off, not left floating during Wi-Fi
+  Serial.begin(config::kSerialBaud);
+  delay(config::kBootSettleMs);
+
+  buzzer::begin();
+  faults::begin();
+
+  // 1. The saved settings. The card is released again, because starting Wi-Fi with
+  //    the card running breaks the card.
+  storage::begin();
+  const LoadSource loaded = settings::load();
+  const bool cardWasThere = storage::isMounted();
+  storage::end();
+
+  // 2. Wi-Fi (error E4 if it cannot connect)
+  network::begin(settings::active().wifiSsid, settings::active().wifiPassword);
+
+  // 3. The card again, for good
+  if (storage::begin()) faults::goodNews(GoodNews::kSdCardFound);
+  else faults::raise(FaultCode::kNoSdCard);
+  if (cardWasThere) {
+    if (loaded == LoadSource::kBackup)        faults::headsUp(HeadsUpCode::kSettingsBackupUsed);
+    else if (loaded == LoadSource::kDefaults) faults::headsUp(HeadsUpCode::kSettingsReset);
+  }
+
+  network::startUpdates();
+  web_server::begin();
+  web_files::setUploadBlocker(shot::brewSwitchOn);   // no uploads during a shot
+
+  // 4. The machine
+  temperature::begin();
+  shot::begin();                            // brew switch input, before the dimmer starts
+  pump::begin();
+  network::startName();
+  scale::begin();
+
+  delay(config::kReadyDelayMs);             // pause before anything starts happening
+}
+
+void loop() {
+  const uint32_t now = millis();
+
+  network::update();
+  web_server::handleClient();
+  scale::update(now);
+  pressure::update(shot::pressureReadable(), now);
+  temperature::update(now);
+  shot::update(now);
+  faults::update(now);
+  buzzer::update();
+
+  reportLoopRate(now);
+}

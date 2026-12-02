@@ -1,0 +1,40 @@
+// ============================================================================
+// api.js  -  talks to the machine. Every call returns the answer as data, or
+// throws an Error (with .status) if the machine says no.
+// ============================================================================
+const api = (() => {
+  async function request(method, path, body) {
+    const options = { method, headers: {} };
+    if (body !== undefined) {
+      options.headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify(body);
+    }
+    const response = await fetch(path, options);
+    const text = await response.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = { raw: text }; }
+    if (!response.ok) {
+      const message = (data && (data.error || data.result || data.raw)) || response.statusText || 'Request failed';
+      const error = new Error(message);
+      error.status = response.status;
+      error.data = data;
+      throw error;
+    }
+    return data;
+  }
+
+  return {
+    status: () => request('GET', '/api/status'),
+    adjust: (parameter, delta) => request('POST', '/api/adjust', { parameter, delta }),
+    command: (command) => request('POST', '/api/command', { command }),
+    getConfig: () => request('GET', '/api/config'),
+    saveConfig: (config) => request('POST', '/api/config', config),
+    limits: () => request('GET', '/api/limits'),
+    calibrate: (knownWeightG) => request('POST', '/api/calibrate', { knownWeightG }),
+    calibration: () => request('GET', '/api/calibration'),
+    files: () => request('GET', '/api/files'),
+    deleteFile: (name) => request('DELETE', '/api/files?name=' + encodeURIComponent(name)),
+    currentTheme: () => request('GET', '/api/themes/current'),
+    applyTheme: (name) => request('POST', '/api/themes/apply?name=' + encodeURIComponent(name)),
+  };
+})();

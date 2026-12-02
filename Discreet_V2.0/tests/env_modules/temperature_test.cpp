@@ -1,0 +1,72 @@
+#include <Arduino.h>
+#include <PID_v1.h>
+#include <max6675.h>
+#include "buzzer.h"
+#include "config.h"
+#include "faults.h"
+#include "pins.h"
+#include "settings.h"
+#include "temperature.h"
+namespace settings { void fakeSave(const Settings&); Settings& fakeActive(); }
+static int failures = 0;
+#define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s  (line %d)\n", msg, __LINE__); failures++; } } while (0)
+namespace C = config;
+static uint32_t T = 1000000;
+static void step(uint32_t ms, double reading) { for (uint32_t i = 0; i < ms; i++) { ThermoFake::value() = reading; fakeNow() = T++; temperature::update(fakeNow()); buzzer::update(); faults::update(fakeNow()); } }
+static int heater() { return pinLevels()[pins::kHeaterSsr]; }
+int main() {
+  settings::load(); buzzer::begin(); faults::begin(); temperature::begin();
+  CHECK(temperature::targetSensorC() == 98 && temperature::targetDisplayC() == 90, "brew target = 90 + offset 8");
+
+  printf("Heater drive (output threshold 127, same as the prototype):\n");
+  PidFake::forced() = 126; step(300, 50); CHECK(heater() == LOW, "output 126 = heater off");
+  PidFake::forced() = 127; step(300, 50); CHECK(heater() == HIGH, "output 127 = heater on");
+  PidFake::forced() = 255; step(300, 50); CHECK(heater() == HIGH, "output 255 = heater on");
+  PidFake::forced() = 0; step(300, 50); CHECK(heater() == LOW, "output 0 = heater off");
+  PidFake::forced() = 255; step(300, 165); CHECK(heater() == HIGH && !temperature::lockedOut(), "165 C is allowed now (the prototype forced the heater off above 160)");
+  step(300, 170.0); CHECK(heater() == HIGH && !faults::isActive(FaultCode::kOverTemperature), "exactly 170 C is not over-temperature");
+
+  printf("E3 no temperature reading:\n");
+  PidFake::forced() = 255; step(300, 60); CHECK(heater() == HIGH, "heater on with a good reading");
+  step(260, NAN); CHECK(heater() == LOW && !faults::isActive(FaultCode::kNoTemperature), "one bad reading: heater off at once, no error yet");
+  step(600, NAN); CHECK(faults::isActive(FaultCode::kNoTemperature), "three bad readings in a row raise E3");
+  step(500, 60); CHECK(heater() == LOW && faults::isActive(FaultCode::kNoTemperature), "good readings return but the heater stays off for 5 seconds");
+  step(5200, 60); CHECK(!faults::isActive(FaultCode::kNoTemperature) && heater() == HIGH, "E3 clears after 5 seconds of good readings and the heater resumes");
+  step(260, -3.0); step(600, -3.0); CHECK(faults::isActive(FaultCode::kNoTemperature), "a negative reading counts as no reading");
+  step(6000, 60); CHECK(!faults::isActive(FaultCode::kNoTemperature), "recovered again");
+
+  printf("E6 over-temperature (latched):\n");
+  step(300, 170.5); CHECK(faults::isActive(FaultCode::kOverTemperature) && temperature::lockedOut() && heater() == LOW, "above 170 C: E6 raised, heater off");
+  step(5000, 60); CHECK(faults::isActive(FaultCode::kOverTemperature) && heater() == LOW, "stays locked out after cooling down");
+  faults::begin(); CHECK(!temperature::lockedOut(), "only a power cycle (begin) releases it");
+
+  printf("E7 heater not heating:\n");
+  faults::begin(); temperature::begin(); PidFake::forced() = 255; step(C::kHeaterTestMs - 2000, 60); CHECK(!faults::isActive(FaultCode::kHeaterNotHeating), "no error before 5 minutes");
+  step(3000, 60.2); CHECK(faults::isActive(FaultCode::kHeaterNotHeating) && heater() == LOW, "full output for 5 minutes with no rise: E7, heater off");
+  faults::begin(); temperature::begin(); PidFake::forced() = 255; double t = 30; uint32_t until = T + C::kHeaterTestMs + 5000; while (T < until) { t += 0.01; step(100, t); }
+  CHECK(!faults::isActive(FaultCode::kHeaterNotHeating), "a normal warm-up (rising 6 C a minute) never raises E7");
+  faults::begin(); temperature::begin(); PidFake::forced() = 100; step(C::kHeaterTestMs + 5000, 60); CHECK(!faults::isActive(FaultCode::kHeaterNotHeating), "output below 250 never counts");
+
+  printf("Steam ready beep and the targets:\n");
+  faults::begin(); buzzer::silence(); settings::load(); temperature::begin(); PidFake::forced() = 0;
+  size_t e0 = edges().size(); step(300, 100); CHECK(edges().size() == e0, "100 C: no beep (steam target is 143)");
+  e0 = edges().size(); step(300, 139); step(8000, 139); int beeps = 0; for (size_t i = e0; i < edges().size(); i++) if (edges()[i].level == 1) beeps++;
+  CHECK(beeps == 3, "above steam target minus 5: three short beeps, once");
+  e0 = edges().size(); step(8000, 142); CHECK(edges().size() == e0, "no second beep while it stays hot");
+  step(300, 118); step(300, 139); step(8000, 139); beeps = 0; for (size_t i = e0; i < edges().size(); i++) if (edges()[i].level == 1) beeps++;
+  CHECK(beeps == 3, "after falling below steam target minus 20 and heating again it beeps again");
+  temperature::steam(true); CHECK(temperature::targetSensorC() == 143 && temperature::steamMode(), "Steam: target = 135 + 8");
+  temperature::steam(false); CHECK(temperature::targetSensorC() == 98 && !temperature::steamMode(), "Brew: back to 90 + 8");
+  temperature::adjustBrewTarget(3); CHECK(temperature::targetDisplayC() == 93 && temperature::targetSensorC() == 101, "+3 buttons: 93 displayed");
+  temperature::adjustBrewTarget(500); CHECK(temperature::targetDisplayC() == 96, "limited to 96");
+  temperature::adjustBrewTarget(-500); CHECK(temperature::targetDisplayC() == 10, "limited to 10");
+  temperature::adjustBrewTarget(83); temperature::steam(true); temperature::steam(false); CHECK(temperature::targetDisplayC() == 93, "Brew returns to the adjusted temperature");
+  // prototype quirk kept: adjusting while steaming clamps the steam target to the brew range and makes that the brew temperature
+  temperature::steam(true); temperature::adjustBrewTarget(1); CHECK(temperature::targetDisplayC() == 96 && temperature::steamMode(), "quirk kept: + while steaming drops the target into the brew range");
+  // a save puts the target back to the saved brew temperature and refreshes steam
+  Settings s = settings::active(); s.brewTempC = 88; s.steamTempC = 140; s.tempOffsetC = 9; settings::fakeSave(s);
+  step(10, 100); CHECK(temperature::targetSensorC() == 97 && !temperature::steamMode(), "after a save: target = new brew temp + new offset, steam mode off");
+  temperature::steam(true); CHECK(temperature::targetSensorC() == 149, "steam target follows the saved steam temp and offset");
+
+  printf(failures ? "\n%d CHECK(S) FAILED\n" : "All temperature checks passed\n", failures); return failures ? 1 : 0;
+}

@@ -1,0 +1,154 @@
+# Discreet Coffee: Firmware V2 Handover
+
+*Machine firmware and web pages, rewritten from the prototype into separate modules. Read this before you flash anything.*
+
+## 1. Status in one paragraph
+
+The whole machine firmware has been rewritten: 43 source files (about 4,300 lines) plus the web pages for the SD card. **Every module was tested on a computer** against stand-ins for the hardware, and all 20 test suites pass (section 7). The shot logic, pump control and pressure reading give the same results as your prototype code on every one of 22.3 million simulated loop passes, and the old data feed (`/getValues`, `/temp`, `/pressure`) is identical to the prototype's for 4,000 random machine states. **Nothing has been run on real hardware**, and the Bluetooth, Wi-Fi update, web server and SD card code was only compiled against stand-ins. Treat the first real build as the start of testing, not the end.
+
+## 2. What is in the package (`Discreet_V2.zip`)
+
+| Folder or file | What it is |
+| --- | --- |
+| `Discreet_V2.0.ino` + 42 `.h` and `.cpp` files | The firmware. Keep them all in one sketch folder called `Discreet_V2.0` (the folder and the `.ino` must share a name) |
+| `sdcard/` | The web pages and styles to copy to the SD card |
+| `tests/` | The test harness and `run_all.sh` (needs g++, node and ArduinoJson 6.21.5) |
+| `test_results.txt` | The output of the last full test run |
+
+### Firmware files
+
+| Group | Files | Job |
+| --- | --- | --- |
+| Constants | `pins.h`, `config.h`, `settings_table.h`, `types.h` | Every pin, timing, threshold, limit and default. Shared names and data structures |
+| Storage | `storage`, `settings` | The SD card, safe saving, recovery, and the saved settings |
+| Alerts | `buzzer`, `faults` | The three beep families and the error list |
+| The machine | `temperature`, `pressure`, `pump`, `valve` | Heater and PID, pressure sensor, pump dimmer, release valve relay |
+| Weighing | `load_cell`, `ble_scale`, `scale` | The two scales, and the rules for trusting them |
+| The shot | `shot`, `control`, `machine_status` | Pre-infusion, bloom, extraction, weight stop. Commands from the buttons. One snapshot of the whole machine |
+| Network | `network`, `web_server`, `web_api`, `web_files`, `web_legacy` | Wi-Fi and updates, the standard interface, files and themes, and the old addresses for the touchscreen |
+
+**Naming standard:** files `lower_snake_case`; types `PascalCase`; functions and variables `camelCase`; constants `kPascalCase`; units in names (`Ms`, `C`, `Bar`, `G`); one namespace per module (`pressure::bar()`); JSON names `camelCase`.
+
+## 3. How to build and install
+
+1. Make a folder `Discreet` and put every file from the firmware list in it.
+2. Use the **same libraries as the prototype**: ArduinoJson (tested with 6.21.5; the code uses the version 6 calls), DimmableLight (`dimmable_light.h`), MAX6675 (`max6675.h`), PID\_v1, NimBLE-Arduino 2.x (the code uses `NimBLEScanCallbacks`), HX711 (Bogdan Necula). The Wi-Fi, WebServer, SD, SPI, ArduinoOTA and ESPmDNS libraries come with the ESP32 board package.
+3. Choose a partition scheme with **two app slots** (updates over Wi-Fi need it).
+4. Copy the contents of `sdcard/` to the card, **keeping your own** `chart.js`, `gauge.min.js`, `wall.png` and any extra themes. Your old `config.json` is read as it is (old key names accepted) and is rewritten with the new names on the first save.
+5. Your existing web pages also still work, because the old addresses are kept.
+
+## 4. Decisions you made (and how they were applied)
+
+| Item | Your decision | In the code |
+| --- | --- | --- |
+| Login | No | None added. The Wi-Fi password is still stored in plain text and returned by the settings routes |
+| Safe settings save | Yes | Write `config.tmp`, check it, move the old file to `config.bak`, put the new one in place. Recovery order at start-up: `config.json`, `config.tmp`, `config.bak`, defaults |
+| Fault detection | Yes, with beep codes | Section 8 |
+| Over-temperature | Yes, 170 °C | E6, latched until power-off |
+| Proportional heater control | No | Heater still switches at output 127 |
+| Pause pump | Leave | Unchanged. The control loop still overwrites it during a shot |
+| Pre-infusion overwrite | Fix | The setting is never changed. 8 s is used for that shot only when bloom is on and pre-infusion is under 5 s |
+| Brew switch debounce | Leave | Still 100 passes. A 10 ms minimum was added as a safeguard |
+| Load cell calibration | Yes | Calibrate on the settings page; the factor is saved |
+| POST for changes | Yes | The new interface uses POST. The old `/adjust` links stay until the screen moves |
+| Wi-Fi setup mode, version and fault flags in the feed | No | Not added |
+| Defaults and name mismatch | Fix | One defaults table. `targetWeight` everywhere |
+| Load cell start-up | Yes, hard-coded | Pump hold, zero window, lockout, plausibility, several readings in a row |
+| Screen firmware | Not touched | Needs a separate update (section 10) |
+| E1 during group flushes (2026-12-01) | Leave | Unchanged. A flush with no portafilter stops with E1 after 4 s |
+| Update password (2026-12-01) | Leave | `kOtaPassword` stays `"discreet"`, as in the prototype |
+| Heater off at start, heater and pump off during updates, no uploads during a shot (2026-12-01) | Yes | Section 5, item 9 |
+| Loop speed report (2026-12-01) | Remove | `kLoopRateReportMs` set to 0 (off) |
+| Good news numbers (2026-12-02) | Renumber | 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready (was 1 SD, 2 scale, 3 steam, 4 Wi-Fi). Tests and docs updated to the new counts |
+| Build setup (2026-12-01) | Match the prototype | ESP32 core 2.0.17 (the dimmer library fails on newer), Default 4MB with spiffs, ArduinoJson 7.4.3, HX711 0.7.5 (Bogdan Necula), NimBLE-Arduino 2.6.0 |
+
+## 5. Where behaviour differs from the prototype
+
+These are the only intended differences. Everything else was compared against the prototype.
+
+1. **Heater limit:** the prototype forced the heater off above 160 °C silently. Now the heater runs up to 170 °C; above that is error E6 and the heater is locked out until power-off.
+2. **Load cell shots only:**
+   - The pump stays off for about 1 second while the scale is zeroed and checked. If it cannot confirm zero within 2.5 seconds, the pump starts anyway, the scale is ignored for that shot, and you get heads-up H2.
+   - The shot clock starts when the pump starts.
+   - No weight stop in the first 5 seconds of pumping; the weight must stay near zero for the first 3 seconds; a weight climbing faster than 3 g plus 10 g per second, or falling more than 5 g below its peak, is not believed (H3); 3 readings in a row at or over target are needed.
+   - The Bluetooth scale keeps the prototype's behaviour exactly.
+3. **Faults:** pressure stuck at the top, no pressure, no temperature reading, heater not heating, 90 second shot limit (these end the shot or switch the heater off).
+4. **Beeps:** a new, non-blocking beep language. The old beeps no longer sound.
+5. **Settings:**
+   - The file now always holds every setting, with new key names.
+   - Out-of-range values are replaced by the default, as before.
+   - A failed card write no longer refuses the change: it stays in force until power-off.
+   - After a save, the brew temperature that "Brew" returns to is the newly saved one (the prototype returned to a stale value).
+   - When no settings file exists, the unified defaults are used (the prototype used different numbers and mis-added the offset).
+6. **Brew switch off:** needs 100 passes **and** 10 ms.
+7. **Web:** file names are checked (no paths outside the card's top folder); theme copying is buffered; file listing skips folders; the data feed's JSON buffer is 768 bytes, not 512.
+8. **New interface:** `/api/...` (section 9) and new pages in `sdcard/`. The settings page now sends `targetWeightG` correctly.
+9. **Safety while the loop is stopped (added 2026-12-01, Skorch approved):**
+   - The heater output is driven off at the very start of `setup()`, right after the valve relay. In the prototype it floated until after Wi-Fi connected (up to about 24 s).
+   - When a Wi-Fi update starts, the heater and pump are switched off (`ArduinoOTA.onStart`), because the main loop does not run during the update. If the update fails, the loop resumes and the controls take over again.
+   - Uploads are refused while the brew switch is on: the connection is dropped at once, so the upload cannot stop the loop during a shot. Uploads work as before otherwise.
+
+**Prototype quirks kept on purpose:** adjusting the brew temperature while steaming drops the target into the brew range; the pump power shown still follows the pre-infusion and extraction pressure buttons; the shown pump power stays at its last value between shots; Pause is overwritten by the control loop during a shot.
+
+## 6. Error codes (all errors are 2 long beeps, then N short)
+
+| Code | Name | Machine does | Clears |
+| --- | --- | --- | --- |
+| E1 | No pressure | Stops the shot | Brew switch off |
+| E2 | Pressure sensor fault | Stops the shot | Reading good for 2 s |
+| E3 | No temperature reading | Heater off | Valid for 5 s |
+| E4 | No Wi-Fi | Carries on, sounds once | Next start |
+| E5 | No SD card | Defaults, sounds once | Next start |
+| E6 | Over-temperature (170 °C) | Heater locked off | Power cycle |
+| E7 | Heater not heating | Heater locked off | Power cycle |
+| E8 | Maximum shot time (90 s) | Stops the shot and releases the valve | Brew switch off |
+| E9 | Update failed | Keeps running | Sounds once |
+
+**Heads-ups** (N short, then one long): H1 Bluetooth scale lost, H2 scale failed the zero check, H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults. **Good news** (short only): 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready (numbers changed by Skorch 2026-12-02).
+
+## 7. Test results
+
+Run `tests/run_all.sh`. The tests use stand-ins for the Arduino libraries, so they prove the logic, not the hardware.
+
+| Suite | What it proved |
+| --- | --- |
+| `shot_vs_prototype` | The prototype's loop was copied into the test and run side by side with the new shot code: 889 random shots, **22,299,092 loop passes, 0 differences** (pump brightness, pump power, pressure, valve, shot timer, weight stop, brew-off detection). 100 shots were stopped by weight |
+| `valve_pump_pressure` | Pump matches the prototype's `SetPump` on 2,000,000 ticks; pressure matches `GetPressure` on 200,000 readings; E2 raises and clears |
+| `web_api_and_old_feed` | `/getValues`, `/temp`, `/pressure` identical to the prototype for 4,000 random states; old `/adjust` names; the standard interface |
+| `storage_power_cut` | Power cut before every card operation and mid-write: a valid settings copy always survives |
+| `settings` | Old and new key names, bad values, recovery order, saves, power cuts during a save |
+| `shot_new_features` | Hold, weight stop, E1, E2, E8, brew-off minimum, PID only |
+| `scale` | Every load cell check and the Bluetooth behaviour, plus calibration |
+| `temperature`, `faults`, `buzzer`, `load_cell`, `control`, `web_files` | The rest of the modules |
+| `whole_firmware_scenario_1` to `_6` | The real `setup()` and `loop()` on fake hardware: normal boot, no card (E5), no Wi-Fi (E4), damaged settings (H5, H6), a whole load cell shot to the weight stop, and E3 |
+| `web_page_scripts` | The real page scripts run against the real JSON the firmware produces |
+
+Last run: **20 suites passed, 0 failed** (see `test_results.txt`).
+
+Two problems the tests found and that are fixed: settings recovery wrote a truncated file (the JSON library was editing the text in place); and the hold state from one shot leaked into the next.
+
+## 8. Not verified, and where to look first
+
+- **Compiling for the board.** The Bluetooth (NimBLE), update (ArduinoOTA), web server upload and streaming, mDNS and HX711 code was checked only against stand-ins. Expect to fix small compile differences.
+- **Memory.** Task stack sizes and heap use are unchanged from the prototype but unmeasured with the new code.
+- **Loop speed.** The brew-off debounce counts loop passes. Check the serial line `Loop: N passes/s` (every 10 s) against the prototype. If the new loop is much faster, raise `kBrewSwitchOffPasses`.
+- **E1 and group flushes.** Running the pump with no portafilter builds no pressure and will stop the flush with E1 after 4 seconds.
+- **The 170 °C limit** sits above the 165 °C steam thermostat. The thermostat acts first. A steam target of 150 plus an offset of 15 is 165.
+- **The tuning numbers** (config.h, marked TUNE): hold times, 5 s lockout, 3 s zero window, flow limit, 3 readings, fault thresholds, beep timings.
+- **SD card rename.** The safe save relies on rename working on your card.
+- **The old web pages** against the new firmware.
+
+## 9. Interfaces
+
+**Standard (new):** `GET /api/status`, `POST /api/adjust`, `POST /api/command`, `GET` and `POST /api/config`, `GET /api/limits`, `POST /api/calibrate`, `GET /api/calibration`, `GET /api/files`, `DELETE /api/files?name=`, `POST /upload`, `POST /api/themes/apply?name=`, `GET /api/themes/current`. Changes need POST with a JSON body. Fault codes are not in the data feed (your decision).
+
+**Old (kept for the touchscreen, delete `web_legacy.cpp` when the screen moves):** `/getValues`, `/adjust?var=&val=`, `/getConfig`, `/saveConfig`, `/temp`, `/pressure`, `/listFiles`, `/delete`, `/applyTheme`, `/getCurrentTheme`.
+
+## 10. Next steps
+
+1. Build in the Arduino IDE and send me the compile errors, if any.
+2. Bench test with the mains side disconnected: boot beeps, serial output, loop rate, web pages, settings save, a power cut during a save.
+3. Calibrate the load cell, then run shots and compare with your recorded baseline.
+4. Before release: change the update password in `config.h` (`kOtaPassword`), set `kLoopRateReportMs` to 0, decide on E1 for flushing.
+5. Update the touchscreen: move it to POST and `/api/...`, add a calibrate screen, and match its limits to `/api/limits` (they are currently wider than the machine allows: Kp to 500, steam to 170, offset to -30, weight offset to 20).
+6. Remove `web_legacy.cpp` once the screen has moved.

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Configuration</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="global.css">
+  <script src="api.js" defer></script>
+  <script src="config_page.js" defer></script>
+</head>
+<body>
+  <h1>System Configuration</h1>
+
+  <div class="config-container">
+    <h2>WiFi Settings</h2>
+    <div class="config-field"><label for="wifiSsid">SSID</label><input id="wifiSsid" type="text" autocomplete="off"></div>
+    <div class="config-field"><label for="wifiPassword">Password</label><input id="wifiPassword" type="text" autocomplete="off">
+      <div class="hint">A new name or password is used the next time the machine starts.</div></div>
+
+    <h2>PID Settings</h2>
+    <div class="config-field"><label for="pidKp">Kp</label><input id="pidKp" type="number" step="1"><div class="hint" data-hint-for="pidKp"></div></div>
+    <div class="config-field"><label for="pidKi">Ki</label><input id="pidKi" type="number" step="0.1"><div class="hint" data-hint-for="pidKi"></div></div>
+    <div class="config-field"><label for="pidKd">Kd</label><input id="pidKd" type="number" step="1"><div class="hint" data-hint-for="pidKd"></div></div>
+    <div class="config-field checkbox"><input id="pidOnly" type="checkbox"><label for="pidOnly">PID-Only Mode</label></div>
+
+    <h2>Brew Settings</h2>
+    <div class="config-field"><label for="brewTempC">Default Brew Temp</label><input id="brewTempC" type="number" step="1"><div class="hint" data-hint-for="brewTempC"></div></div>
+    <div class="config-field"><label for="tempOffsetC">Temp Offset</label><input id="tempOffsetC" type="number" step="1"><div class="hint">Tune this to suit your machine. <span data-hint-for="tempOffsetC"></span></div></div>
+    <div class="config-field"><label for="steamTempC">Steam Temp</label><input id="steamTempC" type="number" step="1"><div class="hint">Lower this if you are hitting the thermal cut-off. <span data-hint-for="steamTempC"></span></div></div>
+    <div class="config-field"><label for="targetWeightG">Target Weight (g)</label><input id="targetWeightG" type="number" step="1"><div class="hint">Grams of coffee requested. <span data-hint-for="targetWeightG"></span></div></div>
+    <div class="config-field"><label for="weightOffsetG">Weight Offset (g)</label><input id="weightOffsetG" type="number" step="1"><div class="hint">Grams of residual flow after the pump stops. Raise it if shots finish over target. <span data-hint-for="weightOffsetG"></span></div></div>
+
+    <div id="saveMessage" class="message"></div>
+    <button id="saveButton" class="btn-wide" type="button">Save Configuration</button>
+
+    <h2>Load Cell Calibration</h2>
+    <div class="hint">1. Take everything off the scale and press Tare.<br>2. Put a known weight on it (at least 5 g).<br>3. Enter its weight and press Calibrate.</div>
+    <div class="config-field"><label for="knownWeight">Known weight (g)</label><input id="knownWeight" type="number" step="1" min="5" value="100"></div>
+    <div id="calibrationMessage" class="message"></div>
+    <button id="tareButton" class="btn-wide" type="button">Tare</button>
+    <button id="calibrateButton" class="btn-wide" type="button">Calibrate</button>
+  </div>
+
+  <br>
+  <a href="/" class="btn-wide">Back</a><br>
+  <a href="/themes.html" class="btn-wide">Themes</a>
+  <a href="/config.html" class="btn-wide">Config</a>
+  <a href="/upload.html" class="btn-wide">Files</a>
+</body>
+</html>

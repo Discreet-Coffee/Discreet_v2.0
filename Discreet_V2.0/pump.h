@@ -1,0 +1,34 @@
+// ============================================================================
+//  pump.h  -  the pump (a mains dimmer)
+//
+//  Holds the pump power, applies it to the dimmer, and does the fine trimming
+//  that keeps pressure on target. The shot module decides WHEN to use each
+//  function (pre-infusion, bloom, extraction); this module does the work.
+// ============================================================================
+#pragma once
+
+#include <stdint.h>
+
+namespace pump {
+
+// Starts the dimmer. The zero-cross input pin must already be set up.
+void begin();
+
+void stop();                                   // power 0
+void boost();                                  // full power, applied now
+void startAt(double targetBar);                // start power for a pressure target, applied now. Becomes the target
+void regulate(double pressureBar, uint32_t nowMs);  // trim toward the target and cut on overpressure (every 50 ms)
+
+// Sets the stored power for a target WITHOUT applying it. The + and - buttons
+// for pre-infusion time and pressure did this in the prototype, and the pump
+// power shown on the screen follows it.
+void presetPowerFor(double targetBar);
+
+// The Pause and Resume buttons: dimmer to zero, and back to the stored power.
+void pause();
+void resume();
+
+uint8_t power();            // the stored power (what the screen shows)
+double  targetBar();
+
+}  // namespace pump

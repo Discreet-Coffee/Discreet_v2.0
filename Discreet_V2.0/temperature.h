@@ -1,0 +1,43 @@
+// ============================================================================
+//  temperature.h  -  the thermocouple, the PID controller and the heater
+//
+//  Reads the temperature every 250 ms, runs the PID, switches the heater (a solid
+//  state relay), and knows the brew and steam targets. Also raises:
+//    E3 no temperature reading, E6 over-temperature, E7 heater not heating
+//  and announces "steam ready".
+//
+//  Two kinds of temperature are used:
+//    sensor  what the thermocouple reads. The heater works in these.
+//    display what you see: the sensor value minus the sensor offset (the probe
+//            sits away from the water, so it reads higher than the real water).
+// ============================================================================
+#pragma once
+
+#include <stdint.h>
+
+namespace temperature {
+
+void begin();                       // after settings::load()
+
+// Switches the heater relay off immediately. Safe to call before begin(): used at
+// the very start of setup() so the pin is never left floating, and when a Wi-Fi
+// update starts (the main loop stops during the update).
+void heaterOff();
+void update(uint32_t nowMs);        // every pass of the main loop
+
+double sensorC();                   // 0 until the first reading
+double displayC();
+double targetSensorC();             // what the heater is aiming for now
+double targetDisplayC();
+bool   heaterOn();
+bool   steamMode();                 // the steam target is selected
+bool   lockedOut();                 // E6 or E7 has switched the heater off until power-off
+
+// The + and - buttons for brew temperature (change the heater target now, not
+// the saved setting). Kept between 10 and 96 as displayed.
+void adjustBrewTarget(int deltaC);
+
+// The Brew and Steam buttons.
+void steam(bool on);
+
+}  // namespace temperature

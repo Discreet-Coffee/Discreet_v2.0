@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discreet Beep Codes</title>
+<style>
+  /* Printable A4 reference. Long beep = bar, short beep = dot. Single light look on purpose (it is for paper). */
+  :root {
+    --ink: #1d1f22; --dim: #5b6068; --rule: #d5d8dc; --paper: #ffffff;
+    --err: #b3261e; --warn: #9a6700; --good: #1f7a4a;
+    --err-bg: #fbeceb; --warn-bg: #fdf5e3; --good-bg: #eaf6ef;
+  }
+  @page { size: A4; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font: 10.5pt/1.35 "Segoe UI", Arial, sans-serif; }
+  .page { max-width: 190mm; margin: 0 auto; padding: 8mm 16px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+           border-bottom: 2px solid var(--ink); padding-bottom: 4px; margin-bottom: 8px; flex-wrap: wrap; }
+  h1 { font-size: 18pt; margin: 0; letter-spacing: 0.02em; }
+  header p { margin: 0; color: var(--dim); font-size: 9pt; }
+  .legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 10px; }
+  .legend div { border: 1px solid var(--rule); border-radius: 4px; padding: 6px 8px; font-size: 9.5pt; }
+  .legend b { display: block; font-size: 10.5pt; margin-bottom: 2px; }
+  .legend .e b { color: var(--err); } .legend .h b { color: var(--warn); } .legend .g b { color: var(--good); }
+  h2 { font-size: 11.5pt; margin: 10px 0 4px; padding: 3px 8px; border-radius: 3px; }
+  h2.e { background: var(--err-bg); color: var(--err); }
+  h2.h { background: var(--warn-bg); color: var(--warn); }
+  h2.g { background: var(--good-bg); color: var(--good); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 8.5pt; color: var(--dim); font-weight: 600;
+       text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 6px; border-bottom: 1px solid var(--rule); }
+  td { padding: 4px 6px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  tr { break-inside: avoid; }
+  td.pat { white-space: nowrap; width: 33mm; }
+  td.code { font-weight: 700; width: 11mm; font-size: 11pt; }
+  td.what { width: 52mm; }
+  td.what b { display: block; }
+  td.what span { color: var(--dim); font-size: 9pt; }
+  /* the beeps */
+  .l, .s { display: inline-block; vertical-align: middle; background: var(--ink); border-radius: 2px; }
+  .l { width: 18px; height: 6px; margin-right: 3px; }
+  .s { width: 6px; height: 6px; border-radius: 50%; margin-right: 3px; }
+  .gap { display: inline-block; width: 7px; }
+  .note { margin-top: 10px; font-size: 9pt; color: var(--dim); border-top: 1px solid var(--rule); padding-top: 6px; }
+  .note p { margin: 2px 0; }
+  .wrap { overflow-x: auto; }
+  @media (max-width: 600px) { .legend { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>Discreet beep codes</h1>
+    <p>Firmware V2 &middot; long beep <span class="l"></span> &nbsp; short beep <span class="s"></span></p>
+  </header>
+
+  <div class="legend">
+    <div class="e"><b><span class="l"></span><span class="l"></span> then shorts = ERROR</b>Count the short beeps after the two long ones. Repeats every 10 s while the problem is there.</div>
+    <div class="h"><b>Shorts then <span class="l"></span> = HEADS-UP</b>Count the short beeps before the long one. Sounds once. The machine carries on.</div>
+    <div class="g"><b>Shorts only = GOOD NEWS</b>Count the short beeps. Sounds once.</div>
+  </div>
+
+  <h2 class="e">Errors</h2>
+  <div class="wrap"><table>
+    <tr><th>Beeps</th><th>Code</th><th>Meaning / what the machine does</th><th>What to do</th></tr>
+    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span></td><td class="code">E1</td>
+      <td class="what"><b>No pressure</b><span>Pump running 4 s with under 0.5 bar. Shot stopped.</span></td>
+      <td>Check the water tank and that the portafilter is locked in. Normal if you flush the group with no portafilter. Clears when the brew switch goes off.</td></tr>
+    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span></td><td class="code">E2</td>
+      <td class="what"><b>Pressure sensor fault</b><span>Reading stuck at the top of the scale. Shot stopped.</span></td>
+      <td>Check the pressure sensor plug and wiring. Clears after 2 s of good readings.</td></tr>
+    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E3</td>
+      <td class="what"><b>No temperature reading</b><span>Thermocouple not reading. Heater off.</span></td>
+      <td>Check the thermocouple and its board. Clears after 5 s of good readings.</td></tr>
+    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E4</td>
+      <td class="what"><b>No Wi-Fi</b><span>Could not connect at start-up (20 s). Machine works, no web page. Sounds once.</span></td>
+      <td>Check the Wi-Fi name and password in config.json, and the router. Restart the machine.</td></tr>
+    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E5</td>
+      <td class="what"><b>No SD card</b><span>Built-in settings used. Sounds once.</span></td>
+      <td>Reseat the card (FAT32). Usually comes with E4, because the Wi-Fi details are on the card.</td></tr>
+    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E6</td>
+      <td class="what"><b>Over-temperature</b><span>Above 170 &deg;C. Heater locked off until the machine is switched off.</span></td>
+      <td><b>Switch off and let it cool.</b> Check for a stuck-on heater relay (SSR) or a loose thermocouple before using again.</td></tr>
+    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E7</td>
+      <td class="what"><b>Heater not heating</b><span>Heater full on for 5 min, under 5 &deg;C rise. Heater locked off until switched off.</span></td>
+      <td>Check the heater relay (SSR), its wiring, and the boiler thermostat or thermal fuse. Switch off and on to retry.</td></tr>
+    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E8</td>
+      <td class="what"><b>Shot too long</b><span>90 s reached. Shot stopped, pressure released.</span></td>
+      <td>Turn the brew switch off. Check the grind, dose and scale if it happens on a normal shot.</td></tr>
+    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E9</td>
+      <td class="what"><b>Update failed</b><span>A Wi-Fi update did not finish. The old firmware keeps running. Sounds once.</span></td>
+      <td>Try the update again, with the machine close to the router.</td></tr>
+  </table></div>
+
+  <h2 class="h">Heads-ups</h2>
+  <div class="wrap"><table>
+    <tr><th>Beeps</th><th>Code</th><th>Meaning</th><th>What to do</th></tr>
+    <tr><td class="pat"><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H1</td>
+      <td class="what"><b>Bluetooth scale lost</b><span>No weight stop until it reconnects.</span></td>
+      <td>Check the scale is on and charged. You hear good news 3 when it reconnects.</td></tr>
+    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H2</td>
+      <td class="what"><b>Scale failed the zero check</b><span>Load cell: weight not steady at zero at the start of the shot. No weight stop for this shot.</span></td>
+      <td>Keep hands and cup still at the start of the shot. Check nothing touches the scale.</td></tr>
+    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H3</td>
+      <td class="what"><b>Scale reading not believable</b><span>Load cell: weight jumped or dropped. No weight stop for the rest of this shot.</span></td>
+      <td>Check the cup is not being knocked and the load cell is not touching anything.</td></tr>
+    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H4</td>
+      <td class="what"><b>Load cell not responding</b><span>No readings from the load cell board during a shot. No weight stop for this shot.</span></td>
+      <td>Check the load cell board wiring.</td></tr>
+    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H5</td>
+      <td class="what"><b>Settings backup used</b><span>config.json could not be read. The last good copy was used.</span></td>
+      <td>Check your settings on the Config page and save them once.</td></tr>
+    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H6</td>
+      <td class="what"><b>Settings reset to defaults</b><span>No readable settings file on the card.</span></td>
+      <td>Copy your config.json back onto the card, or enter your settings again.</td></tr>
+  </table></div>
+
+  <h2 class="g">Good news</h2>
+  <div class="wrap"><table>
+    <tr><th>Beeps</th><th>No.</th><th>Meaning</th><th></th></tr>
+    <tr><td class="pat"><span class="s"></span></td><td class="code">1</td><td class="what"><b>SD card found</b></td><td>At start-up.</td></tr>
+    <tr><td class="pat"><span class="s"></span><span class="s"></span></td><td class="code">2</td><td class="what"><b>Wi-Fi connected</b></td><td>At start-up.</td></tr>
+    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">3</td><td class="what"><b>Bluetooth scale connected</b></td><td>When the scale pairs.</td></tr>
+    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">4</td><td class="what"><b>Steam ready</b></td><td>Steam temperature reached.</td></tr>
+  </table></div>
+
+  <div class="note">
+    <p><b>A normal start-up:</b> 2 short (Wi-Fi), then 1 short (SD card). Then 3 short when the Bluetooth scale connects.</p>
+    <p><b>Locked until switched off:</b> E6 and E7 only. Everything else clears by itself or when the brew switch goes off.</p>
+  </div>
+</div>
+</body>
+</html>

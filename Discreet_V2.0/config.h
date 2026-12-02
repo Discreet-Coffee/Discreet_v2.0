@@ -1,0 +1,224 @@
+// ============================================================================
+//  config.h  -  fixed engineering constants for the Discreet controller
+//
+//  Every timing, threshold and limit the firmware uses lives here, grouped by
+//  topic. Nothing in this file is saved to the SD card. The settings you change
+//  from the web page or screen (PID values, brew temperature, target weight and
+//  so on) live in settings_table.h instead.
+//
+//  Naming: kPascalCase. Unit suffixes: Ms = milliseconds, C = degrees Celsius,
+//  Bar = bar, G = grams, Hz = per second, Pct = percent.
+//
+//  Pressure limits are doubles on purpose: the prototype compared them as doubles,
+//  and a float 0.2 is not the same number as a double 0.2.
+//
+//  Values marked "NEW" are behaviour that did not exist in the prototype.
+//  Values marked "TUNE" are the ones to adjust during final testing.
+// ============================================================================
+#pragma once
+
+#include <stdint.h>
+
+namespace config {
+
+// ---------------------------------------------------------------------------
+//  1. Start-up
+// ---------------------------------------------------------------------------
+constexpr uint32_t kSerialBaud            = 115200;
+constexpr uint32_t kBootSettleMs          = 2000;   // wait after the serial port opens
+constexpr uint32_t kSdReleaseDelayMs      = 200;    // pause after SD and SPI are shut down
+constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine starts working
+
+// ---------------------------------------------------------------------------
+//  2. Control loop timing
+// ---------------------------------------------------------------------------
+constexpr uint32_t kPressureIntervalMs    = 50;     // pressure read and pump control rate
+constexpr uint32_t kPidIntervalMs         = 250;    // thermocouple read and PID rate
+constexpr uint8_t  kPumpTrimEveryNTicks   = 4;      // pump power is trimmed every Nth pressure tick
+
+// Brew switch off detection. The prototype counted 100 passes of the main loop
+// with the sync pin high. That is kept, with a minimum time added so that a
+// faster loop can never make the count shorter than a mains half-cycle.
+constexpr uint32_t kBrewSwitchOffPasses   = 100;
+constexpr uint32_t kBrewSwitchOffMinMs    = 10;     // NEW. TUNE
+
+// How often the serial monitor shows how fast the main loop is running (passes per
+// second). Useful for comparing with the prototype. 0 = never.
+constexpr uint32_t kLoopRateReportMs      = 0;      // TUNE. Off (Skorch, 2026-12-01). 10000 = every 10 s
+
+// ---------------------------------------------------------------------------
+//  3. Temperature and heater
+// ---------------------------------------------------------------------------
+constexpr double   kPidOutputMin          = 0;
+constexpr double   kPidOutputMax          = 255;
+constexpr double   kHeaterOnOutput        = 127;    // heater is on when PID output is at or above this
+constexpr float    kThermocoupleMinC      = 0;      // a reading below this is not valid
+constexpr float    kOverTemperatureC      = 170;    // NEW. Error E6, heater locked out
+constexpr float    kSteamReadyBelowC      = 5;      // steam ready when reading > steam target minus this
+constexpr float    kSteamEndedBelowC      = 20;     // steam over when reading < steam target minus this
+
+// ---------------------------------------------------------------------------
+//  4. Pressure sensor (0 to 3.3 V)
+// ---------------------------------------------------------------------------
+constexpr double   kPressureFullScaleBar  = 12.0;    // sensor output at 3.3 V
+constexpr double   kAdcMaxCount           = 4095.0;
+constexpr uint32_t kPressureIgnoreStartMs = 500;    // reads 0 for this long after the shot clock starts
+
+// ---------------------------------------------------------------------------
+//  5. Pump control
+// ---------------------------------------------------------------------------
+constexpr uint8_t  kPumpOff               = 0;
+constexpr uint8_t  kPumpFull              = 255;
+constexpr uint8_t  kPumpTrimMin           = 120;    // trimming never goes below this
+constexpr uint8_t  kPumpTrimMax           = 255;
+constexpr int      kPumpTrimUp            = 1;      // added when pressure is low
+constexpr int      kPumpTrimDown          = 2;      // taken off when pressure is high
+constexpr double   kPumpHoldBandBar       = 0.2;    // no trimming inside target +/- this
+constexpr double   kPumpCutAboveBar       = 0.3;    // pump cut instantly above target plus this
+constexpr double   kPreinfusionBoostBelowBar = 1.0;   // full power while pressure <= pre-infusion target minus this
+constexpr double   kExtractionBoostBelowBar  = 2.0;   // full power while pressure < extraction target minus this
+
+// Starting pump power for a pressure target: the first row whose maxBar is at or
+// above the target is used. Above the last row, kPumpPowerAboveTable is used.
+struct PumpPowerStep {
+  float   maxBar;
+  uint8_t power;
+};
+constexpr PumpPowerStep kPumpPowerTable[] = {
+    {3.0f, 140}, {4.0f, 143}, {5.0f, 147}, {6.0f, 149},
+    {7.0f, 153}, {8.0f, 155}, {9.0f, 160}, {10.0f, 170},
+};
+constexpr uint8_t  kPumpPowerTableRows    = sizeof(kPumpPowerTable) / sizeof(kPumpPowerTable[0]);
+constexpr uint8_t  kPumpPowerAboveTable   = 190;
+
+// ---------------------------------------------------------------------------
+//  6. Shot sequence
+// ---------------------------------------------------------------------------
+// If bloom is on and the pre-infusion time is under the first number, the shot
+// uses the second number instead. The saved setting is no longer changed.
+constexpr int      kBloomMinPreinfusionS  = 5;
+constexpr int      kBloomForcedPreinfusionS = 8;
+constexpr uint32_t kMaxShotMs             = 90000;  // NEW. Error E8
+
+// Valve relay fires this long after the pump stops at the target weight.
+constexpr uint32_t kValveDelayMs          = 100;
+
+// ---------------------------------------------------------------------------
+//  7. Load cell shot start and weight cut-off          (all NEW, load cell only)
+// ---------------------------------------------------------------------------
+// Start-up hold. The pump stays off while the scale is zeroed and checked.
+constexpr uint32_t kHoldSettleMs          = 400;    // let the solenoid clunk settle, then tare. TUNE
+constexpr uint32_t kHoldStableMs          = 500;    // weight must stay at zero this long. TUNE
+constexpr float    kHoldToleranceG        = 1.0f;   // grams counted as zero. TUNE
+constexpr uint32_t kHoldTimeoutMs         = 2500;   // give up and start the pump anyway. TUNE
+
+// Hard locks once the pump is running (all times count from pump start).
+constexpr uint32_t kLockoutMs             = 5000;   // no weight cut-off before this. TUNE
+constexpr uint32_t kZeroWindowMs          = 3000;   // weight must stay near zero this long. TUNE
+constexpr float    kZeroWindowToleranceG  = 2.0f;   // TUNE
+constexpr float    kPlausibleBaseG        = 3.0f;   // allowed weight = this + flow limit x seconds. TUNE
+constexpr float    kMaxFlowGPerS          = 10.0f;  // fastest believable flow into the cup. TUNE
+constexpr float    kMaxDropBelowPeakG     = 5.0f;   // a fall bigger than this is not believable. TUNE
+constexpr uint8_t  kImplausibleSamples    = 3;      // in a row before the scale is ignored
+constexpr uint8_t  kCutoffSamples         = 3;      // in a row at or over target before the pump stops. TUNE
+
+// ---------------------------------------------------------------------------
+//  8. Bluetooth scale (same behaviour as the prototype)
+// ---------------------------------------------------------------------------
+constexpr uint32_t kBleZeroSettleMs       = 500;    // zero check starts this long after the brew switch
+constexpr uint32_t kBleZeroCheckMs        = 1000;   // and must hold zero for this long
+constexpr float    kBleZeroToleranceG     = 1.0f;
+constexpr uint32_t kBleCutoffMinMs        = 1500;   // no weight cut-off before this
+
+constexpr uint16_t kBleScanIntervalMs     = 45;
+constexpr uint16_t kBleScanWindowMs       = 15;
+constexpr uint32_t kBleTaskPeriodMs       = 500;
+constexpr uint32_t kBleTaskStackBytes     = 6144;
+constexpr uint8_t  kBlePacketMinBytes     = 15;     // shorter packets are ignored
+
+// ---------------------------------------------------------------------------
+//  9. Load cell (HX711)
+// ---------------------------------------------------------------------------
+constexpr float    kLoadCellSmoothing     = 0.2f;   // 0 to 1, lower = smoother
+constexpr uint32_t kLoadCellValidMs       = 1000;   // reading is stale after this long without a sample
+constexpr uint32_t kLoadCellTaskPeriodMs  = 20;
+constexpr uint32_t kLoadCellTaskStackBytes = 4096;
+constexpr uint8_t  kLoadCellTaskCore      = 0;
+constexpr uint8_t  kLoadCellBootTareSamples = 10;
+
+// Calibration (NEW): put a known weight on the scale and press Calibrate.
+constexpr uint8_t  kCalibrationSamples    = 10;     // readings averaged
+constexpr float    kCalibrationMinWeightG = 5.0f;   // lightest weight accepted, and lightest reading
+constexpr float    kCalibrationMaxWeightG = 5000.0f;
+constexpr float    kCalibrationMaxSpreadG = 1.0f;   // readings must agree to within this
+constexpr uint32_t kCalibrationTimeoutMs  = 5000;
+
+// ---------------------------------------------------------------------------
+//  10. Faults and heads-ups (thresholds for the codes in the beep document)
+// ---------------------------------------------------------------------------
+// E1 no pressure: pump at or above this power, for this long, with pressure
+// under the minimum. NOTE: rinsing the group with no portafilter in place can
+// trigger this, because no pressure builds.
+constexpr uint8_t  kNoPressurePumpMin     = 128;
+constexpr uint32_t kNoPressureMs          = 4000;
+constexpr float    kNoPressureBelowBar    = 0.5f;
+
+// E2 pressure sensor stuck at the top of its scale.
+constexpr float    kSensorStuckHighCount  = 4090;
+constexpr uint32_t kSensorStuckHighMs     = 2000;
+constexpr uint32_t kSensorOkClearMs       = 2000;
+
+// E3 no temperature reading.
+constexpr uint8_t  kTempInvalidReads      = 3;      // in a row
+constexpr uint32_t kTempOkClearMs         = 5000;
+
+// E7 heater not heating: output at full for this long with less than this rise.
+constexpr uint8_t  kHeaterFullOutput      = 250;
+constexpr uint32_t kHeaterTestMs          = 300000; // 5 minutes
+constexpr float    kHeaterMinRiseC        = 5.0f;
+
+// ---------------------------------------------------------------------------
+//  11. Beeper
+// ---------------------------------------------------------------------------
+constexpr uint32_t kBeepShortMs           = 150;
+constexpr uint32_t kBeepLongMs            = 700;
+constexpr uint32_t kBeepGapMs             = 200;    // between short beeps
+constexpr uint32_t kBeepHeadsUpPauseMs    = 400;    // before the long beep of a heads-up
+constexpr uint32_t kBeepErrorLongGapMs    = 250;    // between the two long beeps of an error
+constexpr uint32_t kBeepErrorPauseMs      = 800;    // before the short beeps of an error
+constexpr uint32_t kErrorRepeatMs         = 10000;  // an active error repeats this often
+constexpr uint8_t  kBeepQueueLength       = 4;
+
+// ---------------------------------------------------------------------------
+//  12. Network
+// ---------------------------------------------------------------------------
+constexpr uint16_t kHttpPort              = 80;
+constexpr uint32_t kWifiConnectTimeoutMs  = 20000;
+constexpr uint32_t kWifiPollMs            = 500;
+constexpr const char* kMdnsName           = "discreet";   // reachable as discreet.local
+constexpr const char* kOtaHostname        = "Discreet";
+constexpr const char* kOtaPassword        = "discreet";   // TUNE: change for release
+
+// ---------------------------------------------------------------------------
+//  13. Storage
+// ---------------------------------------------------------------------------
+constexpr const char* kConfigPath         = "/config.json";
+constexpr const char* kConfigTempPath     = "/config.tmp";
+constexpr const char* kConfigBackupPath   = "/config.bak";
+constexpr const char* kThemeNamePath      = "/currentTheme.txt";
+constexpr const char* kActiveThemePath    = "/global.css";
+constexpr const char* kIndexPath          = "/index.html";
+constexpr uint16_t kConfigJsonBytes       = 768;    // memory reserved for reading and writing the settings file
+
+// ---------------------------------------------------------------------------
+//  Sanity checks, caught when the code is compiled
+// ---------------------------------------------------------------------------
+static_assert(kPumpTrimMin < kPumpTrimMax, "pump trim range is backwards");
+static_assert(kHoldTimeoutMs > kHoldSettleMs + kHoldStableMs, "hold timeout is too short to ever succeed");
+static_assert(kLockoutMs >= kZeroWindowMs, "weight lockout must cover the zero window");
+static_assert(kBeepShortMs < kBeepLongMs, "short beep must be shorter than long beep");
+static_assert(kOverTemperatureC > 160, "over-temperature limit is below the old 160 limit");
+static_assert(kCutoffSamples >= 1, "cut-off needs at least one sample");
+static_assert(kBrewSwitchOffPasses >= 1, "brew switch debounce needs at least one pass");
+
+}  // namespace config

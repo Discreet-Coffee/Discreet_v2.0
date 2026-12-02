@@ -1,0 +1,72 @@
+// Stand-ins for the Arduino SD library, backed by a real folder, with power-cut injection.
+#pragma once
+#include <dirent.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <memory>
+#include <string>
+#include <vector>
+
+#define FILE_READ "r"
+#define FILE_WRITE "w"
+
+struct PowerCut {};
+struct FakeState { std::string root; long ops = 0; long cutAt = -1; };
+inline FakeState& fakeState() { static FakeState s; return s; }
+inline void tick() { FakeState& s = fakeState(); long n = s.ops++; if (s.cutAt == n) throw PowerCut(); }
+inline std::string fullPath(const char* p) { return fakeState().root + p; }
+
+class File {
+ public:
+  File() {}
+  File(std::shared_ptr<FILE> f, const std::string& p) : fp_(f), path_(p), valid_(true) {}
+  static File dir(const std::string& p) { File f; f.valid_ = true; f.path_ = p; f.isDir_ = true;
+    DIR* d = opendir(p.c_str()); if (d) { while (dirent* e = readdir(d)) { std::string n = e->d_name; if (n != "." && n != "..") f.names_.push_back(n); } closedir(d); } return f; }
+  operator bool() const { return valid_; }
+  bool isDirectory() const { if (isDir_) return true; struct stat st; return stat(path_.c_str(), &st) == 0 && S_ISDIR(st.st_mode); }
+  size_t size() const { struct stat st; return stat(path_.c_str(), &st) == 0 ? (size_t)st.st_size : 0; }
+  size_t read(uint8_t* b, size_t n) { return fp_ ? fread(b, 1, n, fp_.get()) : 0; }
+  size_t write(const uint8_t* b, size_t n) {
+    FakeState& s = fakeState(); long k = s.ops++;
+    if (s.cutAt == k) { size_t half = n / 2; if (fp_) { fwrite(b, 1, half, fp_.get()); fflush(fp_.get()); } throw PowerCut(); }   // torn write
+    size_t w = fp_ ? fwrite(b, 1, n, fp_.get()) : 0; if (fp_) fflush(fp_.get()); return w; }
+  void close() { fp_.reset(); valid_ = false; }
+  const char* name() const { size_t i = path_.find_last_of('/'); name_ = (i == std::string::npos) ? path_ : path_.substr(i + 1); return name_.c_str(); }
+  File openNextFile() { if (!isDir_ || idx_ >= names_.size()) return File(); std::string p = path_ + "/" + names_[idx_++];
+    struct stat st; if (stat(p.c_str(), &st) != 0) return File(); if (S_ISDIR(st.st_mode)) return File::dir(p);
+    return File(std::shared_ptr<FILE>(fopen(p.c_str(), "r"), [](FILE* f) { if (f) fclose(f); }), p); }
+ private:
+  std::shared_ptr<FILE> fp_; std::string path_; bool valid_ = false; bool isDir_ = false; std::vector<std::string> names_; size_t idx_ = 0; mutable std::string name_;
+};
+
+struct SDClass {
+  bool begin(uint8_t) { return true; }
+  void end() {}
+  bool exists(const char* p) { struct stat st; return stat(fullPath(p).c_str(), &st) == 0; }
+  bool remove(const char* p) { tick(); return unlink(fullPath(p).c_str()) == 0; }
+  bool rename(const char* a, const char* b) { tick(); return ::rename(fullPath(a).c_str(), fullPath(b).c_str()) == 0; }
+  File open(const char* p, const char* mode = FILE_READ) {
+    std::string fp = fullPath(p);
+    if (strcmp(p, "/") == 0) return File::dir(fakeState().root);
+    if (mode[0] == 'w') { tick(); FILE* f = fopen(fp.c_str(), "w"); return f ? File(std::shared_ptr<FILE>(f, [](FILE* x) { fclose(x); }), fp) : File(); }
+    struct stat st; if (stat(fp.c_str(), &st) != 0) return File();
+    if (S_ISDIR(st.st_mode)) return File::dir(fp);
+    FILE* f = fopen(fp.c_str(), "r"); return f ? File(std::shared_ptr<FILE>(f, [](FILE* x) { fclose(x); }), fp) : File(); }
+};
+inline SDClass& sdInstance() { static SDClass s; return s; }
+#define SD sdInstance()
+
+struct SPIClass { void begin(int, int, int, int) {} void end() {} };
+inline SPIClass& spiInstance() { static SPIClass s; return s; }
+#define SPI spiInstance()
+
+struct SerialClass { void println(const char* s) { if (verbose) ::printf("  [serial] %s\n", s); }
+  void printf(const char* f, ...) { if (!verbose) return; va_list a; va_start(a, f); ::printf("  [serial] "); vprintf(f, a); va_end(a); }
+  bool verbose = false; };
+inline SerialClass& serialInstance() { static SerialClass s; return s; }
+#define Serial serialInstance()
+inline void delay(unsigned long) {}

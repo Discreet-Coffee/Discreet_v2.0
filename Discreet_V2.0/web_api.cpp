@@ -1,0 +1,237 @@
+#include "web_api.h"
+
+#include <Arduino.h>
+#include <ArduinoJson.h>
+
+#include "config.h"
+#include "control.h"
+#include "machine_status.h"
+#include "scale.h"
+#include "settings.h"
+#include "types.h"
+
+namespace web_api {
+
+namespace {
+
+const char* shotStateName(ShotState s) {
+  switch (s) {
+    case ShotState::kIdle:          return "idle";
+    case ShotState::kHold:          return "hold";
+    case ShotState::kPreinfusion:   return "preinfusion";
+    case ShotState::kBloom:         return "bloom";
+    case ShotState::kExtraction:    return "extraction";
+    case ShotState::kWeightReached: return "weightReached";
+    case ShotState::kAborted:       return "aborted";
+  }
+  return "unknown";
+}
+
+const char* scaleSourceName(ScaleSource s) {
+  switch (s) {
+    case ScaleSource::kNone:      return "none";
+    case ScaleSource::kBluetooth: return "bluetooth";
+    case ScaleSource::kLoadCell:  return "loadCell";
+  }
+  return "none";
+}
+
+const char* scaleTrustName(ScaleTrust t) {
+  switch (t) {
+    case ScaleTrust::kChecking: return "checking";
+    case ScaleTrust::kTrusted:  return "trusted";
+    case ScaleTrust::kIgnored:  return "ignored";
+  }
+  return "ignored";
+}
+
+void sendError(WebServer& server, int code, const char* message) {
+  StaticJsonDocument<192> doc;
+  doc["error"] = message;
+  String body;
+  serializeJson(doc, body);
+  server.send(code, "application/json", body);
+}
+
+void sendOk(WebServer& server) { server.send(200, "application/json", "{\"ok\":true}"); }
+
+// Reads the JSON body of a POST. False (and a 400 sent) if it is not a JSON object.
+bool readBody(WebServer& server, StaticJsonDocument<256>& doc) {
+  const String body = server.arg("plain");
+  if (deserializeJson(doc, body.c_str(), body.length()) || !doc.is<JsonObject>()) {
+    sendError(server, 400, "Body must be a JSON object");
+    return false;
+  }
+  return true;
+}
+
+void handleAdjust(WebServer& server) {
+  StaticJsonDocument<256> doc;
+  if (!readBody(server, doc)) return;
+  control::Parameter parameter;
+  if (!doc["parameter"].is<const char*>() || !control::parseParameter(doc["parameter"].as<const char*>(), &parameter)) {
+    sendError(server, 400, "Unknown parameter");
+    return;
+  }
+  if (!doc["delta"].is<int>()) {
+    sendError(server, 400, "delta must be a whole number");
+    return;
+  }
+  control::adjust(parameter, doc["delta"].as<int>());
+  sendOk(server);
+}
+
+void handleCommand(WebServer& server) {
+  StaticJsonDocument<256> doc;
+  if (!readBody(server, doc)) return;
+  control::Command command;
+  if (!doc["command"].is<const char*>() || !control::parseCommand(doc["command"].as<const char*>(), &command)) {
+    sendError(server, 400, "Unknown command");
+    return;
+  }
+  control::run(command);
+  sendOk(server);
+}
+
+void handleGetConfig(WebServer& server) {
+  char buffer[config::kConfigJsonBytes];
+  if (settings::toJson(buffer, sizeof(buffer), false) == 0) {
+    sendError(server, 500, "Could not build the settings");
+    return;
+  }
+  server.send(200, "application/json", buffer);
+}
+
+void handleSaveConfig(WebServer& server) {
+  const String body = server.arg("plain");
+  StaticJsonDocument<96> reply;
+  int code = 200;
+  switch (settings::saveFromJson(body.c_str(), body.length())) {
+    case SaveResult::kInvalidJson:       code = 400; reply["result"] = "invalidJson"; break;
+    case SaveResult::kWriteFailed:       code = 500; reply["result"] = "writeFailed"; break;
+    case SaveResult::kSavedWithDefaults: reply["result"] = "savedWithDefaults"; break;
+    case SaveResult::kSaved:             reply["result"] = "saved"; break;
+  }
+  String out;
+  serializeJson(reply, out);
+  server.send(code, "application/json", out);
+}
+
+void handleCalibrate(WebServer& server) {
+  StaticJsonDocument<256> doc;
+  if (!readBody(server, doc)) return;
+  if (!doc["knownWeightG"].is<float>()) {
+    sendError(server, 400, "knownWeightG must be a number");
+    return;
+  }
+  if (!scale::startCalibration(doc["knownWeightG"].as<double>())) {
+    sendError(server, 409, scale::calibrationMessage());
+    return;
+  }
+  server.send(202, "application/json", calibrationJson());
+}
+
+}  // namespace
+
+String statusJson() {
+  MachineStatus s;
+  machine_status::collect(s);
+
+  DynamicJsonDocument doc(1280);
+  doc["temperatureC"]  = s.temperatureC;
+  doc["targetTempC"]   = s.targetTempC;
+  doc["heaterOn"]      = s.heaterOn;
+  doc["steaming"]      = s.steaming;
+  doc["pressureBar"]   = s.pressureBar;
+  doc["pumpPower"]     = s.pumpPower;
+  doc["shotState"]     = shotStateName(s.shotState);
+  doc["shotSeconds"]   = s.shotSeconds;
+  doc["brewSwitchOn"]  = s.brewSwitchOn;
+  doc["valveReleased"] = s.valveReleased;
+  doc["scaleOn"]       = s.scaleOn;
+  doc["scaleSource"]   = scaleSourceName(s.scaleSource);
+  doc["scaleTrust"]    = scaleTrustName(s.scaleTrust);
+  doc["weightG"]       = s.weightG;
+
+  JsonObject set = doc.createNestedObject("settings");
+  set["pidKp"]          = s.settings.pidKp;
+  set["pidKi"]          = s.settings.pidKi;
+  set["pidKd"]          = s.settings.pidKd;
+  set["brewTempC"]      = s.settings.brewTempC;
+  set["tempOffsetC"]    = s.settings.tempOffsetC;
+  set["steamTempC"]     = s.settings.steamTempC;
+  set["targetWeightG"]  = s.settings.targetWeightG;
+  set["weightOffsetG"]  = s.settings.weightOffsetG;
+  set["pidOnly"]        = s.settings.pidOnly;
+  set["loadCellFactor"] = s.settings.loadCellFactor;
+
+  JsonObject live = doc.createNestedObject("live");
+  live["preinfusionS"]           = s.live.preinfusionS;
+  live["bloomS"]                 = s.live.bloomS;
+  live["extractionPressureBar"]  = s.live.extractionPressureBar;
+  live["preinfusionPressureBar"] = s.live.preinfusionPressureBar;
+
+  String out;
+  serializeJson(doc, out);
+  return out;
+}
+
+String limitsJson() {
+  DynamicJsonDocument doc(3072);
+  JsonArray saved = doc.createNestedArray("settings");
+  for (uint8_t i = 0; i < settings::kSpecCount; i++) {
+    const settings::Spec& spec = settings::kSpecs[i];
+    JsonObject o = saved.createNestedObject();
+    o["key"] = spec.key;
+    o["default"] = spec.defaultValue;
+    o["min"] = spec.minValue;
+    o["max"] = spec.maxValue;
+    o["allowZero"] = spec.allowZero;
+    o["unit"] = spec.unit;
+  }
+  JsonArray live = doc.createNestedArray("live");
+  for (uint8_t i = 0; i < settings::kLiveSpecCount; i++) {
+    const settings::LiveSpec& spec = settings::kLiveSpecs[i];
+    JsonObject o = live.createNestedObject();
+    o["key"] = spec.key;
+    o["default"] = spec.defaultValue;
+    o["min"] = spec.minValue;
+    o["max"] = spec.maxValue;
+  }
+  JsonObject wifi = doc.createNestedObject("wifi");
+  wifi["ssidMaxLength"] = kWifiSsidMaxLen;
+  wifi["passwordMaxLength"] = kWifiPasswordMaxLen;
+  String out;
+  serializeJson(doc, out);
+  return out;
+}
+
+String calibrationJson() {
+  const char* state = "idle";
+  switch (scale::calibrationState()) {
+    case scale::CalibrationState::kIdle:    state = "idle"; break;
+    case scale::CalibrationState::kRunning: state = "running"; break;
+    case scale::CalibrationState::kDone:    state = "done"; break;
+    case scale::CalibrationState::kFailed:  state = "failed"; break;
+  }
+  StaticJsonDocument<256> doc;
+  doc["state"] = state;
+  doc["message"] = scale::calibrationMessage();
+  doc["factor"] = scale::calibrationFactor();
+  String out;
+  serializeJson(doc, out);
+  return out;
+}
+
+void registerRoutes(WebServer& server) {
+  server.on("/api/status", HTTP_GET, [&server]() { server.send(200, "application/json", statusJson()); });
+  server.on("/api/adjust", HTTP_POST, [&server]() { handleAdjust(server); });
+  server.on("/api/command", HTTP_POST, [&server]() { handleCommand(server); });
+  server.on("/api/config", HTTP_GET, [&server]() { handleGetConfig(server); });
+  server.on("/api/config", HTTP_POST, [&server]() { handleSaveConfig(server); });
+  server.on("/api/calibrate", HTTP_POST, [&server]() { handleCalibrate(server); });
+  server.on("/api/calibration", HTTP_GET, [&server]() { server.send(200, "application/json", calibrationJson()); });
+  server.on("/api/limits", HTTP_GET, [&server]() { server.send(200, "application/json", limitsJson()); });
+}
+
+}  // namespace web_api

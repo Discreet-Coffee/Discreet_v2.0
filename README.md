@@ -1,1 +1,119 @@
-﻿# Discreet v2.0
+# Discreet ☕
+
+An open-source ESP32 espresso machine controller: PID temperature control, pressure
+profiling, pre-infusion and bloom, a weight stop with a Bluetooth scale or a load cell,
+and a web interface served from an SD card. Designed on the Gaggia Classic Pro, and
+suits most single boiler machines.
+
+Join the Discord: discreetcoffee.co.uk
+
+> **Version 2** is a full rewrite of the firmware into separate modules, with fault
+> detection and beep codes. It has run on the author's machine and is being bench tested
+> (see [the test checklist](docs/machine_test_checklist.html)). Version 1 is at
+> [Discreet-Coffee/Discreet](https://github.com/Discreet-Coffee/Discreet) (last release V1.6.1).
+
+---
+
+## Features
+
+- **PID temperature control** with a solid state relay, brew and steam targets
+- **Pressure profiling**: closed-loop pump control through a dimmer
+- **Pre-infusion and bloom**, each with its own time and pressure
+- **Weight stop** with a Bluetooth scale or an HX711 load cell, and a relay that
+  releases the pressure at the end of the shot
+- **Web interface** from the SD card at `http://discreet.local`: live graph, settings,
+  themes, file manager, load cell calibration
+- **Safety**: heater locked off above 170 °C, heater-not-heating check, pump cut on
+  overpressure, 90 second shot limit, heater and pump off during updates
+- **Beep codes** for errors, heads-ups and good news ([printable cheat sheet](docs/beep_cheat_sheet.html))
+- **Updates over Wi-Fi**, and a safe settings save that survives a power cut
+
+---
+
+## Quick install (no Arduino IDE needed)
+
+1. **Flash the firmware.** Plug the ESP32 in by USB. In Chrome or Edge, open
+   <https://espressif.github.io/esptool-js/>, set the baud rate to 921600, click
+   **Connect** and pick the port (hold the BOOT button if it fails to connect). Set the
+   flash address to **0x0**, choose
+   [`builds/Discreet_V2_full_flash_at_0x0.bin`](builds/Discreet_V2_full_flash_at_0x0.bin)
+   and click **Program**.
+2. **Prepare the SD card** (FAT32, 32 GB or smaller). Copy everything in
+   [`builds/sdcard_ready/`](builds/sdcard_ready) to the root of the card, then add your
+   own `config.json`:
+   ```json
+   { "ssid": "your_wifi_name", "password": "your_wifi_password" }
+   ```
+   Any setting you leave out uses its default. A version 1 `config.json` works as it is.
+3. **Start the machine.** A normal start sounds 2 short beeps (Wi-Fi), then 1 short
+   (SD card). Open `http://discreet.local`, or the IP address shown on the serial
+   monitor (115200 baud).
+
+Later updates can go over Wi-Fi with `builds/Discreet_V2_app.bin`: hostname `Discreet`,
+password `discreet`. The heater and pump switch off while an update runs.
+
+---
+
+## Building it yourself
+
+The firmware is in [`Discreet_V2.0/`](Discreet_V2.0) (one Arduino sketch folder; the
+folder and the `.ino` share a name).
+
+| Item | Version |
+|---|---|
+| ESP32 board package (Espressif) | **2.0.17**. The dimmer library does not work with 3.x |
+| Partition scheme | Default 4MB with spiffs (1.2MB APP / 1.5MB SPIFFS) |
+| ArduinoJson | 7.4.3 |
+| Dimmable Light for Arduino | 1.6.0 |
+| MAX6675 library (Adafruit) | 1.1.2 |
+| PID (Brett Beauregard) | 1.2.0 |
+| NimBLE-Arduino | 2.6.0 |
+| HX711 Arduino Library (Bogdan Necula) | 0.7.5 |
+
+The exact library set is shared as a zip on the Discord. `build_release.sh` builds the
+two `.bin` files with `arduino-cli` (Windows, Git Bash).
+
+The host-side tests are in `Discreet_V2.0/tests/` (`run_all.sh`, needs Linux, g++, node
+and ArduinoJson 6.21.5). They run the firmware logic against stand-ins for the hardware.
+
+---
+
+## Hardware
+
+| Function | GPIO |
+|---|---|
+| SD card CS / MOSI / MISO / SCK | 32 / 25 / 26 / 33 |
+| Heater SSR | 13 |
+| Dimmer zero-cross (also reads the brew switch) / output | 19 / 18 |
+| Thermocouple (MAX6675) CS / CLK / DO | 22 / 23 / 21 |
+| Pressure sensor (0 to 12 bar, 0 to 3.3 V) | 34 |
+| Buzzer | 4 |
+| Load cell (HX711) DT / SCK | 16 / 17 |
+| Pressure release relay (active low) | 27 |
+
+---
+
+## Web addresses
+
+New interface (changes use POST with a JSON body): `GET /api/status`, `POST /api/adjust`,
+`POST /api/command`, `GET`/`POST /api/config`, `GET /api/limits`, `POST /api/calibrate`,
+`GET /api/calibration`, `GET /api/files`, `DELETE /api/files?name=`, `POST /upload`,
+`POST /api/themes/apply?name=`, `GET /api/themes/current`.
+
+The version 1 addresses still work for the touchscreen: `/getValues`,
+`/adjust?var=&val=`, `/getConfig`, `/saveConfig`, `/temp`, `/pressure`, `/listFiles`,
+`/delete`, `/applyTheme`, `/getCurrentTheme`.
+
+---
+
+## More
+
+- [`HANDOVER.md`](HANDOVER.md): design decisions, every difference from version 1, test
+  results and known risks
+- The touchscreen is a separate project:
+  [Discreet-Coffee/Screen_Discreet](https://github.com/Discreet-Coffee/Screen_Discreet)
+
+## License
+
+[GNU General Public License v3.0](LICENSE). You are free to use, modify and share this
+project, but any derivative work must also be released under GPL v3.

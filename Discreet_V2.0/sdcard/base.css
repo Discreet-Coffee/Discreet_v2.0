@@ -1,0 +1,164 @@
+/* ============================================================================
+   base.css  -  layout and structure for every page. No colours are set here: they
+   all come from variables, which the active theme (global.css) defines.
+   Themes (Theme-*.css) hold only variables, so a new look is one small file.
+   ========================================================================== */
+
+/* ── Base ── */
+body {
+  margin: 0;
+  padding: 0 3px 60px;
+  min-height: 100vh;
+  font-family: 'Courier New', Courier, monospace;
+  text-align: center;
+  color: var(--text);
+  background-color: var(--bg);
+  background-image: var(--wall-image, none);
+  background-repeat: no-repeat;
+  background-size: 600px;
+  background-position: center center;
+  background-attachment: fixed;
+  background-blend-mode: multiply;
+}
+
+/* ── Headings ── */
+h1 {
+  font-size: clamp(15px, 5vw, 50px);
+  font-weight: 700;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-shadow: 0 0 20px var(--gold-glow), 0 0 60px var(--gold-glow);
+  margin: 10px 0 2px;
+}
+h2 { letter-spacing: 0.2em; color: var(--text); font-size: 0.9rem; }
+h3 {
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 4px 0;
+}
+h3 span { color: var(--gold); font-weight: 700; letter-spacing: 0.05em; font-size: 1.1em; }
+h4 { font-size: 11px; text-align: left; color: var(--text-dim); letter-spacing: 0.1em; }
+
+canvas {
+  background-color: rgba(0, 0, 0, 0.1);
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.8);
+}
+
+/* ── Cards ── */
+.control-row { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin: 8px 0; }
+.control-block {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 5px 1px;
+  flex: 1;
+  min-width: 160px;
+  max-width: 200px;
+  position: relative;
+  transition: border-color 0.2s ease;
+}
+.control-block::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--gold-dim), transparent);
+}
+.control-block:hover { border-color: var(--border-bright); }
+
+/* ── Chart ── */
+.chart-wrapper { display: flex; justify-content: center; margin: 2px 0; }
+.chart-container {
+  max-width: 800px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 14px;
+}
+
+/* ── Buttons ── */
+button {
+  font-size: 18px;
+  margin: 6px;
+  width: 48px;
+  height: 48px;
+  background: var(--surface);
+  color: var(--gold);
+  border: 1px solid var(--border-bright);
+  border-radius: 50%;
+  cursor: pointer;
+  font-weight: 700;
+  font-family: 'Courier New', monospace;
+  box-shadow: 0 0 12px var(--gold-glow);
+  transition: all 0.15s ease;
+}
+button:hover { background: var(--gold-glow); border-color: var(--gold); transform: translateY(-1px); }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: 0.4; cursor: default; }
+
+.btn-wide {
+  display: inline-block;
+  width: auto;
+  height: auto;
+  padding: 11px 28px;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  font-size: 12px;
+  box-shadow: none;
+  text-decoration: none;
+}
+.btn-wide:hover { border-color: var(--red); color: var(--red); background: transparent; transform: none; }
+a[href="/upload.html"] .btn-wide:hover { border-color: var(--border-bright); color: var(--gold); }
+.btn-wide.active { border-color: var(--gold); color: var(--gold); }
+
+/* ── Status line and banner ── */
+.status-line { font-size: 11px; letter-spacing: 0.15em; color: var(--text-dim); margin: 4px 0; }
+.status-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--red); margin-right: 6px; }
+.status-dot.online { background: var(--teal); }
+.banner { margin: 8px auto; max-width: 480px; padding: 8px 12px; border: 1px solid var(--red); color: var(--red); border-radius: 4px; letter-spacing: 0.1em; }
+.hidden { display: none; }
+
+/* ── Forms (configuration page) ── */
+.config-container { max-width: 420px; margin: 0 auto; text-align: center; }
+.config-container h2 { margin-top: 28px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+.config-field { margin: 14px 0; }
+.config-field label { display: block; font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text); margin-bottom: 4px; }
+.config-field input[type="text"], .config-field input[type="password"], .config-field input[type="number"] {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 10px;
+  background: var(--surface);
+  color: var(--text-bright);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: 'Courier New', monospace;
+  font-size: 15px;
+}
+.config-field input:focus { outline: none; border-color: var(--border-bright); }
+.config-field .hint { font-size: 11px; color: var(--text-dim); letter-spacing: 0.05em; margin-top: 3px; }
+.config-field.checkbox label { display: inline; margin-left: 8px; }
+.message { margin: 12px 0; min-height: 1.2em; font-size: 13px; }
+.message.ok { color: var(--teal); }
+.message.warn { color: var(--gold); }
+.message.error { color: var(--red); }
+
+/* ── File manager and themes ── */
+.file-entry { margin: 5px 0; font-size: 13px; color: var(--text); letter-spacing: 0.05em; }
+.delete-btn { margin-left: 10px; color: var(--red); cursor: pointer; letter-spacing: 0.05em; background: none; border: none; width: auto; height: auto; font-size: 13px; box-shadow: none; padding: 0; }
+.apply-btn { margin-left: 10px; color: var(--gold); cursor: pointer; background: none; border: none; width: auto; height: auto; font-size: 13px; box-shadow: none; padding: 0; }
+.apply-btn.active-theme { color: var(--teal); cursor: default; }

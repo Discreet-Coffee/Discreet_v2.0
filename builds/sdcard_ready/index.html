@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Discreet Coffee</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="shortcut icon" sizes="152x152" href="/wall.png">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="global.css">
+  <script src="gauge.min.js" defer></script>
+  <script src="chart.js" defer></script>
+  <script src="theme_vars.js" defer></script>
+  <script src="api.js" defer></script>
+  <script src="gauge_view.js" defer></script>
+  <script src="chart_view.js" defer></script>
+  <script src="dashboard.js" defer></script>
+</head>
+<body>
+  <h1>Discreet Coffee</h1>
+  <div class="status-line"><span id="connectionDot" class="status-dot"></span><span id="connectionText">Connecting...</span></div>
+
+  <canvas id="gauge" width="250" height="250"></canvas>
+  <h3><span id="pressureBar">0</span> Bar &nbsp; <span id="pumpPower">0</span> Pump Power</h3>
+
+  <div class="chart-wrapper">
+    <div class="chart-container">
+      <h3>Temperature Graph</h3>
+      <canvas id="tempChart" width="350" height="150"></canvas>
+    </div>
+  </div>
+
+  <h3>Shot Timer: <span id="shotSeconds">0</span> seconds</h3>
+  <h3>Weight: <span id="weightText">--</span></h3>
+
+  <div class="control-row">
+    <div class="control-block">
+      <h3>Brew Temp: <span id="brewTemp"></span></h3>
+      <button data-adjust="brewTempC" data-delta="-1">-</button>
+      <button data-adjust="brewTempC" data-delta="1">+</button>
+    </div>
+    <div class="control-block">
+      <h3>Pressure: <span id="extractionPressure"></span></h3>
+      <button data-adjust="extractionPressureBar" data-delta="-1">-</button>
+      <button data-adjust="extractionPressureBar" data-delta="1">+</button>
+    </div>
+  </div>
+
+  <div class="control-row">
+    <div class="control-block">
+      <h3>Pre Infusion: <span id="preinfusionTime"></span></h3>
+      <button data-adjust="preinfusionS" data-delta="-1">-</button>
+      <button data-adjust="preinfusionS" data-delta="1">+</button>
+    </div>
+    <div class="control-block">
+      <h3>Pressure: <span id="preinfusionPressure"></span></h3>
+      <button data-adjust="preinfusionPressureBar" data-delta="-1">-</button>
+      <button data-adjust="preinfusionPressureBar" data-delta="1">+</button>
+    </div>
+  </div>
+
+  <div class="control-row">
+    <div class="control-block">
+      <h3>Brew Weight: <span id="targetWeight"></span></h3>
+      <button data-adjust="targetWeightG" data-delta="-1">-</button>
+      <button data-adjust="targetWeightG" data-delta="1">+</button>
+    </div>
+    <div class="control-block">
+      <h3>Bloom: <span id="bloomTime"></span></h3>
+      <button data-adjust="bloomS" data-delta="-1">-</button>
+      <button data-adjust="bloomS" data-delta="1">+</button>
+    </div>
+  </div>
+
+  <h2>Mode</h2>
+  <button class="btn-wide" data-command="steamOff">Brew</button>
+  <button class="btn-wide" data-command="steamOn">Steam</button>
+  <button class="btn-wide" data-command="tare">Tare</button>
+
+  <h2>PID Values</h2>
+  <div id="pidValues"></div>
+
+  <h2>Maintenance</h2>
+  <a href="/themes.html" class="btn-wide">Themes</a>
+  <a href="/config.html" class="btn-wide">Config</a>
+  <a href="/upload.html" class="btn-wide">Files</a>
+  <br><br>
+</body>
+</html>
