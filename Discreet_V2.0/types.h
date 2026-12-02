@@ -86,6 +86,14 @@ struct BeepRequest {
   uint8_t  count;    // number of short beeps
 };
 
+// One entry in the alert history that the screen and web page read (/api/alerts).
+struct AlertEvent {
+  uint32_t id;       // counts up from 1 at every power-on
+  uint32_t atMs;     // millis() when it happened
+  BeepKind kind;
+  uint8_t  number;   // the code: E<number>, H<number> or good news <number>
+};
+
 inline BeepRequest beepFor(FaultCode c)   { return {BeepKind::kError,    static_cast<uint8_t>(c)}; }
 inline BeepRequest beepFor(HeadsUpCode c) { return {BeepKind::kHeadsUp,  static_cast<uint8_t>(c)}; }
 inline BeepRequest beepFor(GoodNews c)    { return {BeepKind::kGoodNews, static_cast<uint8_t>(c)}; }

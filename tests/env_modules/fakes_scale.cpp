@@ -27,6 +27,13 @@ static uint16_t g_faultMask = 0;
 namespace faults {
   void begin() { g_faultMask = 0; } void update(uint32_t) {} void raise(FaultCode c) { g_faultMask |= (1u << (int)c); } void clear(FaultCode c) { g_faultMask &= ~(1u << (int)c); } bool isActive(FaultCode c) { return (g_faultMask >> (int)c) & 1; } bool isLatched(FaultCode) { return false; } FaultCode current() { for (int n = 1; n <= 9; n++) if ((g_faultMask >> n) & 1) return (FaultCode)n; return FaultCode::kNone; } uint16_t activeMask() { return g_faultMask; }
   void headsUp(HeadsUpCode c) { FD::heads().push_back(c); } void goodNews(GoodNews c) { FD::good().push_back(c); }
-  const char* name(FaultCode) { return "fault"; } const char* name(HeadsUpCode) { return "heads-up"; }
+  const char* name(FaultCode) { return "fault"; } const char* name(HeadsUpCode) { return "heads-up"; } const char* name(GoodNews) { return "good news"; }
+  const char* advice(FaultCode) { return "fault advice"; } const char* advice(HeadsUpCode) { return "heads-up advice"; }
+  // the alert history, filled by the test through fakeAlertEvents()
+  static std::vector<AlertEvent>& events() { static std::vector<AlertEvent> v; return v; }
+  uint32_t lastEventId() { return events().empty() ? 0 : events().back().id; }
+  uint8_t recentEvents(AlertEvent* out, uint8_t max) { uint8_t n = 0; size_t from = events().size() > max ? events().size() - max : 0; for (size_t i = from; i < events().size(); i++) out[n++] = events()[i]; return n; }
+  uint32_t raisedAtMs(FaultCode c) { return isActive(c) ? 1000 : 0; }
 }
 std::vector<HeadsUpCode>& fakeHeadsUps() { return FD::heads(); } std::vector<GoodNews>& fakeGoodNews() { return FD::good(); }
+std::vector<AlertEvent>& fakeAlertEvents() { return faults::events(); }

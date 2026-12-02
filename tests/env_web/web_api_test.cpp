@@ -4,6 +4,7 @@
 #include <PID_v1.h>
 #include <max6675.h>
 #include <WebServer.h>
+#include <vector>
 #include "ble_scale.h"
 #include "config.h"
 #include "faults.h"
@@ -18,6 +19,7 @@
 #include "web_legacy.h"
 namespace settings { Settings& fakeActive(); LiveSettings& fakeLive(); }
 void fakeLoadCellSample(float); void fakeLoadCellValid(bool); void fakeLoadCellReset(); void fakeBle(bool, float);
+std::vector<AlertEvent>& fakeAlertEvents();
 static int failures = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s  (line %d)\n", msg, __LINE__); failures++; } } while (0)
 
@@ -98,7 +100,27 @@ int main() {
     a = server.request(HTTP_GET, "/api/limits"); DynamicJsonDocument lim(6144); CHECK(a.code == 200 && !deserializeJson(lim, a.body) && lim["settings"].size() == 10 && lim["live"].size() == 4, "limits: 10 saved and 4 live settings");
     CHECK(lim["settings"][0]["key"] == "pidKp" && lim["settings"][0]["default"] == 75 && lim["settings"][0]["min"] == 0 && lim["settings"][0]["max"] == 500, "Kp default, min and max come from the table");
     CHECK(lim["settings"][9]["key"] == "loadCellFactor" && lim["settings"][9]["allowZero"] == false && lim["wifi"]["ssidMaxLength"] == 32 && lim["wifi"]["passwordMaxLength"] == 63, "load cell factor may not be zero; Wi-Fi length limits");
-    a = server.request(HTTP_GET, "/api/calibration"); DynamicJsonDocument c(512); CHECK(a.code == 200 && !deserializeJson(c, a.body) && c.containsKey("state") && c.containsKey("message") && c.containsKey("factor"), "calibration status"); }
+    a = server.request(HTTP_GET, "/api/calibration"); DynamicJsonDocument c(512); CHECK(a.code == 200 && !deserializeJson(c, a.body) && c.containsKey("state") && c.containsKey("message") && c.containsKey("factor"), "calibration status");
+
+    printf("Alerts (/api/alerts):\n");
+    faults::begin(); fakeAlertEvents().clear();
+    a = server.request(HTTP_GET, "/api/alerts"); DynamicJsonDocument al(8192);
+    CHECK(a.code == 200 && !deserializeJson(al, a.body) && al["lastId"] == 0 && al["active"].size() == 0 && al["events"].size() == 0, "nothing to report: lastId 0, empty lists");
+    fakeNow() = 101000;
+    fakeAlertEvents().push_back({41, 96000, BeepKind::kGoodNews, 2});
+    fakeAlertEvents().push_back({42, 98000, BeepKind::kHeadsUp, 1});
+    fakeAlertEvents().push_back({43, 100000, BeepKind::kError, 3});
+    faults::raise(FaultCode::kNoTemperature);
+    a = server.request(HTTP_GET, "/api/alerts"); al.clear();
+    CHECK(a.code == 200 && a.type == "application/json" && !deserializeJson(al, a.body), "valid JSON");
+    CHECK(al["lastId"] == 43 && al["events"].size() == 3, "lastId and three events");
+    CHECK(al["events"][0]["id"] == 41 && al["events"][0]["kind"] == "goodNews" && al["events"][0]["number"] == 2 && al["events"][0]["code"] == "" && al["events"][0]["agoS"] == 5, "good news: no code letter, 5 s ago");
+    CHECK(al["events"][1]["kind"] == "headsUp" && al["events"][1]["code"] == "H1" && al["events"][1]["title"] == "heads-up" && al["events"][1]["advice"] == "heads-up advice", "heads-up H1 with title and advice");
+    CHECK(al["events"][2]["kind"] == "error" && al["events"][2]["code"] == "E3" && al["events"][2]["agoS"] == 1, "error E3, oldest first order kept");
+    CHECK(al["active"].size() == 1 && al["active"][0]["code"] == "E3" && al["active"][0]["number"] == 3 && al["active"][0]["title"] == "fault" && al["active"][0]["advice"] == "fault advice"
+          && al["active"][0]["forS"] == 100 && al["active"][0]["latched"] == false, "the active error with its title, advice and how long it has been on");
+    CHECK(!server.hasRoute("/api/alerts", HTTP_POST), "alerts are read only");
+    faults::begin(); fakeAlertEvents().clear(); }
 
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All web API checks passed\n", failures); return failures ? 1 : 0;
 }

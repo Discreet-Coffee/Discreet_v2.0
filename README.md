@@ -101,7 +101,7 @@ and ArduinoJson 6.21.5). They run the firmware logic against stand-ins for the h
 
 New interface (changes use POST with a JSON body): `GET /api/status`, `POST /api/adjust`,
 `POST /api/command`, `GET`/`POST /api/config`, `GET /api/limits`, `POST /api/calibrate`,
-`GET /api/calibration`, `GET /api/files`, `DELETE /api/files?name=`, `POST /upload`,
+`GET /api/calibration`, `GET /api/alerts`, `GET /api/files`, `DELETE /api/files?name=`, `POST /upload`,
 `POST /api/themes/apply?name=`, `GET /api/themes/current`.
 
 The version 1 addresses still work for the touchscreen: `/getValues`,

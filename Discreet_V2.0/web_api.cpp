@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "control.h"
+#include "faults.h"
 #include "machine_status.h"
 #include "scale.h"
 #include "settings.h"
@@ -43,6 +44,44 @@ const char* scaleTrustName(ScaleTrust t) {
     case ScaleTrust::kIgnored:  return "ignored";
   }
   return "ignored";
+}
+
+// ---- alerts ----
+const char* kindName(BeepKind kind) {
+  switch (kind) {
+    case BeepKind::kError:    return "error";
+    case BeepKind::kHeadsUp:  return "headsUp";
+    case BeepKind::kGoodNews: return "goodNews";
+  }
+  return "goodNews";
+}
+
+// "E3", "H1" or "" (good news has no code letter). Fixed strings, so the JSON
+// document only stores a pointer.
+const char* codeText(BeepKind kind, uint8_t number) {
+  static const char* const kErrors[]   = {"", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9"};
+  static const char* const kHeadsUps[] = {"", "H1", "H2", "H3", "H4", "H5", "H6"};
+  if (kind == BeepKind::kError && number < 10)  return kErrors[number];
+  if (kind == BeepKind::kHeadsUp && number < 7) return kHeadsUps[number];
+  return "";
+}
+
+const char* titleFor(BeepKind kind, uint8_t number) {
+  switch (kind) {
+    case BeepKind::kError:    return faults::name(static_cast<FaultCode>(number));
+    case BeepKind::kHeadsUp:  return faults::name(static_cast<HeadsUpCode>(number));
+    case BeepKind::kGoodNews: return faults::name(static_cast<GoodNews>(number));
+  }
+  return "";
+}
+
+const char* adviceFor(BeepKind kind, uint8_t number) {
+  switch (kind) {
+    case BeepKind::kError:    return faults::advice(static_cast<FaultCode>(number));
+    case BeepKind::kHeadsUp:  return faults::advice(static_cast<HeadsUpCode>(number));
+    case BeepKind::kGoodNews: return "";
+  }
+  return "";
 }
 
 void sendError(WebServer& server, int code, const char* message) {
@@ -206,6 +245,45 @@ String limitsJson() {
   return out;
 }
 
+String alertsJson() {
+  const uint32_t now = millis();
+  DynamicJsonDocument doc(4096);
+  doc["lastId"] = faults::lastEventId();
+
+  JsonArray active = doc.createNestedArray("active");
+  for (uint8_t n = 1; n <= 9; n++) {
+    const FaultCode code = static_cast<FaultCode>(n);
+    if (!faults::isActive(code)) continue;
+    JsonObject o = active.createNestedObject();
+    o["kind"] = "error";
+    o["number"] = n;
+    o["code"] = codeText(BeepKind::kError, n);
+    o["title"] = faults::name(code);
+    o["advice"] = faults::advice(code);
+    o["forS"] = (now - faults::raisedAtMs(code)) / 1000;
+    o["latched"] = faults::isLatched(code);
+  }
+
+  AlertEvent events[config::kAlertHistoryLength];
+  const uint8_t count = faults::recentEvents(events, config::kAlertHistoryLength);
+  JsonArray list = doc.createNestedArray("events");
+  for (uint8_t i = 0; i < count; i++) {
+    const AlertEvent& e = events[i];
+    JsonObject o = list.createNestedObject();
+    o["id"] = e.id;
+    o["kind"] = kindName(e.kind);
+    o["number"] = e.number;
+    o["code"] = codeText(e.kind, e.number);
+    o["title"] = titleFor(e.kind, e.number);
+    o["advice"] = adviceFor(e.kind, e.number);
+    o["agoS"] = (now - e.atMs) / 1000;
+  }
+
+  String out;
+  serializeJson(doc, out);
+  return out;
+}
+
 String calibrationJson() {
   const char* state = "idle";
   switch (scale::calibrationState()) {
@@ -232,6 +310,7 @@ void registerRoutes(WebServer& server) {
   server.on("/api/calibrate", HTTP_POST, [&server]() { handleCalibrate(server); });
   server.on("/api/calibration", HTTP_GET, [&server]() { server.send(200, "application/json", calibrationJson()); });
   server.on("/api/limits", HTTP_GET, [&server]() { server.send(200, "application/json", limitsJson()); });
+  server.on("/api/alerts", HTTP_GET, [&server]() { server.send(200, "application/json", alertsJson()); });
 }
 
 }  // namespace web_api

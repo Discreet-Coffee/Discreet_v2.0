@@ -160,7 +160,7 @@ Built with ESP32 core 2.0.17 and the prototype's libraries: flash 1,193,853 byte
 
 ## 9. Interfaces
 
-**Standard (new):** `GET /api/status`, `POST /api/adjust`, `POST /api/command`, `GET` and `POST /api/config`, `GET /api/limits`, `POST /api/calibrate`, `GET /api/calibration`, `GET /api/files`, `DELETE /api/files?name=`, `POST /upload`, `POST /api/themes/apply?name=`, `GET /api/themes/current`. Changes need POST with a JSON body. Fault codes are not in the data feed (your decision).
+**Standard (new):** `GET /api/status`, `POST /api/adjust`, `POST /api/command`, `GET` and `POST /api/config`, `GET /api/limits`, `POST /api/calibrate`, `GET /api/calibration`, `GET /api/alerts` (errors active now and the last 8 events, for pop-ups; see `web_api.h`), `GET /api/files`, `DELETE /api/files?name=`, `POST /upload`, `POST /api/themes/apply?name=`, `GET /api/themes/current`. Changes need POST with a JSON body. Fault codes are not in the data feed (your decision).
 
 **Old (kept for the touchscreen, delete `web_legacy.cpp` when the screen moves):** `/getValues`, `/adjust?var=&val=`, `/getConfig`, `/saveConfig`, `/temp`, `/pressure`, `/listFiles`, `/delete`, `/applyTheme`, `/getCurrentTheme`.
 

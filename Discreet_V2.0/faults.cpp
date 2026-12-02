@@ -14,6 +14,20 @@ namespace {
 
 uint16_t s_active = 0;          // bit N = error number N is active
 uint32_t s_nextRepeatMs = 0;
+uint32_t s_raisedAtMs[10] = {}; // when each active error was raised (index = error number)
+
+// Alert history for /api/alerts: a ring of the last kAlertHistoryLength events.
+portMUX_TYPE s_historyLock = portMUX_INITIALIZER_UNLOCKED;
+AlertEvent   s_history[config::kAlertHistoryLength];
+uint32_t     s_lastId = 0;      // also the total number of events since power-on
+
+void record(BeepKind kind, uint8_t number) {
+  const uint32_t now = millis();
+  portENTER_CRITICAL(&s_historyLock);
+  s_lastId++;
+  s_history[(s_lastId - 1) % config::kAlertHistoryLength] = {s_lastId, now, kind, number};
+  portEXIT_CRITICAL(&s_historyLock);
+}
 
 uint16_t bitFor(FaultCode code) { return static_cast<uint16_t>(1u << static_cast<uint8_t>(code)); }
 
@@ -31,14 +45,19 @@ bool isLatched(FaultCode code) {
 void begin() {
   s_active = 0;
   s_nextRepeatMs = 0;
+  portENTER_CRITICAL(&s_historyLock);
+  s_lastId = 0;
+  portEXIT_CRITICAL(&s_historyLock);
 }
 
 void raise(FaultCode code) {
   if (code == FaultCode::kNone) return;
   if (s_active & bitFor(code)) return;                 // already active
   s_active |= bitFor(code);
+  s_raisedAtMs[static_cast<uint8_t>(code)] = millis();
   Serial.printf("[fault] E%u raised: %s\n", static_cast<unsigned>(code), name(code));
   buzzer::play(beepFor(code));
+  record(BeepKind::kError, static_cast<uint8_t>(code));
   s_nextRepeatMs = millis() + config::kErrorRepeatMs;
 }
 
@@ -74,11 +93,37 @@ void headsUp(HeadsUpCode code) {
   if (code == HeadsUpCode::kNone) return;
   Serial.printf("[heads-up] H%u: %s\n", static_cast<unsigned>(code), name(code));
   buzzer::play(beepFor(code));
+  record(BeepKind::kHeadsUp, static_cast<uint8_t>(code));
 }
 
 void goodNews(GoodNews code) {
   if (code == GoodNews::kNone) return;
   buzzer::play(beepFor(code));
+  record(BeepKind::kGoodNews, static_cast<uint8_t>(code));
+}
+
+uint32_t lastEventId() {
+  portENTER_CRITICAL(&s_historyLock);
+  const uint32_t id = s_lastId;
+  portEXIT_CRITICAL(&s_historyLock);
+  return id;
+}
+
+uint8_t recentEvents(AlertEvent* out, uint8_t max) {
+  portENTER_CRITICAL(&s_historyLock);
+  const uint32_t kept = s_lastId < config::kAlertHistoryLength ? s_lastId : config::kAlertHistoryLength;
+  const uint8_t count = static_cast<uint8_t>(kept < max ? kept : max);
+  // the newest `count` events, oldest first
+  for (uint8_t i = 0; i < count; i++) {
+    const uint32_t id = s_lastId - count + 1 + i;
+    out[i] = s_history[(id - 1) % config::kAlertHistoryLength];
+  }
+  portEXIT_CRITICAL(&s_historyLock);
+  return count;
+}
+
+uint32_t raisedAtMs(FaultCode code) {
+  return isActive(code) ? s_raisedAtMs[static_cast<uint8_t>(code)] : 0;
 }
 
 const char* name(FaultCode code) {
@@ -108,6 +153,47 @@ const char* name(HeadsUpCode code) {
     case HeadsUpCode::kSettingsReset:         return "Settings reset to defaults";
   }
   return "unknown";
+}
+
+const char* name(GoodNews code) {
+  switch (code) {
+    case GoodNews::kNone:                     return "none";
+    case GoodNews::kSdCardFound:              return "SD card found";
+    case GoodNews::kWifiConnected:            return "Wi-Fi connected";
+    case GoodNews::kBluetoothScaleConnected:  return "Bluetooth scale connected";
+    case GoodNews::kSteamReady:               return "Steam ready";
+  }
+  return "unknown";
+}
+
+// One line of advice for each code. Same wording as docs/beep_cheat_sheet.html.
+const char* advice(FaultCode code) {
+  switch (code) {
+    case FaultCode::kNone:              return "";
+    case FaultCode::kNoPressure:        return "Pump ran 4 s with under 0.5 bar, so the shot was stopped. Check the water tank and that the portafilter is locked in. Normal when flushing with no portafilter.";
+    case FaultCode::kPressureSensor:    return "Pressure reading stuck at the top of the scale, so the shot was stopped. Check the pressure sensor plug and wiring.";
+    case FaultCode::kNoTemperature:     return "The thermocouple is not reading, so the heater is off. Check the thermocouple and its board.";
+    case FaultCode::kNoWifi:            return "Could not connect at start-up. Check the Wi-Fi name and password in config.json, then restart.";
+    case FaultCode::kNoSdCard:          return "Built-in settings are in use. Reseat the SD card (FAT32).";
+    case FaultCode::kOverTemperature:   return "Above 170 C: the heater is locked off. Switch the machine off and let it cool. Check the heater relay (SSR) and thermocouple before using it again.";
+    case FaultCode::kHeaterNotHeating:  return "Heater full on for 5 minutes with under 5 C rise: the heater is locked off. Check the heater relay (SSR), its wiring and the boiler thermostat, then switch off and on.";
+    case FaultCode::kMaxShotTime:       return "90 s reached: the shot was stopped and the pressure released. Turn the brew switch off.";
+    case FaultCode::kUpdateFailed:      return "A Wi-Fi update did not finish. The old firmware keeps running. Try the update again.";
+  }
+  return "";
+}
+
+const char* advice(HeadsUpCode code) {
+  switch (code) {
+    case HeadsUpCode::kNone:                  return "";
+    case HeadsUpCode::kBluetoothScaleLost:    return "No weight stop until it reconnects. Check the scale is on and charged.";
+    case HeadsUpCode::kScaleFailedZeroCheck:  return "Weight not steady at zero at the start of the shot. No weight stop for this shot.";
+    case HeadsUpCode::kScaleNotBelievable:    return "Weight jumped or dropped. No weight stop for the rest of this shot.";
+    case HeadsUpCode::kLoadCellNotResponding: return "No readings from the load cell board. No weight stop for this shot. Check its wiring.";
+    case HeadsUpCode::kSettingsBackupUsed:    return "config.json could not be read, so the last good copy was used. Check your settings and save them once.";
+    case HeadsUpCode::kSettingsReset:         return "No readable settings file on the card. Copy your config.json back, or enter your settings again.";
+  }
+  return "";
 }
 
 }  // namespace faults

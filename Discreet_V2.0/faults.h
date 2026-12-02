@@ -12,8 +12,15 @@
 //      raised they cannot be cleared until the machine is turned off and on.
 //  Heads-ups and good news sound once each.
 //
+//  The same events are also kept as a short history for the screen and the web
+//  page (/api/alerts): every new error, heads-up and good news gets an id that
+//  counts up from 1 at power-on. A display remembers the last id it showed and
+//  shows anything newer. If the newest id is lower than the one it remembers,
+//  the machine has restarted.
+//
 //  Calls are only made from the main loop, except headsUp()/goodNews() which are
-//  also safe from tasks (they only add a beep to the waiting list).
+//  also safe from tasks (they only add a beep to the waiting list and an entry to
+//  the history, both under a lock).
 // ============================================================================
 #pragma once
 
@@ -44,8 +51,18 @@ uint16_t  activeMask();              // bit N is set while error number N is act
 void headsUp(HeadsUpCode code);
 void goodNews(GoodNews code);
 
-// Names for the serial log and the web pages.
+// The alert history (newest last). recentEvents() copies up to max entries,
+// oldest first, and returns how many it copied (at most kAlertHistoryLength).
+uint32_t lastEventId();              // 0 until the first event
+uint8_t  recentEvents(AlertEvent* out, uint8_t max);
+uint32_t raisedAtMs(FaultCode code); // millis() when an active error was raised (0 if not active)
+
+// Names for the serial log and the web pages, and one line of advice for each
+// error and heads-up (the same wording as docs/beep_cheat_sheet.html).
 const char* name(FaultCode code);
 const char* name(HeadsUpCode code);
+const char* name(GoodNews code);
+const char* advice(FaultCode code);
+const char* advice(HeadsUpCode code);
 
 }  // namespace faults

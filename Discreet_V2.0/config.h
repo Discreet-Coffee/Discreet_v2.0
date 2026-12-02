@@ -189,6 +189,9 @@ constexpr uint32_t kBeepErrorPauseMs      = 800;    // before the short beeps of
 constexpr uint32_t kErrorRepeatMs         = 10000;  // an active error repeats this often
 constexpr uint8_t  kBeepQueueLength       = 4;
 
+// Alerts for the screen and web page (/api/alerts): how many recent events are kept.
+constexpr uint8_t  kAlertHistoryLength    = 8;      // NEW (2026-12-02)
+
 // ---------------------------------------------------------------------------
 //  12. Network
 // ---------------------------------------------------------------------------

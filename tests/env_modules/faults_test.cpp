@@ -43,5 +43,36 @@ int main() {
   faults::goodNews(GoodNews::kSteamReady); CHECK(beeps(10000) == 4, "steam ready = 4 short beeps");
   faults::headsUp(HeadsUpCode::kNone); faults::goodNews(GoodNews::kNone); CHECK(beeps(5000) == 0, "none is silent");
   CHECK(std::string(faults::name(FaultCode::kNoWifi)) == "No Wi-Fi" && std::string(faults::name(HeadsUpCode::kSettingsReset)) == "Settings reset to defaults", "names");
+  CHECK(std::string(faults::name(GoodNews::kWifiConnected)) == "Wi-Fi connected" && std::string(faults::name(GoodNews::kSteamReady)) == "Steam ready", "good news names");
+  { bool all = true; for (uint8_t n = 1; n <= 9; n++) all = all && std::string(faults::advice((FaultCode)n)).size() > 10;
+    for (uint8_t n = 1; n <= 6; n++) all = all && std::string(faults::advice((HeadsUpCode)n)).size() > 10;
+    CHECK(all, "every error and heads-up has a line of advice"); }
+
+  printf("Alert history (/api/alerts):\n");
+  { faults::begin(); AlertEvent ev[C::kAlertHistoryLength];
+    CHECK(faults::lastEventId() == 0 && faults::recentEvents(ev, C::kAlertHistoryLength) == 0, "empty after start-up");
+    fakeNow() = 50000; faults::raise(FaultCode::kNoTemperature);
+    fakeNow() = 51000; faults::raise(FaultCode::kNoTemperature);                     // already active: no new event
+    fakeNow() = 52000; faults::headsUp(HeadsUpCode::kBluetoothScaleLost);
+    fakeNow() = 53000; faults::goodNews(GoodNews::kWifiConnected);
+    faults::headsUp(HeadsUpCode::kNone); faults::goodNews(GoodNews::kNone);           // "none" is not recorded
+    uint8_t n = faults::recentEvents(ev, C::kAlertHistoryLength);
+    CHECK(faults::lastEventId() == 3 && n == 3, "three events: E3 once, H1, good news 2");
+    CHECK(ev[0].id == 1 && ev[0].kind == BeepKind::kError && ev[0].number == 3 && ev[0].atMs == 50000, "first: E3 at 50 s");
+    CHECK(ev[1].id == 2 && ev[1].kind == BeepKind::kHeadsUp && ev[1].number == 1 && ev[1].atMs == 52000, "second: H1");
+    CHECK(ev[2].id == 3 && ev[2].kind == BeepKind::kGoodNews && ev[2].number == 2, "third: Wi-Fi connected (good news 2)");
+    CHECK(faults::raisedAtMs(FaultCode::kNoTemperature) == 50000, "an active error remembers when it was raised");
+    faults::clear(FaultCode::kNoTemperature);
+    CHECK(faults::raisedAtMs(FaultCode::kNoTemperature) == 0 && faults::lastEventId() == 3, "clearing removes it from the active list and adds no event");
+    fakeNow() = 60000; faults::raise(FaultCode::kNoTemperature);
+    CHECK(faults::lastEventId() == 4 && faults::raisedAtMs(FaultCode::kNoTemperature) == 60000, "raised again later: a new event and a new start time");
+    for (int i = 0; i < 10; i++) faults::goodNews(GoodNews::kSteamReady);              // events 5 to 14
+    n = faults::recentEvents(ev, C::kAlertHistoryLength);
+    bool order = true; for (uint8_t i = 0; i < n; i++) order = order && ev[i].id == 14u - C::kAlertHistoryLength + 1 + i;
+    CHECK(faults::lastEventId() == 14 && n == C::kAlertHistoryLength && order, "only the newest 8 are kept, oldest first (ids 7 to 14)");
+    n = faults::recentEvents(ev, 3);
+    CHECK(n == 3 && ev[0].id == 12 && ev[2].id == 14, "asking for fewer gives the newest ones");
+    faults::begin();
+    CHECK(faults::lastEventId() == 0, "ids start again at power-on"); }
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All faults checks passed\n", failures); return failures ? 1 : 0;
 }
