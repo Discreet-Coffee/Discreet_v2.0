@@ -6,14 +6,15 @@
 
 The whole machine firmware has been rewritten: 43 source files (about 4,300 lines) plus the web pages for the SD card. **Every module was tested on a computer** against stand-ins for the hardware, and all 20 test suites pass (section 7). The shot logic, pump control and pressure reading give the same results as your prototype code on every one of 22.3 million simulated loop passes, and the old data feed (`/getValues`, `/temp`, `/pressure`) is identical to the prototype's for 4,000 random machine states. **Nothing has been run on real hardware**, and the Bluetooth, Wi-Fi update, web server and SD card code was only compiled against stand-ins. Treat the first real build as the start of testing, not the end.
 
-## 2. What is in the package (`Discreet_V2.zip`)
+## 2. What is in the repository (Discreet-Coffee/Discreet_v2.0)
 
 | Folder or file | What it is |
 | --- | --- |
-| `Discreet_V2.0.ino` + 42 `.h` and `.cpp` files | The firmware. Keep them all in one sketch folder called `Discreet_V2.0` (the folder and the `.ino` must share a name) |
+| `Discreet_V2.0/` | The firmware: `Discreet_V2.0.ino` + 42 `.h` and `.cpp` files, one sketch folder (the folder and the `.ino` must share a name) |
 | `sdcard/` | The web pages and styles to copy to the SD card |
-| `tests/` | The test harness and `run_all.sh` (needs g++, node and ArduinoJson 6.21.5) |
-| `test_results.txt` | The output of the last full test run |
+| `tests/` | The test harness, `run_all.sh` (needs g++, node and ArduinoJson 6.21.5) and `test_results.txt` (the last full run) |
+| `builds/` | The ready-to-flash `.bin` files and `sdcard_ready/` (the card contents, without `config.json`) |
+| `docs/` | Printable beep cheat sheet and machine test checklist |
 
 ### Firmware files
 

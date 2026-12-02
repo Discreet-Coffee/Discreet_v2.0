@@ -1,22 +1,8 @@
-# Local toolchain (ESP32 core 2.0.17 and arduino-cli data)
-.arduino-cli/
-
-# Libraries are shared as zips on the Discord, not in git
-discreet_libraries/
-screen_libraries/
-
-# The touchscreen is its own repository (Discreet-Coffee/Screen_Discreet)
-Screen_Discreet/
-
-# Local copy of the version 1 sketch (it is in this repo's history and tags)
-Discreet_Old_Dont_Change.ino
-
-# Fallback images of the version 1 firmware (contain local folder names)
-builds/Prototype_*.bin
-
 # Your own settings, with your Wi-Fi password
 config.json
 
+# Arduino IDE and editor files
+build/
 .vscode/
 .DS_Store
 Thumbs.db

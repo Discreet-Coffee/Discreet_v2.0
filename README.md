@@ -56,8 +56,8 @@ password `discreet`. The heater and pump switch off while an update runs.
 
 ## Building it yourself
 
-The firmware is in [`Discreet_V2.0/`](Discreet_V2.0) (one Arduino sketch folder; the
-folder and the `.ino` share a name).
+The firmware is in [`Discreet_V2.0/`](Discreet_V2.0): open that folder in the Arduino IDE (the
+folder and the `.ino` share a name, so it opens straight from a GitHub download).
 
 | Item | Version |
 |---|---|
@@ -70,10 +70,9 @@ folder and the `.ino` share a name).
 | NimBLE-Arduino | 2.6.0 |
 | HX711 Arduino Library (Bogdan Necula) | 0.7.5 |
 
-The exact library set is shared as a zip on the Discord. `build_release.sh` builds the
-two `.bin` files with `arduino-cli` (Windows, Git Bash).
+The exact library set is shared as a zip on the Discord.
 
-The host-side tests are in `Discreet_V2.0/tests/` (`run_all.sh`, needs Linux, g++, node
+The host-side tests are in `tests/` (`run_all.sh`, needs Linux, g++, node
 and ArduinoJson 6.21.5). They run the firmware logic against stand-ins for the hardware.
 
 ---
