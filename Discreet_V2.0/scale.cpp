@@ -235,8 +235,7 @@ void startShot(uint32_t nowMs) {
   s_shotStartMs = nowMs;
   s_pumpStartMs = nowMs;
   s_holding = false;
-  s_source = ble_scale::connected() ? ScaleSource::kBluetooth
-                                    : (load_cell::valid() ? ScaleSource::kLoadCell : ScaleSource::kNone);
+  s_source = sourceNow();
 
   ble_scale::requestTare();                                  // as in the prototype, both scales are zeroed
   s_checkSample = s_cutSample = load_cell::sampleCount();
@@ -271,6 +270,11 @@ void endShot() {
 }
 
 ScaleSource source() { return s_source; }
+
+ScaleSource sourceNow() {
+  return ble_scale::connected() ? ScaleSource::kBluetooth
+                                : (load_cell::valid() ? ScaleSource::kLoadCell : ScaleSource::kNone);
+}
 ScaleTrust  trust()  { return s_trust; }
 bool        holding() { return s_holding; }
 

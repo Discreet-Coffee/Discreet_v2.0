@@ -102,6 +102,16 @@ int main() {
     CHECK(lim["settings"][9]["key"] == "loadCellFactor" && lim["settings"][9]["allowZero"] == false && lim["wifi"]["ssidMaxLength"] == 32 && lim["wifi"]["passwordMaxLength"] == 63, "load cell factor may not be zero; Wi-Fi length limits");
     a = server.request(HTTP_GET, "/api/calibration"); DynamicJsonDocument c(512); CHECK(a.code == 200 && !deserializeJson(c, a.body) && c.containsKey("state") && c.containsKey("message") && c.containsKey("factor"), "calibration status");
 
+    printf("Scale shown between shots follows the scales:\n");
+    { DynamicJsonDocument st(4096);
+      fakeBle(true, 12.5f); fakeLoadCellValid(true);
+      deserializeJson(st, web_api::statusJson()); CHECK(st["scaleSource"] == "bluetooth", "Bluetooth scale connected: bluetooth (it wins over the load cell, as in a shot)");
+      fakeBle(false, 0); st.clear();
+      deserializeJson(st, web_api::statusJson()); CHECK(st["scaleSource"] == "loadCell", "Bluetooth scale disconnected: load cell, without pulling a shot");
+      fakeLoadCellValid(false); st.clear();
+      deserializeJson(st, web_api::statusJson()); CHECK(st["scaleSource"] == "none", "neither: none");
+      fakeLoadCellValid(true); }
+
     printf("Alerts (/api/alerts):\n");
     faults::begin(); fakeAlertEvents().clear();
     a = server.request(HTTP_GET, "/api/alerts"); DynamicJsonDocument al(8192);

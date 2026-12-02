@@ -26,7 +26,9 @@ void collect(MachineStatus& s) {
   s.valveReleased = valve::isReleased();
 
   s.scaleOn       = scale::available();
-  s.scaleSource   = scale::source();
+  // during a shot: the scale that shot is using. Between shots: the one a shot
+  // would use now, so the display follows the Bluetooth scale connecting or not.
+  s.scaleSource   = shot::brewSwitchOn() ? scale::source() : scale::sourceNow();
   s.scaleTrust    = scale::trust();
   s.weightG       = scale::weightG();
 

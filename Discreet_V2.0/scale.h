@@ -51,6 +51,7 @@ bool cutOffReached(uint32_t nowMs, double targetG, double offsetG);
 // ---- for the display (not tied to the shot) ----
 bool  available();                        // some scale is giving a weight right now
 float weightG();                          // Bluetooth scale if connected, else load cell, else 0
+ScaleSource sourceNow();                  // the scale a shot started now would use (the same rule as weightG)
 
 // ---- buttons ----
 void tare();                              // zero both scales
