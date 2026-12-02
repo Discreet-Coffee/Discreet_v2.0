@@ -62,6 +62,11 @@ The whole machine firmware has been rewritten: 43 source files (about 4,300 line
 | Loop speed report (2026-12-01) | Remove | `kLoopRateReportMs` set to 0 (off) |
 | Good news numbers (2026-12-02) | Renumber | 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready (was 1 SD, 2 scale, 3 steam, 4 Wi-Fi). Tests and docs updated to the new counts |
 | Build setup (2026-12-01) | Match the prototype | ESP32 core 2.0.17 (the dimmer library fails on newer), Default 4MB with spiffs, ArduinoJson 7.4.3, HX711 0.7.5 (Bogdan Necula), NimBLE-Arduino 2.6.0 |
+| V2 becomes the main firmware (2026-12-02) | Yes | After a great shot, Skorch chose to move fully to V2 and remove legacy parts step by step. The prototype is no longer the reference: `shot_vs_prototype` stays as a record of how V2 differs from version 1, and every intended difference is still listed in section 5 and approved |
+| Old settings key names (2026-12-02) | Keep | V2 still reads a version 1 `config.json` (`ssid`, `Kp`, `setpoint`...), so builders can upgrade without redoing it |
+| Alerts on the screen and web page (2026-12-02) | Yes | New address `/api/alerts`. Errors: pop-up with OK, then a red strip while still active. Heads-ups and good news: shown 3 s, no button. Dismissing only affects that display. Beeps unchanged |
+| Screen update scope (2026-12-02) | New addresses + alerts only | Calibrate screen and matched limits later. Then `web_legacy.cpp` is removed once the updated screen is checked on the machine |
+| Prototype quirks (2026-12-02) | Decide later | The five quirks in section 5 stay for now |
 
 ## 5. Where behaviour differs from the prototype
 
@@ -127,6 +132,20 @@ Run `tests/run_all.sh`. The tests use stand-ins for the Arduino libraries, so th
 Last run: **20 suites passed, 0 failed** (see `test_results.txt`).
 
 Two problems the tests found and that are fixed: settings recovery wrote a truncated file (the JSON library was editing the text in place); and the hold state from one shot leaked into the next.
+
+Note: since that run, the tests were updated for the safety changes (section 5, item 9) and the good news renumbering, but they have not been run again (no Linux test machine yet).
+
+### On the machine (`docs/machine_test_checklist.html`)
+
+Built with ESP32 core 2.0.17 and the prototype's libraries: flash 1,193,853 bytes (91% of the 1.2 MB app slot), globals 61,320 bytes (prototype: 1,172,605 and 61,072). Flashed by USB on 2026-12-01, updated over Wi-Fi on 2026-12-02.
+
+| Test | Date | Result | Notes |
+| --- | --- | --- | --- |
+| Bare board start-up (no SD, no sensors) | 2026-12-01 | Pass | Ran 45 s, no restarts. E4, E5, E3 raised as expected |
+| Two shots on the machine | 2026-12-02 | Pass | Reported by Skorch |
+| A1 to A5 Start-up, web page, touchscreen, holding temperature, Bluetooth scale | 2026-12-02 | Pass | |
+| B5 90 s shot limit (E8) | 2026-12-02 | Pass | Pump stopped and pressure released at 90 s |
+| F1 Wi-Fi update | 2026-12-02 | Pass | First try blocked by Windows Firewall on the PC (E9 sounded, machine carried on). After the fix: 100%, restarted, settings kept. Temperature then settled around 93 C with the heater cycling |
 
 ## 8. Not verified, and where to look first
 
