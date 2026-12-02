@@ -23,7 +23,7 @@ A separate **touchscreen** (Waveshare ESP32-S3 7B) talks to this machine over Wi
 Discreet_V2.0/      the Arduino sketch: Discreet_V2.0.ino plus the .h/.cpp modules. Only firmware code here
 sdcard/             the web pages to copy onto the SD card
 tests/              host-side tests, run_all.sh, and test_results.txt (the last full run)
-builds/             the two .bin files, and sdcard_ready/ (the card contents, without config.json)
+builds/             the two .bin files, and sdcard_ready/ (the card contents, with a placeholder config.json)
 docs/               printable beep cheat sheet and machine test checklist
 HANDOVER.md         decisions, differences from the prototype, test results, risks, next steps
 ```
@@ -48,7 +48,7 @@ Module map (details in HANDOVER.md): constants (`pins.h`, `config.h`, `settings_
 5. **Naming standard.** Files `lower_snake_case`; types `PascalCase`; functions and variables `camelCase`; constants `kPascalCase`; units in names (`Ms`, `C`, `Bar`, `G`); one namespace per module; JSON names `camelCase`. Header comments say what a module does in plain English.
 6. **Surgical changes.** Small, one-purpose edits. Explain what you changed and why in plain English. Show test results, not just claims.
 7. **Do not use the 64-bit test host's results as proof for the ESP32 in memory-sensitive places** (JSON buffer sizes, stack sizes). The ESP32 is 32-bit. The device uses ArduinoJson 7.4.3, where the JSON capacity limits are not enforced; the tests use 6.21.5.
-8. **No secrets in the repository.** `config.json` on the card holds the Wi-Fi password in plain text (a decision, see HANDOVER.md). It is in `.gitignore`. Never commit real credentials.
+8. **No secrets in the repository.** `config.json` on the card holds the Wi-Fi password in plain text (a decision, see HANDOVER.md). `.gitignore` blocks every `config.json` except the two placeholder templates (`sdcard/` and `builds/sdcard_ready/`). Never put real credentials in those.
 
 ## How to run the tests
 

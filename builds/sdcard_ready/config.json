@@ -1,0 +1,14 @@
+{
+  "wifiSsid": "YOUR_WIFI_NAME",
+  "wifiPassword": "YOUR_WIFI_PASSWORD",
+  "pidKp": 75,
+  "pidKi": 3,
+  "pidKd": 40,
+  "brewTempC": 90,
+  "tempOffsetC": 8,
+  "steamTempC": 135,
+  "targetWeightG": 36,
+  "weightOffsetG": 1,
+  "pidOnly": false,
+  "loadCellFactor": -642.9802
+}

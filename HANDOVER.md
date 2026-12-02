@@ -13,7 +13,7 @@ The whole machine firmware has been rewritten: 43 source files (about 4,300 line
 | `Discreet_V2.0/` | The firmware: `Discreet_V2.0.ino` + 42 `.h` and `.cpp` files, one sketch folder (the folder and the `.ino` must share a name) |
 | `sdcard/` | The web pages and styles to copy to the SD card |
 | `tests/` | The test harness, `run_all.sh` (needs g++, node and ArduinoJson 6.21.5) and `test_results.txt` (the last full run) |
-| `builds/` | The ready-to-flash `.bin` files and `sdcard_ready/` (the card contents, without `config.json`) |
+| `builds/` | The ready-to-flash `.bin` files and `sdcard_ready/` (the card contents, with a `config.json` holding placeholder Wi-Fi details) |
 | `docs/` | Printable beep cheat sheet and machine test checklist |
 
 ### Firmware files

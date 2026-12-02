@@ -1,5 +1,9 @@
-# Your own settings, with your Wi-Fi password
+# Your own settings, with your Wi-Fi password, are never uploaded...
 config.json
+# ...except the two template copies, which hold placeholders only
+# (YOUR_WIFI_NAME / YOUR_WIFI_PASSWORD). Never put real details in these.
+!/sdcard/config.json
+!/builds/sdcard_ready/config.json
 
 # Arduino IDE and editor files
 build/

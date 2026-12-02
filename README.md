@@ -39,12 +39,17 @@ Join the Discord: discreetcoffee.co.uk
    [`builds/Discreet_V2_full_flash_at_0x0.bin`](builds/Discreet_V2_full_flash_at_0x0.bin)
    and click **Program**.
 2. **Prepare the SD card** (FAT32, 32 GB or smaller). Copy everything in
-   [`builds/sdcard_ready/`](builds/sdcard_ready) to the root of the card, then add your
-   own `config.json`:
+   [`builds/sdcard_ready/`](builds/sdcard_ready) to the root of the card. Then open
+   `config.json` on the card in a text editor and replace the placeholders with your
+   Wi-Fi name and password:
    ```json
-   { "ssid": "your_wifi_name", "password": "your_wifi_password" }
+   "wifiSsid": "YOUR_WIFI_NAME",
+   "wifiPassword": "YOUR_WIFI_PASSWORD",
    ```
-   Any setting you leave out uses its default. A version 1 `config.json` works as it is.
+   The other values are the built-in defaults; change them later from the Config page.
+   A version 1 `config.json` also works as it is (use it in place of this one).
+   **When you update the web pages later, do not copy `config.json` again**: it would
+   replace your Wi-Fi details with the placeholders.
 3. **Start the machine.** A normal start sounds 2 short beeps (Wi-Fi), then 1 short
    (SD card). Open `http://discreet.local`, or the IP address shown on the serial
    monitor (115200 baud).
