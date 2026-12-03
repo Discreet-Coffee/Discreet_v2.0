@@ -153,6 +153,20 @@ int main() {
   { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); start({pressureStep(9, 4, true, 0, 0)}, 0, false);
     setPressure(5.0); g_switchOn = true; run(2000); CHECK(fabs(shot::profileTargetBar() - 4.5) < 0.05, "a first step ramps up from 0 bar (4.5 bar at the halfway point)");
     g_switchOn = false; run(200); }
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); start({pressureStep(9, 2, true, 0, 0), pressureStep(6, 4, true, 0, 0)}, 0, false);
+    setPressure(9.0); g_switchOn = true; run(4000);
+    CHECK(shot::profileStep() == 2 && fabs(shot::profileTargetBar() - 7.5) < 0.05, "a ramp that runs its full time hands on its own pressure: 9 to 6 bar, 7.5 at the halfway point (unchanged)");
+    g_switchOn = false; run(200); }
+
+  printf("Profile: a ramp cut short carries on from where it got to (2026-12-03):\n");
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell();
+    start({pressureStep(3, 2, false, 0, 0), pressureStep(9, 10, true, 6, 0), pressureStep(4, 4, true, 0, 0)}, 0, false);
+    setPressure(3.0); g_switchOn = true; run(2000); setPressure(5.0); run(5000);
+    CHECK(shot::profileStep() == 2 && fabs(shot::profileTargetBar() - 6.0) < 0.05, "5 s into a 3 to 9 bar ramp over 10 s the target is 6 bar");
+    setPressure(6.1); run(100);
+    CHECK(shot::profileStep() == 3 && fabs(shot::profileTargetBar() - 6.0) < 0.15, "it ends early at 6 bar, and the next ramp starts from 6 bar, not 9 (no jump)");
+    run(1900); CHECK(fabs(shot::profileTargetBar() - 5.0) < 0.1, "halfway down to 4 bar the target is 5 bar (it was 6.5 when the ramp started from 9)");
+    g_switchOn = false; run(200); }
 
   printf("Profile: the safety checks still apply:\n");
   { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); start({pressureStep(9, 30, false, 0, 0)}, 0, false);

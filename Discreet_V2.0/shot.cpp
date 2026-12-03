@@ -225,8 +225,22 @@ void runPhases(uint32_t nowMs) {
 // ---------------------------------------------------------------------------
 //  Pressure profiles: one pass of the steps (instead of runPhases)
 // ---------------------------------------------------------------------------
-// The target a step ends on (where the next step's ramp starts from).
-double stepEndBar(const profile::Step& s, double pressureBar) { return s.pumpOff ? pressureBar : s.pressureBar; }
+// The target along a ramp: a straight line from fromBar to the step's pressure over its time.
+double rampTargetBar(const profile::Step& s, double fromBar, uint32_t inStepMs) {
+  double f = static_cast<double>(inStepMs) / (static_cast<double>(s.seconds) * 1000.0);
+  if (f > 1.0) f = 1.0;
+  return fromBar + (s.pressureBar - fromBar) * f;
+}
+
+// Where a step leaves the target when it ends (the next step's ramp starts from here).
+// A pump-off step: the real pressure. A ramp: wherever its line had got to, so a ramp cut
+// short by its "until" setting hands on from there, with no jump (2026-12-03; before, the
+// next ramp started from the step's full pressure). A step that runs its full time ends on
+// its own pressure either way.
+double stepEndBar(const profile::Step& s, double fromBar, uint32_t inStepMs, double pressureBar) {
+  if (s.pumpOff) return pressureBar;
+  return s.ramp ? rampTargetBar(s, fromBar, inStepMs) : s.pressureBar;
+}
 
 // True if the step running now is over: its time is up, or its early end has been met.
 bool stepOver(const profile::Step& s, uint32_t inStepMs, double pressureBar) {
@@ -243,7 +257,7 @@ void runProfile(uint32_t nowMs) {
   // Move on while the step is over (the last step is then held until the weight
   // stop, the brew switch or the 90 s limit).
   while (s_step < p.stepCount && stepOver(p.steps[s_step], s_elapsedMs - s_stepStartMs, pressureBar)) {
-    s_stepFromBar = stepEndBar(p.steps[s_step], pressureBar);
+    s_stepFromBar = stepEndBar(p.steps[s_step], s_stepFromBar, s_elapsedMs - s_stepStartMs, pressureBar);
     s_step++;
     s_stepStartMs = s_elapsedMs;
     s_stepPumpStarted = false;
@@ -261,11 +275,7 @@ void runProfile(uint32_t nowMs) {
 
   // The target: the step's pressure, or a straight line to it from the step before.
   double target = step.pressureBar;
-  if (step.ramp && !holding) {
-    double f = static_cast<double>(s_elapsedMs - s_stepStartMs) / (static_cast<double>(step.seconds) * 1000.0);
-    if (f > 1.0) f = 1.0;
-    target = s_stepFromBar + (step.pressureBar - s_stepFromBar) * f;
-  }
+  if (step.ramp && !holding) target = rampTargetBar(step, s_stepFromBar, s_elapsedMs - s_stepStartMs);
   if (target < 0) target = 0;
   if (target > config::kProfileMaxBar) target = config::kProfileMaxBar;
   s_profileTargetBar = target;
