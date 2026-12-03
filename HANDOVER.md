@@ -68,6 +68,7 @@ The whole machine firmware has been rewritten: 43 source files (about 4,300 line
 | Screen update scope (2026-12-02) | New addresses + alerts only | Calibrate screen and matched limits later. Then `web_legacy.cpp` is removed once the updated screen is checked on the machine |
 | Prototype quirks (2026-12-02) | Decide later | The five quirks in section 5 stay for now |
 | Old web addresses (2026-12-02) | Remove | After Skorch checked the updated touchscreen on the machine: `web_legacy.cpp` and the old file and theme routes are gone. Builders update the screen and SD card pages with the machine |
+| E2 only during a shot (2026-12-03) | Yes | Between shots the closed boiler reads up to 12 bar while heating (a quirk of the Gaggia Classic), which raised E2 again and again. E2 is now watched only while the pressure is read during a shot: still at the top of the scale 2 s in means the sensor is stuck or the brew solenoid did not dump the boiler pressure. Clears when the brew switch goes off |
 | E1 limit (2026-12-02) | Fix | A flush with no portafilter read 0.7 to 1.2 bar on the machine, so the old 0.5 bar limit never triggered. The limit is now 1.8 bar, or half the target for that part of the shot if lower (`kNoPressureBelowBar`, `kNoPressureTargetFraction`) |
 
 ## 5. Where behaviour differs from the prototype
@@ -80,7 +81,7 @@ These are the only intended differences. Everything else was compared against th
    - The shot clock starts when the pump starts.
    - No weight stop in the first 5 seconds of pumping; the weight must stay near zero for the first 3 seconds; a weight climbing faster than 3 g plus 10 g per second, or falling more than 5 g below its peak, is not believed (H3); 3 readings in a row at or over target are needed.
    - The Bluetooth scale keeps the prototype's behaviour exactly.
-3. **Faults:** pressure stuck at the top, no pressure, no temperature reading, heater not heating, 90 second shot limit (these end the shot or switch the heater off). E1 counts as "no pressure" under 1.8 bar, or half the target for that part of the shot if lower (changed from 0.5 bar on 2026-12-02, approved). The `shot_vs_prototype` comparison keeps its random pressures at 2 bar or more, so it compares the pump and valve logic and leaves E1 to `shot_new_features`.
+3. **Faults:** pressure stuck at the top, no pressure, no temperature reading, heater not heating, 90 second shot limit (these end the shot or switch the heater off). E1 counts as "no pressure" under 1.8 bar, or half the target for that part of the shot if lower (changed from 0.5 bar on 2026-12-02, approved). The `shot_vs_prototype` comparison keeps its random pressures at 2 bar or more, so it compares the pump and valve logic and leaves E1 to `shot_new_features`. E2 is only watched during a shot (from 0.5 s in, while the pressure is shown) and clears when the shot ends (changed 2026-12-03: between shots the boiler normally reads up to 12 bar).
 4. **Beeps:** a new, non-blocking beep language. The old beeps no longer sound.
 5. **Settings:**
    - The file now always holds every setting, with new key names.
@@ -104,7 +105,7 @@ These are the only intended differences. Everything else was compared against th
 | Code | Name | Machine does | Clears |
 | --- | --- | --- | --- |
 | E1 | No pressure | Stops the shot | Brew switch off |
-| E2 | Pressure sensor fault | Stops the shot | Reading good for 2 s |
+| E2 | Pressure stuck high during a shot (sensor or solenoid) | Stops the shot | Brew switch off |
 | E3 | No temperature reading | Heater off | Valid for 5 s |
 | E4 | No Wi-Fi | Carries on, sounds once | Next start |
 | E5 | No SD card | Defaults, sounds once | Next start |

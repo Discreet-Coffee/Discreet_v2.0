@@ -167,7 +167,10 @@ constexpr uint32_t kNoPressureMs          = 4000;
 constexpr float    kNoPressureBelowBar    = 1.8f;   // TUNE. Was 0.5, which a flush never got under
 constexpr float    kNoPressureTargetFraction = 0.5f; // TUNE
 
-// E2 pressure sensor stuck at the top of its scale.
+// E2, during a shot only: pressure still at the top of the scale (about 12 bar)
+// this long means the sensor is stuck or the solenoid did not dump the boiler
+// pressure. Between shots 12 bar is normal (closed boiler heating). Clears when
+// the shot ends, or after kSensorOkClearMs of good readings during it.
 constexpr float    kSensorStuckHighCount  = 4090;
 constexpr uint32_t kSensorStuckHighMs     = 2000;
 constexpr uint32_t kSensorOkClearMs       = 2000;

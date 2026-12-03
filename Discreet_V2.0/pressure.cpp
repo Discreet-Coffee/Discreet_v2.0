@@ -14,12 +14,13 @@ namespace {
 double   s_bar = 0;
 int      s_raw = 0;
 uint32_t s_lastReadMs = 0;       // when the shown pressure was last read (only counts while a shot is running)
-uint32_t s_lastWatchMs = 0;      // when the sensor was last checked for E2
 uint32_t s_stuckSinceMs = 0;      // 0 = not stuck
 uint32_t s_okSinceMs = 0;         // 0 = not counting
 bool     s_stuck = false;
 
-// E2: reading pinned at the top of the scale for too long.
+// E2: during a shot, the reading pinned at the top of the scale for too long.
+// The brew solenoid dumps the boiler pressure to almost 0 when a shot starts, so
+// a reading still at the top means the sensor is stuck or the solenoid did not open.
 void watchSensor(int raw, uint32_t nowMs) {
   const bool high = raw >= config::kSensorStuckHighCount;
   if (high) {
@@ -41,30 +42,36 @@ void watchSensor(int raw, uint32_t nowMs) {
     }
   }
 }
+
+// Forget the E2 count, and clear E2 (the shot that raised it is over).
+void stopWatching() {
+  s_stuckSinceMs = 0;
+  s_okSinceMs = 0;
+  s_stuck = false;
+  faults::clear(FaultCode::kPressureSensor);
+}
+
 }  // namespace
 
 void begin() {
   s_bar = 0;
   s_lastReadMs = 0;
-  s_lastWatchMs = 0;
+  stopWatching();
 }
 
 void update(bool readable, uint32_t nowMs) {
-  // Watch the raw sensor for error E2 every 50 ms, shot or no shot.
-  if (nowMs - s_lastWatchMs >= config::kPressureIntervalMs) {
-    s_lastWatchMs = nowMs;
-    s_raw = analogRead(pins::kPressureSensor);
-    watchSensor(s_raw, nowMs);
-  }
-
-  // The pressure that is shown: zero unless a shot is running.
+  // Not during a shot: the pressure shown is zero, and E2 is not watched. Between
+  // shots the sensor reads the closed boiler, which on a Gaggia Classic rises to
+  // about 12 bar (the top of the scale) while it heats, so a high reading is normal.
   if (!readable) {
     s_bar = 0;
+    stopWatching();
     return;
   }
   if (nowMs - s_lastReadMs >= config::kPressureIntervalMs) {
     s_lastReadMs = nowMs;
     s_raw = analogRead(pins::kPressureSensor);
+    watchSensor(s_raw, nowMs);
     s_bar = s_raw * (config::kPressureFullScaleBar / config::kAdcMaxCount);
     s_bar = round(s_bar * 100) / 100.0;          // two decimals
   }

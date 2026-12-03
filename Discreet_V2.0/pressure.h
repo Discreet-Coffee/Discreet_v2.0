@@ -5,7 +5,10 @@
 //  relay has fired, it only sees boiler pressure. The reading is therefore shown
 //  as zero unless the shot module says it can be trusted.
 //
-//  Also watches for error E2 (reading stuck at the top of its scale).
+//  Also watches for error E2, during a shot only: the reading still at the top of
+//  its scale (about 12 bar) for 2 s means the sensor is stuck or the solenoid did
+//  not open (it dumps the boiler pressure when a shot starts). E2 clears when the
+//  shot ends. Between shots a reading of 12 bar is normal on a Gaggia Classic.
 // ============================================================================
 #pragma once
 
@@ -20,6 +23,6 @@ void begin();
 void update(bool readable, uint32_t nowMs);
 
 double bar();        // 0 when not readable, otherwise the latest reading in bar (2 decimals)
-int    rawCount();   // latest raw reading, 0 to 4095
+int    rawCount();   // latest raw reading during a shot, 0 to 4095
 
 }  // namespace pressure

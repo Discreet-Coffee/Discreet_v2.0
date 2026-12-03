@@ -66,19 +66,31 @@ int main() {
     CHECK(mismatches == 0, "pressure readings identical to the prototype");
     printf("  %ld readings compared, %ld differences\n", compared, mismatches); }
 
-  printf("Pressure sensor fault (E2):\n");
+  printf("Pressure sensor fault (E2), during a shot only:\n");
   { faults::begin(); buzzer::begin(); pressure::begin(); analogValues()[pins::kPressureSensor] = 4095; uint32_t t0 = 5000000;
-    for (uint32_t t = 0; t < 1900; t++) pressure::update(false, t0 + t);
-    CHECK(!faults::isActive(FaultCode::kPressureSensor), "not raised before 2 seconds");
-    for (uint32_t t = 1900; t < 2200; t++) pressure::update(false, t0 + t);
-    CHECK(faults::isActive(FaultCode::kPressureSensor), "raised after 2 seconds stuck at the top");
-    analogValues()[pins::kPressureSensor] = 800; for (uint32_t t = 2200; t < 3900; t++) pressure::update(false, t0 + t);
+    // between shots the closed boiler reads up to 12 bar while it heats: never E2
+    for (uint32_t t = 0; t < 60000; t++) pressure::update(false, t0 + t);
+    CHECK(!faults::isActive(FaultCode::kPressureSensor), "12 bar for a minute between shots: no E2 (normal on a Gaggia Classic)");
+    t0 += 60000;
+    // a shot where the reading never drops: sensor stuck, or the solenoid did not dump the pressure
+    for (uint32_t t = 0; t < 1900; t++) pressure::update(true, t0 + t);
+    CHECK(!faults::isActive(FaultCode::kPressureSensor), "in a shot: not raised before 2 seconds");
+    for (uint32_t t = 1900; t < 2200; t++) pressure::update(true, t0 + t);
+    CHECK(faults::isActive(FaultCode::kPressureSensor), "in a shot: raised after 2 seconds still at the top");
+    analogValues()[pins::kPressureSensor] = 800; for (uint32_t t = 2200; t < 3900; t++) pressure::update(true, t0 + t);
     CHECK(faults::isActive(FaultCode::kPressureSensor), "stays raised until the reading has been good for 2 seconds");
-    for (uint32_t t = 3900; t < 4400; t++) pressure::update(false, t0 + t);
+    for (uint32_t t = 3900; t < 4400; t++) pressure::update(true, t0 + t);
     CHECK(!faults::isActive(FaultCode::kPressureSensor), "cleared after 2 good seconds");
-    analogValues()[pins::kPressureSensor] = 4095; for (uint32_t t = 4400; t < 5000; t++) pressure::update(false, t0 + t); analogValues()[pins::kPressureSensor] = 100;
-    for (uint32_t t = 5000; t < 5100; t++) pressure::update(false, t0 + t); analogValues()[pins::kPressureSensor] = 4095; for (uint32_t t = 5100; t < 6900; t++) pressure::update(false, t0 + t);
-    CHECK(!faults::isActive(FaultCode::kPressureSensor), "a short blip resets the 2 second count"); }
+    analogValues()[pins::kPressureSensor] = 4095; for (uint32_t t = 4400; t < 5000; t++) pressure::update(true, t0 + t); analogValues()[pins::kPressureSensor] = 100;
+    for (uint32_t t = 5000; t < 5100; t++) pressure::update(true, t0 + t); analogValues()[pins::kPressureSensor] = 4095; for (uint32_t t = 5100; t < 6900; t++) pressure::update(true, t0 + t);
+    CHECK(!faults::isActive(FaultCode::kPressureSensor), "a short blip resets the 2 second count");
+    // stuck again, raised, then the shot ends (brew switch off): E2 clears even though the reading is still 12 bar
+    for (uint32_t t = 6900; t < 9500; t++) pressure::update(true, t0 + t);
+    CHECK(faults::isActive(FaultCode::kPressureSensor), "raised again");
+    pressure::update(false, t0 + 9500);
+    CHECK(!faults::isActive(FaultCode::kPressureSensor), "the shot ends: E2 clears at once");
+    for (uint32_t t = 9500; t < 30000; t++) pressure::update(false, t0 + t);
+    CHECK(!faults::isActive(FaultCode::kPressureSensor), "and stays clear between shots at 12 bar"); }
 
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All valve, pump and pressure checks passed\n", failures); return failures ? 1 : 0;
 }
