@@ -84,7 +84,7 @@ const char* parseStep(JsonObjectConst o, int number, Step& s) {
     return fail("step %d: seconds must be 1 to %d", number, config::kProfileMaxStepS);
   s.seconds = static_cast<uint16_t>(seconds);
 
-  if (!optionalNumber(o["untilPressureBar"], 0.5f, config::kProfileMaxBar, &s.untilPressureBar, why, sizeof(why), "untilPressureBar"))
+  if (!optionalNumber(o["untilPressureBar"], config::kProfileMinUntilBar, config::kProfileMaxBar, &s.untilPressureBar, why, sizeof(why), "untilPressureBar"))
     return fail("step %d: %s", number, why);
   if (!optionalNumber(o["untilWeightG"], 1.0f, config::kProfileMaxWeightG, &s.untilWeightG, why, sizeof(why), "untilWeightG"))
     return fail("step %d: %s", number, why);

@@ -149,7 +149,7 @@ constexpr uint8_t  kLoadCellBootTareSamples = 10;
 // Calibration (NEW): put a known weight on the scale and press Calibrate.
 constexpr uint8_t  kCalibrationSamples    = 10;     // readings averaged
 constexpr float    kCalibrationMinWeightG = 5.0f;   // lightest weight accepted, and lightest reading
-constexpr float    kCalibrationMaxWeightG = 5000.0f;
+constexpr float    kCalibrationMaxWeightG = 1000.0f;  // the load cell is 1 kg (Skorch, 2026-12-03; was 5000)
 constexpr float    kCalibrationMaxSpreadG = 1.0f;   // readings must agree to within this
 constexpr uint32_t kCalibrationTimeoutMs  = 5000;
 
@@ -208,6 +208,7 @@ constexpr uint8_t  kProfileMaxSteps       = 20;
 constexpr uint8_t  kProfileStepNameMaxLen = 23;
 constexpr float    kProfileMinBar         = 1.0f;   // a pumping step aims for at least this
 constexpr float    kProfileMaxBar         = 12.0f;  // and never more than this
+constexpr float    kProfileMinUntilBar    = 0.5f;   // the lowest "end early on pressure"
 constexpr uint16_t kProfileMaxStepS       = 90;     // the 90 s shot limit (E8) still applies on top
 constexpr float    kProfileMaxWeightG     = 100.0f; // stop weight and "until weight"
 constexpr uint16_t kProfileJsonBytes      = 6144;   // memory for reading or writing one profile file

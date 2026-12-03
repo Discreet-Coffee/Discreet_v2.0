@@ -56,6 +56,7 @@ void setup() {
   temperature::heaterOff();                 // and the heater is driven off, not left floating during Wi-Fi
   Serial.begin(config::kSerialBaud);
   delay(config::kBootSettleMs);
+  Serial.println("Discreet V2, built " __DATE__ " " __TIME__);
 
   buzzer::begin();
   faults::begin();

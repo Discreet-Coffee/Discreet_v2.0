@@ -325,7 +325,7 @@ bool startCalibration(double knownWeightG) {
   if (s_calState == CalibrationState::kRunning) { s_calMessage = "Already calibrating"; return false; }
   if (!load_cell::valid()) { s_calMessage = "Load cell is not responding"; return false; }
   if (!(knownWeightG >= config::kCalibrationMinWeightG && knownWeightG <= config::kCalibrationMaxWeightG)) {
-    s_calMessage = "Known weight must be between 5 g and 5000 g";
+    s_calMessage = "Known weight must be between 5 g and 1000 g";
     return false;
   }
   s_calState = CalibrationState::kRunning;

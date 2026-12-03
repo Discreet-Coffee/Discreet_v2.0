@@ -283,6 +283,9 @@ String statusJson() {
   live["extractionPressureBar"]  = s.live.extractionPressureBar;
   live["preinfusionPressureBar"] = s.live.preinfusionPressureBar;
 
+  doc["firmware"] = "V2";
+  doc["built"]    = __DATE__ " " __TIME__;      // when this firmware was compiled (the build is always a full one)
+
   JsonObject prof = doc.createNestedObject("profile");
   prof["name"]      = s.profileName;          // "" = Classic
   prof["step"]      = s.profileStep;          // during a profile shot, 1-based; 0 otherwise
@@ -297,7 +300,7 @@ String statusJson() {
 }
 
 String limitsJson() {
-  DynamicJsonDocument doc(3072);
+  DynamicJsonDocument doc(4096);
   JsonArray saved = doc.createNestedArray("settings");
   for (uint8_t i = 0; i < settings::kSpecCount; i++) {
     const settings::Spec& spec = settings::kSpecs[i];
@@ -321,6 +324,25 @@ String limitsJson() {
   JsonObject wifi = doc.createNestedObject("wifi");
   wifi["ssidMaxLength"] = kWifiSsidMaxLen;
   wifi["passwordMaxLength"] = kWifiPasswordMaxLen;
+
+  // the brew temperature +/- buttons (a nudge, as shown on the screen)
+  JsonObject adjust = doc.createNestedObject("brewTempAdjust");
+  adjust["min"] = settings::kAdjustBrewTempMinC;
+  adjust["max"] = settings::kAdjustBrewTempMaxC;
+
+  // pressure profiles (profile.h). A profile's temperature uses brewTempC's limits.
+  JsonObject prof = doc.createNestedObject("profile");
+  prof["maxSteps"]    = config::kProfileMaxSteps;
+  prof["minBar"]      = config::kProfileMinBar;
+  prof["maxBar"]      = config::kProfileMaxBar;
+  prof["maxStepS"]    = config::kProfileMaxStepS;
+  prof["minUntilBar"] = config::kProfileMinUntilBar;
+  prof["maxWeightG"]  = config::kProfileMaxWeightG;   // stop weight and "until weight"
+  prof["nameMaxLength"] = kProfileNameMaxLen;
+
+  JsonObject cal = doc.createNestedObject("calibration");
+  cal["minG"] = config::kCalibrationMinWeightG;
+  cal["maxG"] = config::kCalibrationMaxWeightG;
   String out;
   serializeJson(doc, out);
   return out;
