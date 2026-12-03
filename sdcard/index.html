@@ -1,89 +1,221 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- The main web page: the same pages as the touchscreen (Brew, Controls,
+       Defaults, Profiles), laid out for a phone held upright. Code in app.js,
+       look in app.css, alerts in alerts.js. -->
   <title>Discreet Coffee</title>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FFFFFF">
   <link rel="shortcut icon" sizes="152x152" href="/wall.png">
-  <link rel="stylesheet" href="base.css">
-  <link rel="stylesheet" href="global.css">
-  <script src="gauge.min.js" defer></script>
-  <script src="chart.js" defer></script>
-  <script src="theme_vars.js" defer></script>
+  <link rel="stylesheet" href="app.css">
   <script src="api.js" defer></script>
   <script src="alerts.js" defer></script>
-  <script src="gauge_view.js" defer></script>
-  <script src="chart_view.js" defer></script>
-  <script src="dashboard.js" defer></script>
+  <script src="app.js" defer></script>
 </head>
 <body>
-  <h1>Discreet Coffee</h1>
-  <div class="status-line"><span id="connectionDot" class="status-dot"></span><span id="connectionText">Connecting...</span></div>
+  <header class="topbar">
+    <div class="brand">Discreet Coffee</div>
+    <div class="conn"><span id="dot" class="dot"></span><span id="connText">Connecting...</span></div>
+  </header>
+  <div id="alertStrip" class="alert-strip hidden"></div>
+  <div id="connBanner" class="banner hidden"></div>
 
-  <canvas id="gauge" width="250" height="250"></canvas>
-  <h3><span id="pressureBar">0</span> Bar &nbsp; <span id="pumpPower">0</span> Pump Power</h3>
+  <main>
+    <!-- ======================= BREW ======================= -->
+    <section id="page-brew" class="page">
+      <div class="grid2">
+        <div class="card">
+          <div class="ctitle">PRESSURE</div>
+          <div class="ring gauge" id="gauge"></div>
+          <div class="gauge-val"><span class="big" id="pressVal">0.0</span> <span class="sub">bar</span></div>
+        </div>
+        <div class="card">
+          <div class="ctitle-row"><div class="ctitle">BREW WEIGHT</div><div class="src" id="weightSrc">DISABLED</div></div>
+          <div class="ring" id="weightRing"><div class="ring-mid"><div class="big" id="weightVal">--</div><div class="sub" id="weightSub">target --</div></div></div>
+        </div>
+        <div class="card">
+          <div class="ctitle">TEMPERATURE</div>
+          <div class="ring" id="tempRing"><div class="ring-mid"><div class="big" id="tempVal">--</div><div class="sub" id="tempSub">target --</div></div></div>
+        </div>
+        <div class="card">
+          <div class="ctitle">SHOT TIMER</div>
+          <div class="timer" id="timerVal">0:00</div>
+          <div class="sub center small" id="pumpVal">Pump power 0</div>
+          <div class="info-line" id="info0">-</div>
+          <div class="info-line" id="info1">-</div>
+          <div class="info-line" id="info2">-</div>
+          <div class="info-line info-link" id="info3" data-go="profiles">-</div>
+        </div>
+        <div class="card wide">
+          <div class="ctitle-row">
+            <div class="ctitle">LIVE SHOT (light = target)</div>
+            <div class="legend"><span style="color:var(--blue)">Pressure</span><span style="color:var(--green)">Weight</span><span style="color:var(--red)">Temp</span></div>
+          </div>
+          <canvas class="chart" id="chart"></canvas>
+        </div>
+        <div class="card wide stack">
+          <button class="btn blue big-btn" id="btnProfiles" data-go="profiles" type="button">PROFILES</button>
+          <div class="btns2">
+            <button class="btn green" id="btnBrew" data-command="steamOff" type="button">BREW</button>
+            <button class="btn" id="btnSteam" data-command="steamOn" type="button">STEAM</button>
+          </div>
+          <div class="btns2">
+            <button class="btn" id="btnTare" type="button">TARE</button>
+            <button class="btn" id="btnFlush" type="button">FLUSH</button>
+          </div>
+        </div>
+      </div>
+    </section>
 
-  <div class="chart-wrapper">
-    <div class="chart-container">
-      <h3>Temperature Graph</h3>
-      <canvas id="tempChart" width="350" height="150"></canvas>
+    <!-- ======================= CONTROLS ======================= -->
+    <section id="page-controls" class="page hidden">
+      <div class="grid2" id="ctlGrid"></div>
+    </section>
+
+    <!-- ======================= DEFAULTS ======================= -->
+    <section id="page-defaults" class="page hidden">
+      <div class="grid2" id="defGrid"></div>
+      <div class="card stack">
+        <div class="ctitle">SCALE CALIBRATION (load cell)</div>
+        <div class="info-line">1&nbsp;&nbsp; Empty the scale, then tap TARE<br>2&nbsp;&nbsp; Put exactly 400 g on it (a mug of water)<br>3&nbsp;&nbsp; Wait 3 seconds, then tap CALIBRATE</div>
+        <div class="small" id="calStatus"></div>
+        <div class="btns2">
+          <button class="btn blue" id="calTare" type="button">TARE</button>
+          <button class="btn green" id="calGo" type="button">CALIBRATE</button>
+        </div>
+      </div>
+      <div class="card stack">
+        <div class="ctitle">WI-FI AND FILES</div>
+        <div class="sub small">The Wi-Fi name and password, and the files on the SD card.</div>
+        <div class="btns2">
+          <a class="btn link-btn" href="/config.html">WI-FI</a>
+          <a class="btn link-btn" href="/upload.html">FILES</a>
+        </div>
+      </div>
+      <div class="footer-line" id="defInfo"></div>
+    </section>
+
+    <!-- ======================= TUNING (no tab: opened from Defaults) ======================= -->
+    <section id="page-tuning" class="page hidden">
+      <button class="btn plain" data-go="defaults" type="button">&lsaquo; DEFAULTS</button>
+      <div class="grid2" id="tunGrid"></div>
+      <div class="footer-line" id="tunInfo"></div>
+    </section>
+
+    <!-- ======================= PROFILES ======================= -->
+    <section id="page-profiles" class="page hidden">
+      <div class="card">
+        <div class="ctitle">PROFILES</div>
+        <div class="plist" id="plist"></div>
+        <div class="btns2">
+          <button class="btn blue" id="pNew" type="button">+ NEW</button>
+          <button class="btn" id="pTpl" type="button">FROM TEMPLATE</button>
+        </div>
+      </div>
+      <div class="card" id="pDetail">
+        <div class="dname" id="pName"></div>
+        <div class="sub small" id="pInfo"></div>
+        <div class="msg" id="pMsg"></div>
+        <svg class="pgraph" id="pGraph" viewBox="0 0 560 230"></svg>
+        <ul class="steps-list" id="pSteps"></ul>
+        <div class="btns4" style="margin-top:12px">
+          <button class="btn green" id="pUse" type="button">USE THIS</button>
+          <button class="btn" id="pEdit" type="button">EDIT</button>
+          <button class="btn" id="pCopy" type="button">COPY</button>
+          <button class="btn outline-red" id="pDelete" type="button">DELETE</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= EDITOR (no tab: opened from Profiles) ======================= -->
+    <section id="page-editor" class="page hidden">
+      <div class="card">
+        <div class="ctitle">NAME</div>
+        <input class="name-input" id="eName" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Name the profile">
+        <div class="ed-row">
+          <div><div class="ctitle center">TEMP &deg;C</div>
+            <div class="pmv"><button class="btn" data-rep="eTemp" data-d="-1" type="button">&minus;</button><div class="val" id="eTemp">93</div><button class="btn blue" data-rep="eTemp" data-d="1" type="button">+</button></div></div>
+          <div><div class="ctitle center">STOP AT g</div>
+            <div class="pmv"><button class="btn" data-rep="eStop" data-d="-1" type="button">&minus;</button><div class="val" id="eStop">36</div><button class="btn blue" data-rep="eStop" data-d="1" type="button">+</button></div></div>
+        </div>
+        <div class="ctitle center" style="margin-top:12px">AT THE WEIGHT</div>
+        <div class="btns2" style="margin-top:4px">
+          <button class="btn" id="eDump" type="button">Dump</button>
+          <button class="btn" id="eRamp" type="button">Ramp down</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="msg" id="eMsg"></div>
+        <svg class="pgraph" id="eGraph" viewBox="0 0 560 230"></svg>
+      </div>
+      <div class="card">
+        <div class="ctitle">STEPS (tap one to change it, swipe for more)</div>
+        <div class="cards-row" id="eCards"></div>
+      </div>
+      <div class="sticky-actions">
+        <button class="btn" data-go="profiles" type="button">BACK</button>
+        <button class="btn green" id="eSave" type="button">SAVE</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- the tabs -->
+  <nav class="tabbar">
+    <button class="btn" data-tab="brew" type="button">Brew</button>
+    <button class="btn" data-tab="controls" type="button">Controls</button>
+    <button class="btn" data-tab="defaults" type="button">Defaults</button>
+    <button class="btn" data-tab="profiles" type="button">Profiles</button>
+  </nav>
+
+  <!-- the step panel -->
+  <div class="overlay hidden" id="spOv">
+    <div class="sheet">
+      <h2 id="spTitle">Step 1 of 1</h2>
+      <div class="ctitle">THE PUMP</div>
+      <div class="btns2"><button class="btn" id="spPressure" type="button">Pressure</button><button class="btn" id="spPumpOff" type="button">Pump off</button></div>
+      <div class="ctitle">GET THERE BY</div>
+      <div class="btns2"><button class="btn" id="spJump" type="button">Jump</button><button class="btn" id="spRamp" type="button">Ramp</button></div>
+      <div class="ed-row">
+        <div><div class="ctitle center">PRESSURE bar</div>
+          <div class="pmv"><button class="btn" data-rep="spBar" data-d="-1" type="button">&minus;</button><div class="val" id="spBar">9</div><button class="btn blue" data-rep="spBar" data-d="1" type="button">+</button></div></div>
+        <div><div class="ctitle center">TIME seconds</div>
+          <div class="pmv"><button class="btn" data-rep="spSec" data-d="-1" type="button">&minus;</button><div class="val" id="spSec">10</div><button class="btn blue" data-rep="spSec" data-d="1" type="button">+</button></div></div>
+      </div>
+      <div class="ctitle">END EARLY WHEN PRESSURE REACHES</div>
+      <div class="pmv"><button class="btn" data-rep="spUBar" data-d="-1" type="button">&minus;</button><div class="val" id="spUBar">off</div><button class="btn blue" data-rep="spUBar" data-d="1" type="button">+</button></div>
+      <div class="ctitle">END EARLY WHEN THE CUP HOLDS</div>
+      <div class="pmv"><button class="btn" data-rep="spUG" data-d="-1" type="button">&minus;</button><div class="val" id="spUG">off</div><button class="btn blue" data-rep="spUG" data-d="1" type="button">+</button></div>
+      <div class="btns2" style="margin-top:16px">
+        <button class="btn" id="spLeft" type="button">&lsaquo; MOVE</button>
+        <button class="btn" id="spRight" type="button">MOVE &rsaquo;</button>
+      </div>
+      <div class="btns2" style="margin-top:8px">
+        <button class="btn outline-red" id="spDelete" type="button">DELETE STEP</button>
+        <button class="btn green" id="spDone" type="button">DONE</button>
+      </div>
     </div>
   </div>
 
-  <h3>Shot Timer: <span id="shotSeconds">0</span> seconds</h3>
-  <h3>Weight: <span id="weightText">--</span></h3>
-
-  <div class="control-row">
-    <div class="control-block">
-      <h3>Brew Temp: <span id="brewTemp"></span></h3>
-      <button data-adjust="brewTempC" data-delta="-1">-</button>
-      <button data-adjust="brewTempC" data-delta="1">+</button>
-    </div>
-    <div class="control-block">
-      <h3>Pressure: <span id="extractionPressure"></span></h3>
-      <button data-adjust="extractionPressureBar" data-delta="-1">-</button>
-      <button data-adjust="extractionPressureBar" data-delta="1">+</button>
+  <!-- start from a template -->
+  <div class="overlay hidden" id="tplOv">
+    <div class="sheet stack">
+      <div class="ctitle">START FROM A TEMPLATE</div>
+      <button class="btn" data-tpl="0" type="button">Blooming (bloom, then 10 to 7 bar)</button>
+      <button class="btn" data-tpl="1" type="button">Lever (9 bar, declining to 6)</button>
+      <button class="btn" data-tpl="2" type="button">Turbo (6 bar, long ratio)</button>
+      <button class="btn" data-tpl="3" type="button">Simple (pre-infusion, then 9 bar)</button>
+      <button class="btn plain" data-tpl="-1" type="button">CANCEL</button>
     </div>
   </div>
 
-  <div class="control-row">
-    <div class="control-block">
-      <h3>Pre Infusion: <span id="preinfusionTime"></span></h3>
-      <button data-adjust="preinfusionS" data-delta="-1">-</button>
-      <button data-adjust="preinfusionS" data-delta="1">+</button>
-    </div>
-    <div class="control-block">
-      <h3>Pressure: <span id="preinfusionPressure"></span></h3>
-      <button data-adjust="preinfusionPressureBar" data-delta="-1">-</button>
-      <button data-adjust="preinfusionPressureBar" data-delta="1">+</button>
-    </div>
+  <!-- flush mode -->
+  <div class="flush hidden" id="flushOv">
+    <h1>FLUSH MODE ON</h1>
+    <p>Turn the brew switch on to flush the group head.<br>The pump runs until you turn it off.<br>No scale, no profile and no shot checks while this is on.</p>
+    <div class="state" id="flushState"></div>
+    <button class="btn red" id="flushStop" type="button">STOP FLUSH MODE</button>
   </div>
-
-  <div class="control-row">
-    <div class="control-block">
-      <h3>Brew Weight: <span id="targetWeight"></span></h3>
-      <button data-adjust="targetWeightG" data-delta="-1">-</button>
-      <button data-adjust="targetWeightG" data-delta="1">+</button>
-    </div>
-    <div class="control-block">
-      <h3>Bloom: <span id="bloomTime"></span></h3>
-      <button data-adjust="bloomS" data-delta="-1">-</button>
-      <button data-adjust="bloomS" data-delta="1">+</button>
-    </div>
-  </div>
-
-  <h2>Mode</h2>
-  <button class="btn-wide" data-command="steamOff">Brew</button>
-  <button class="btn-wide" data-command="steamOn">Steam</button>
-  <button class="btn-wide" data-command="tare">Tare</button>
-
-  <h2>PID Values</h2>
-  <div id="pidValues"></div>
-
-  <h2>Maintenance</h2>
-  <a href="/themes.html" class="btn-wide">Themes</a>
-  <a href="/config.html" class="btn-wide">Config</a>
-  <a href="/upload.html" class="btn-wide">Files</a>
-  <br><br>
 </body>
 </html>

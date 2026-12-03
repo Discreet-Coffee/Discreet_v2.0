@@ -44,8 +44,6 @@ void run(Command command) {
   switch (command) {
     case Command::kSteamOn:    temperature::steam(true); break;
     case Command::kSteamOff:   temperature::steam(false); break;
-    case Command::kPumpPause:  pump::pause(); break;
-    case Command::kPumpResume: pump::resume(); break;
     case Command::kTare:       scale::tare(); break;
     case Command::kContinueShot: scale::continueWithoutScale(millis()); break;
     case Command::kFlushOn:    shot::setFlushMode(true); break;
@@ -69,8 +67,6 @@ const ParameterName kParameters[] = {
 const CommandName kCommands[] = {
     {"steamOn", Command::kSteamOn},
     {"steamOff", Command::kSteamOff},
-    {"pumpPause", Command::kPumpPause},
-    {"pumpResume", Command::kPumpResume},
     {"tare", Command::kTare},
     {"continueShot", Command::kContinueShot},
     {"flushOn", Command::kFlushOn},

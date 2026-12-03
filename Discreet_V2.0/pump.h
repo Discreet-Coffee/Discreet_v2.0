@@ -27,9 +27,9 @@ void regulate(double pressureBar, uint32_t nowMs);  // trim toward the target an
 // power shown on the screen follows it.
 void presetPowerFor(double targetBar);
 
-// The Pause and Resume buttons: dimmer to zero, and back to the stored power.
+// Dimmer to zero, keeping the stored power (used when a Wi-Fi update starts).
+// The Pause and Resume commands were removed on 2026-12-03 (nothing sent them).
 void pause();
-void resume();
 
 uint8_t power();            // the stored power (the regulator works from this)
 uint8_t appliedPower();     // what the pump is actually being driven at now: 0 when stopped,

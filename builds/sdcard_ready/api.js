@@ -37,5 +37,10 @@ const api = (() => {
     deleteFile: (name) => request('DELETE', '/api/files?name=' + encodeURIComponent(name)),
     currentTheme: () => request('GET', '/api/themes/current'),
     applyTheme: (name) => request('POST', '/api/themes/apply?name=' + encodeURIComponent(name)),
+    profiles: () => request('GET', '/api/profiles'),
+    profile: (name) => request('GET', '/api/profile?name=' + encodeURIComponent(name)),
+    saveProfile: (profile) => request('POST', '/api/profile', profile),
+    deleteProfile: (name) => request('DELETE', '/api/profile?name=' + encodeURIComponent(name)),
+    selectProfile: (name) => request('POST', '/api/profiles/select', { name }),
   };
 })();

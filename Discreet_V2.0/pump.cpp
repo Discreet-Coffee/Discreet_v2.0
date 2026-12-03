@@ -81,7 +81,6 @@ void presetPowerFor(double targetBar) { s_power = basePowerFor(targetBar); }
 void setTarget(double targetBar) { s_targetBar = targetBar; }
 
 void pause()  { apply(0); }
-void resume() { apply(s_power); }
 
 uint8_t power() { return static_cast<uint8_t>(s_power); }
 uint8_t appliedPower() { return static_cast<uint8_t>(s_applied); }

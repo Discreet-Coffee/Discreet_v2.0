@@ -61,6 +61,10 @@ Join the Discord: discreetcoffee.co.uk
    (SD card). Open `http://discreet.local`, or the IP address shown on the serial
    monitor (115200 baud).
 
+**The web page** has the same pages as the touchscreen (Brew, Controls, Defaults and
+Profiles), laid out for a phone. The Wi-Fi settings and the SD card files are under
+Defaults. Add it to your phone's home screen to use it like an app.
+
 Later updates can go over Wi-Fi with `builds/Discreet_V2_app.bin`: hostname `Discreet`,
 password `discreet`. The heater and pump switch off while an update runs.
 

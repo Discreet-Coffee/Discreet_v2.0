@@ -174,7 +174,7 @@ a[href="/upload.html"] .btn-wide:hover { border-color: var(--border-bright); col
   background: rgba(0, 0, 0, 0.6);
   display: flex; align-items: center; justify-content: center; padding: 16px;
 }
-.alert-popup-backdrop.hidden, .alert-strip.hidden, .alert-message.hidden { display: none; }
+.alert-popup-backdrop.hidden, .alert-strip.hidden, .alert-message.hidden, .alert-popup-continue.hidden { display: none; }
 .alert-popup {
   max-width: 420px; width: 100%;
   background: var(--bg); color: var(--text);
@@ -191,8 +191,13 @@ button.alert-popup-ok {
   padding: 10px 40px; font-size: 16px;
   background: var(--red); color: #fff; border: none;
 }
+button.alert-popup-continue {
+  width: auto; height: auto; border-radius: 4px; margin: 18px 0 0 10px;
+  padding: 10px 20px; font-size: 16px;
+  background: #43A047; color: #fff; border: none;
+}
 .alert-message {
-  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 950;
+  position: fixed; left: 50%; top: 20px; transform: translateX(-50%); z-index: 950;
   max-width: calc(100% - 32px); width: max-content;
   background: var(--bg); color: var(--text-bright);
   border: 2px solid var(--teal); border-radius: 8px;

@@ -47,7 +47,7 @@ The whole machine firmware has been rewritten: 43 source files (about 4,300 line
 | Fault detection | Yes, with beep codes | Section 8 |
 | Over-temperature | Yes, 170 °C | E6, latched until power-off |
 | Proportional heater control | No | Heater still switches at output 127 |
-| Pause pump | Leave | Unchanged. The control loop still overwrites it during a shot |
+| Pause pump | Removed (2026-12-03) | It never worked mid-shot. The screen and web page have no Pause, and the `pumpPause`/`pumpResume` commands are gone |
 | Pre-infusion overwrite | Fix | The setting is never changed. 8 s is used for that shot only when bloom is on and pre-infusion is under 5 s |
 | Brew switch debounce | Leave | Still 100 passes. A 10 ms minimum was added as a safeguard |
 | Load cell calibration | Yes | Calibrate on the settings page; the factor is saved |
@@ -107,7 +107,7 @@ These are the only intended differences. Everything else was compared against th
 11. **Pressure profiles (2026-12-03):** with a profile selected, its steps run instead of pre-infusion, bloom and extraction, and its own temperature and stop weight are used (`profile.cpp`, and `runProfile` in `shot.cpp`). With Classic selected nothing changes, which `shot_vs_prototype` still checks. Selecting, saving or deleting a profile is refused while a shot is running; a running shot works from its own copy of the profile.
 
 **Prototype quirks (decided 2026-12-03):**
-- Pause was overwritten by the control loop during a shot, so it never worked. The screen's Pause Pump button is now a Profiles button. The machine still accepts `pumpPause`/`pumpResume` (the current web page uses them) until the web page is rebuilt.
+- Pause was overwritten by the control loop during a shot, so it never worked. The screen's Pause Pump button is now a Profiles button. The `pumpPause`/`pumpResume` commands were removed once the web page was rebuilt (2026-12-03).
 - The brew temperature +/- now does nothing while steaming (it used to drop the target into the brew range).
 - The pump power in `/api/status` is what the pump is actually driven at (`pump::appliedPower`): 0 between shots, when paused and during an overpressure cut. It no longer follows the pressure buttons or keeps its last value between shots.
 
@@ -194,11 +194,13 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
 4a. A real shot with a pressure profile (the machine side is built and its addresses were checked on the machine on 2026-12-03, but no profile shot has been pulled yet). Watch how the pump follows ramps: it trims power in small steps, so a fast ramp may lag (tuning in `config.h`).
 
 **Machine**
-5. A firmware build stamp in `/api/status` and the web page footer, like the screen's "Built ..." line (asked 2026-12-03).
+5. ~~A firmware build stamp in `/api/status` and the web page footer~~: `built` in `/api/status`, shown on the screen and at the bottom of the web page's Defaults and Tuning pages (2026-12-03).
 6. ~~The prototype quirks~~: decided 2026-12-03 (section 5).
 7. ~~H2 during group flushes~~: solved by flush mode (2026-12-03).
 7a. **Profile ramps after an early end (found 2026-12-03, not fixed, Skorch: list it).** When a step ends early on its "until" pressure or weight, the next ramp starts from that step's set pressure, not from where the pressure had got to. Example: a ramp 3 to 9 bar over 10 s ends at 5 s (about 6 bar); a following ramp starts from 9 bar, so the pump jumps first. Fix: start the next ramp from the target the cut-short step had reached (`stepEndBar` in `shot.cpp`). None of the profiles on the machine hit this today.
 7b. ~~Host tests for the new scale rules~~: rewritten and passing (2026-12-03).
+7c. ~~Rebuild the web page to mirror the screen~~: done 2026-12-03 (`sdcard/index.html`, `app.js`, `app.css`). The screen's four pages (Brew, Controls, Defaults with Tuning, Profiles with the editor), flush mode and the E10 Continue button, laid out for a phone held upright (tabs at the bottom). The Wi-Fi and Files pages are unchanged and linked from Defaults. The old dashboard files (`dashboard.js`, `gauge_view.js`, `chart_view.js`, `theme_vars.js`, `chart.js`, `gauge.min.js`) are no longer used; themes only affect the old pages. Checked against a stand-in machine in phone-sized screenshots and by the page tests, not yet on the real machine or a phone.
+7d. ~~Retire the `pumpPause` and `pumpResume` commands~~: removed 2026-12-03 (Skorch's go-ahead). `pump::pause()` stays: a Wi-Fi update uses it to stop the pump.
 
 **Screen** (Screen_Discreet repository)
 8. A load cell calibrate screen.

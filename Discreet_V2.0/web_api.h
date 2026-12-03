@@ -6,7 +6,7 @@
 //
 //    GET  /api/status        everything the screen shows (also "firmware" and "built", the build date and time)
 //    POST /api/adjust        {"parameter":"preinfusionS","delta":1}
-//    POST /api/command       {"command":"tare"}   (steamOn, steamOff, pumpPause, pumpResume, tare)
+//    POST /api/command       {"command":"tare"}   (steamOn, steamOff, tare, continueShot, flushOn, flushOff)
 //    GET  /api/config        the saved settings
 //    POST /api/config        save settings (any or all of them)
 //    POST /api/calibrate     {"knownWeightG":100}  start load cell calibration

@@ -24,8 +24,8 @@ int main() {
   control::adjust(Parameter::kBrewTempC, 2); CHECK(temperature::targetDisplayC() == 92, "brew temp +2 = 92");
   control::run(Command::kSteamOn); CHECK(temperature::steamMode(), "steam on"); control::run(Command::kSteamOff); CHECK(!temperature::steamMode(), "steam off");
   int l0 = fakeLoadCellTares(), b0 = fakeBleTares(); control::run(Command::kTare); CHECK(fakeLoadCellTares() == l0 + 1 && fakeBleTares() == b0 + 1, "tare zeroes both scales");
-  DimHistory::last() = 99; control::run(Command::kPumpPause); CHECK(DimHistory::last() == 0, "pause: dimmer to zero"); control::run(Command::kPumpResume); CHECK(DimHistory::last() == pump::power(), "resume: back to the stored power");
   Parameter p; Command c;
+  CHECK(!control::parseCommand("pumpPause", &c) && !control::parseCommand("pumpResume", &c), "pumpPause and pumpResume are gone (removed 2026-12-03)");
   CHECK(control::parseParameter("targetWeightG", &p) && p == Parameter::kTargetWeightG && !control::parseParameter("targetweight", &p), "standard names only (the version 1 names were removed with the old addresses)");
   CHECK(control::parseCommand("steamOn", &c) && c == Command::kSteamOn && !control::parseCommand("steam", &c), "standard command names");
   CHECK(control::parseCommand("continueShot", &c) && c == Command::kContinueShot && control::parseCommand("flushOn", &c) && c == Command::kFlushOn && control::parseCommand("flushOff", &c) && c == Command::kFlushOff, "continueShot, flushOn and flushOff");

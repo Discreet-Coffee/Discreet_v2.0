@@ -1,7 +1,7 @@
 // ============================================================================
 //  control.h  -  the commands from the screen and web pages
 //
-//  Every + and - button, and every Brew, Steam, Pause, Resume and Tare button,
+//  Every + and - button, and every Brew, Steam, Tare, Flush and Continue button,
 //  ends up here. Both web interfaces (the new one and the old /adjust links) call
 //  these same functions, so a button does exactly the same thing whichever way it
 //  was pressed.
@@ -27,8 +27,6 @@ enum class Parameter : uint8_t {
 enum class Command : uint8_t {
   kSteamOn,
   kSteamOff,
-  kPumpPause,
-  kPumpResume,
   kTare,
   kContinueShot,   // E10: start the pump without the scale (no weight stop)
   kFlushOn,        // flush mode on (see shot.h)

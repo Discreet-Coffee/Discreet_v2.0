@@ -13,19 +13,85 @@ function makeFetch(overrides) { return async (path, opt = {}) => { const method 
   return { ok: true, status: 200, statusText: 'OK', text: async () => JSON.stringify(table[key]) }; }; }
 function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInContext(fs.readFileSync(W + f, 'utf8'), ctx, { filename: f })); return ctx; }
 (async () => {
-  // ---- dashboard ----
-  { const ids = ['pressureBar', 'pumpPower', 'shotSeconds', 'weightText', 'brewTemp', 'extractionPressure', 'preinfusionTime', 'preinfusionPressure', 'targetWeight', 'bloomTime', 'pidValues', 'connectionDot', 'connectionText', 'gauge', 'tempChart'];
-    const nodes = makePage(ids); const gaugeSet = []; const chartAdds = []; let clickHandler = null;
-    const ctx = { console, setTimeout: () => 0, fetch: makeFetch(), document: { hidden: false, getElementById: (id) => nodes[id], body: { addEventListener: (t, f) => { clickHandler = f; } }, documentElement: {} }, window: { addEventListener: (t, f) => { if (t === 'load') ctx.__load = f; } },
-      getComputedStyle: () => ({ getPropertyValue: () => '' }), Gauge: function () { return { setOptions() { return this; }, set: (v) => gaugeSet.push(v), setMinValue() {} }; }, Chart: function () { this.data = { labels: [], datasets: [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }] }; this.update = () => chartAdds.push(this.data.datasets.map((d) => d.data[d.data.length - 1])); }, Date };
-    run(['theme_vars.js', 'api.js', 'gauge_view.js', 'chart_view.js', 'dashboard.js'], ctx); ctx.__load(); await new Promise((r) => setTimeout(r, 20));
-    check(nodes.brewTemp.textContent === '90\u00b0C' || nodes.brewTemp.textContent.endsWith('\u00b0C'), 'brew temp shown with a degree sign: ' + nodes.brewTemp.textContent);
-    check(nodes.targetWeight.textContent === '36 g' && nodes.bloomTime.textContent === '0 S' && nodes.preinfusionTime.textContent === '8 S' && nodes.extractionPressure.textContent === '9 Bar' && nodes.preinfusionPressure.textContent === '3 Bar', 'labels from the real status JSON');
-    check(nodes.weightText.textContent === '12.5 g' && nodes.pidValues.textContent === '75 Kp - 3 Ki - 40 Kd' && nodes.pumpPower.textContent == 160, 'weight, PID and pump power from the real status JSON');
-    check(gaugeSet.length > 0 && chartAdds.length > 0, 'gauge and chart were fed');
-    calls.length = 0; const btn = { dataset: { adjust: 'targetWeightG', delta: '1' } }; await clickHandler({ target: { closest: () => btn } }); await new Promise((r) => setTimeout(r, 20));
-    check(calls[0].method === 'POST' && calls[0].path === '/api/adjust' && JSON.stringify(calls[0].body) === '{"parameter":"targetWeightG","delta":1}', 'a + button posts {"parameter","delta"}');
-    calls.length = 0; await clickHandler({ target: { closest: () => ({ dataset: { command: 'tare' } }) } }); check(calls[0].path === '/api/command' && calls[0].body.command === 'tare', 'the Tare button posts the command'); }
+  // ---- main page (app.js): what it shows, from the real status JSON ----
+  { const ctx = { console, setTimeout: () => 0, fetch: makeFetch(), Date }; run(['api.js', 'app.js'], ctx);
+    const L = vm.runInContext('discreet.logic', ctx);
+    const d = L.readStatus(status);
+    check(d.setpoint === 90 && d.targetWeight === 36 && d.pressureSetpoint === 9 && d.preinfS === 8 && d.preinfBar === 3 && d.pumpPower === 160 && d.weight === 12.5, 'values from the real status JSON');
+    check(L.weightLabel(d).text === 'BLE SCALE' && L.weightLabel(d).colour === 'green', 'weight card label: the Bluetooth scale');
+    check(JSON.stringify(L.infoLines(d)) === JSON.stringify(['Pre-inf  8s @ 3 bar', 'Bloom  0 s', 'Pressure  9 bar', 'Profile  Classic']), 'Classic: the settings under the timer, as on the screen: ' + L.infoLines(d));
+    const st = (extra) => L.readStatus(Object.assign({}, status, extra));
+    check(L.weightLabel(st({ scaleOn: false, scaleSource: '' })).text === 'DISABLED', 'no scale: DISABLED');
+    check(L.weightLabel(st({ brewSwitchOn: true, shotState: 'hold' })).text === 'ZEROING SCALE...', 'checking the scale before the pump: ZEROING SCALE...');
+    check(L.weightLabel(st({ brewSwitchOn: true, shotState: 'hold', scaleWaiting: true })).text === 'SCALE PROBLEM', 'E10 waiting: SCALE PROBLEM first');
+    check(L.weightLabel(st({ brewSwitchOn: true, shotState: 'extraction', scaleTrust: 'ignored' })).text === 'NO WEIGHT STOP', 'shot running without the scale: NO WEIGHT STOP');
+    check(L.weightLabel(st({ brewSwitchOn: true, shotState: 'extraction', scaleTrust: 'trusted' })).text === 'BLE SCALE', 'a trusted scale mid-shot: its name');
+    const p = st({ profile: { name: 'Lever', step: 2, steps: 3, targetBar: 9, stopAtWeightG: 40 } });
+    check(p.targetWeight === 40 && JSON.stringify(L.infoLines(p)) === JSON.stringify(['Pressure profile', 'Step 2 of 3', 'Target 9 bar', 'Profile  Lever']), 'a profile shot: its own stop weight and the step running');
+    const p0 = st({ profile: { name: 'Lever', step: 0, steps: 3, targetBar: 0, stopAtWeightG: 0 } });
+    check(L.infoLines(p0)[1] === 'Ready' && L.infoLines(p0)[2] === 'No weight stop', 'a profile between shots');
+    check(L.timerText(0) === '0:00' && L.timerText(75) === '1:15', 'shot timer m:ss');
+    check(L.tempColour(93, 93) === 'green' && L.tempColour(80, 93) === 'blue' && L.tempColour(97, 93) === 'red', 'temperature ring colours');
+    L.applyLimits(limits);
+    check(L.limits.live.extractionPressureBar[0] === 3 && L.limits.live.extractionPressureBar[1] === 13 && L.limits.brewTempAdjust[1] === 96 && L.limits.settings.steamTempC[0] === 120 && L.limits.profile.maxWeightG === 100, 'limits read from /api/limits');
+    // profiles: the machine's JSON in and out unchanged
+    const machineProfile = { name: 'Blooming Espresso', temperatureC: 93, stopAtWeightG: 45, atWeight: 'rampDown', steps: [
+      { pressureBar: 4, transition: 'jump', seconds: 12, untilPressureBar: 3.5 }, { pump: 'off', seconds: 30, untilWeightG: 2 },
+      { pressureBar: 9, transition: 'ramp', seconds: 4 }, { pressureBar: 6, transition: 'ramp', seconds: 25 }] };
+    const back = L.profileToJson(L.profileFromJson(machineProfile));
+    check(JSON.stringify(back) === JSON.stringify(machineProfile), 'a profile read and written back is unchanged: ' + JSON.stringify(back));
+    const pf = L.profileFromJson(machineProfile);
+    check(L.stepText(pf.steps[0]) === '4 bar, 12 s, until 3.5 bar' && L.stepText(pf.steps[1]) === 'pump off, 30 s, until 2 g' && L.stepText(pf.steps[2]) === 'ramp to 9 bar, 4 s', 'step lines as on the screen');
+    check(L.profileSummary(pf) === '93°C  |  stop at 45 g  |  then ramp down', 'profile summary line');
+    for (let i = 0; i < 4; i++) { const t = L.profileToJson(L.template(i));
+      check(t.steps.length > 0 && t.steps.every((s) => (s.pump === 'off') !== (typeof s.pressureBar === 'number') && s.seconds >= 1 && s.seconds <= 90), 'template ' + i + ' is well formed'); }
+    const s = { pumpOff: false, pressureBar: 9, ramp: false, seconds: 89, untilPressureBar: 0, untilWeightG: 0 };
+    L.stepChange(s, 'spUBar', 1); check(s.untilPressureBar === 9, 'end early on pressure starts at the step pressure');
+    L.stepChange(s, 'spSec', 1); L.stepChange(s, 'spSec', 1); check(s.seconds === 90, 'step time stops at 90 s');
+    L.stepChange(s, 'spBar', 1); L.stepChange(s, 'spBar', 1); L.stepChange(s, 'spBar', 1); L.stepChange(s, 'spBar', 1); L.stepChange(s, 'spBar', 1); L.stepChange(s, 'spBar', 1); L.stepChange(s, 'spBar', 1);
+    check(s.pressureBar === 12, 'pressure stops at the machine maximum (12 bar)');
+    s.untilWeightG = 1; L.stepChange(s, 'spUG', -1); check(s.untilWeightG === 0, 'end early on weight goes off below 1 g');
+    check(L.nameTaken(['Lever', 'Turbo'], 'lever') && !L.nameTaken(['Lever'], 'Lever 2'), 'names are compared without capitals (the SD card ignores them)');
+    check(L.cleanName('My/shot*1') === 'Myshot1' && L.cleanName('x'.repeat(60)).length === 40, 'names keep only the allowed characters and length');
+    calls.length = 0;
+    await vm.runInContext('api.selectProfile("Lever")', ctx); await vm.runInContext('api.deleteProfile("My one")', ctx).catch(() => {}); await vm.runInContext('api.saveProfile({name:"x"})', ctx).catch(() => {});
+    check(calls[0].method === 'POST' && calls[0].path === '/api/profiles/select' && calls[0].body.name === 'Lever', 'Use this posts {"name"} to /api/profiles/select');
+    check(calls[1].method === 'DELETE' && calls[1].path === '/api/profile?name=My%20one', 'Delete asks for the profile by name');
+    check(calls[2].method === 'POST' && calls[2].path === '/api/profile' && calls[2].body.name === 'x', 'Save posts the profile'); }
+  // ---- main page: every element the code looks up is on the page (or made by the code) ----
+  { const html = fs.readFileSync(W + 'index.html', 'utf8'), js = fs.readFileSync(W + 'app.js', 'utf8');
+    const made = ['modeWord', 'btnBrew2', 'btnSteam2', 'ctlProfName', 'btnProfiles2', 'pageToast'];
+    const ids = [...js.matchAll(/\$\('([A-Za-z0-9_-]+)'\)/g)].map((m) => m[1]);
+    const missing = [...new Set(ids)].filter((id) => !made.includes(id) && !html.includes('id="' + id + '"'));
+    check(ids.length > 50 && missing.length === 0, 'every id the page code uses is in index.html: missing ' + missing.join(', '));
+    ['brew', 'controls', 'defaults', 'tuning', 'profiles', 'editor'].forEach((p) => check(html.includes('id="page-' + p + '"'), 'page ' + p + ' is there'));
+    check(html.includes('id="alertStrip"') && /<script src="alerts\.js"/.test(html) && /<script src="api\.js"/.test(html), 'the page loads api.js and alerts.js'); }
+  // ---- alerts (alerts.js): E10 has CONTINUE WITH SHOT, and closes by itself ----
+  { const all = [];
+    const node = (tag) => { const n = { tag, children: [], className: '', textContent: '', l: {}, attrs: {},
+        classList: { add: (c) => { if (!n.className.split(' ').includes(c)) n.className = (n.className + ' ' + c).trim(); }, remove: (c) => { n.className = n.className.split(' ').filter((x) => x !== c).join(' '); },
+          toggle: (c, on) => (on ? n.classList.add(c) : n.classList.remove(c)), contains: (c) => n.className.split(' ').includes(c) },
+        appendChild(c) { this.children.push(c); return c; }, prepend(c) { this.children.unshift(c); }, setAttribute(k, v) { this.attrs[k] = v; },
+        addEventListener(t, f) { this.l[t] = f; }, focus() {},
+        querySelector(sel) { const c = sel.slice(1); const find = (x) => { for (const k of x.children) { if (k.classList.contains(c)) return k; const r = find(k); if (r) return r; } return null; }; return find(this); } };
+      all.push(n); return n; };
+    const body = node('body');
+    const ctx = { console, setTimeout: () => 0, fetch: makeFetch(), localStorage: { getItem: () => null, setItem() {} },
+      document: { hidden: true, body, createElement: node, getElementById: () => null }, window: { addEventListener() {} } };
+    run(['api.js', 'alerts.js'], ctx); vm.runInContext('alertsView.start()', ctx);
+    const pop = all.find((n) => n.className.startsWith('alert-popup-backdrop')), go = all.find((n) => n.className.startsWith('alert-popup-continue'));
+    const e10 = { id: 5, kind: 'error', code: 'E10', title: 'Problem with the scale', advice: 'x', latched: false, agoS: 0 };
+    ctx.__d = { lastId: 5, active: [e10], events: [e10] }; vm.runInContext('alertsView.handle(__d)', ctx);
+    check(!pop.classList.contains('hidden') && !go.classList.contains('hidden') && go.textContent === 'CONTINUE WITH SHOT', 'E10 pops up with CONTINUE WITH SHOT');
+    calls.length = 0; go.l.click(); await new Promise((r) => setTimeout(r, 20));
+    check(calls.length === 1 && calls[0].path === '/api/command' && calls[0].body.command === 'continueShot' && pop.classList.contains('hidden'), 'Continue sends continueShot and closes the pop-up');
+    const e10b = Object.assign({}, e10, { id: 6 }); ctx.__d = { lastId: 6, active: [e10b], events: [e10b] }; vm.runInContext('alertsView.handle(__d)', ctx);
+    check(!pop.classList.contains('hidden'), 'a new E10 pops up again');
+    ctx.__d = { lastId: 6, active: [], events: [] }; vm.runInContext('alertsView.handle(__d)', ctx);
+    check(pop.classList.contains('hidden'), 'E10 closes by itself once it is over (brew switch off)');
+    const e1 = { id: 7, kind: 'error', code: 'E1', title: 'No pressure', advice: 'x', latched: false, agoS: 0 };
+    ctx.__d = { lastId: 7, active: [e1], events: [e1] }; vm.runInContext('alertsView.handle(__d)', ctx);
+    check(!pop.classList.contains('hidden') && go.classList.contains('hidden'), 'other errors have no Continue button'); }
   // ---- config page ----
   { const ids = ['wifiSsid', 'wifiPassword', 'pidKp', 'pidKi', 'pidKd', 'brewTempC', 'tempOffsetC', 'steamTempC', 'targetWeightG', 'weightOffsetG', 'pidOnly', 'saveMessage', 'saveButton', 'knownWeight', 'calibrationMessage', 'tareButton', 'calibrateButton']; const nodes = makePage(ids);
     ['pidKp', 'pidKi', 'pidKd', 'brewTempC', 'tempOffsetC', 'steamTempC', 'targetWeightG', 'weightOffsetG', 'knownWeight'].forEach((k) => nodes[k].type = 'number'); nodes.knownWeight.value = '100';
