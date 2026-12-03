@@ -54,7 +54,7 @@ int main() {
     pump::stop(); CHECK(pump::power() == 0 && DimHistory::last() == 0, "stop is 0");
     pump::presetPowerFor(5); CHECK(pump::power() == 147 && DimHistory::last() == 0, "preset sets the stored power without applying it");
     CHECK(pump::appliedPower() == 0, "and the power shown (applied) stays 0: the pressure buttons no longer move it between shots");
-    pump::startAt(9); CHECK(pump::appliedPower() == 160, "the power shown is the power applied"); pump::stop();
+    pump::startAt(9); CHECK(pump::appliedPower() == 160, "the power shown is the power applied"); pump::stop(); pump::presetPowerFor(5);
     pump::resume(); CHECK(DimHistory::last() == 147, "resume applies the stored power"); pump::pause(); CHECK(DimHistory::last() == 0 && pump::power() == 147, "pause drops the dimmer but keeps the stored power"); }
 
   printf("Pressure against the prototype's GetPressure:\n");

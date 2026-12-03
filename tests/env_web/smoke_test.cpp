@@ -5,6 +5,7 @@
 #include <max6675.h>
 #include <HX711.h>
 #include <WiFi.h>
+#include <ArduinoOTA.h>
 #include <vector>
 #include "Discreet_V2.0.ino"
 #include "ble_scale.h"

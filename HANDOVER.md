@@ -187,7 +187,7 @@ Built with ESP32 core 2.0.17 and the prototype's libraries: flash 1,193,853 byte
 Kept up to date as work is done. Finished items move to the decision log (section 4) and the test log (section 7).
 
 **Testing**
-1. Run the host-side tests. Not run since 2026-12-01, although every change since then came with new or updated checks. Needs WSL: Skorch runs `wsl --install` in an administrator PowerShell and restarts the PC.
+1. ~~Run the host-side tests~~: all 21 suites passed on 2026-12-03 in WSL. The first run found one real bug (the profile list kept pointers to a reused name buffer; harmless on the device, whose ArduinoJson 7 copies, but now copied explicitly) and three out-of-date tests (steam ready is 4 beeps since the renumbering, a pump check I broke, and a missing include).
 2. Checklist (`docs/machine_test_checklist.html`, rewritten 2026-12-03): everything not marked done. A6 (build stamps), B1 to B4 and B6 to B9 (shots, pump power, E2, pop-ups), P1 to P9 (profile shots), S1 to S9 (screen pages and limits), C (steam, including +/- ignored while steaming), D1 to D6, E, G. D7 (calibration) passed 2026-12-03. The machine is kept at 30 C during development, so set it to 93 C for these.
 3. E2 on a real shot: no E2 while heating, and E2 if the pressure stays at 12 bar 2 s into a shot.
 4. Measure the stack use of the two tasks (`ble_scale` 6144 bytes, `load_cell` 4096 bytes) and the free heap on the device.
@@ -198,7 +198,7 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
 6. ~~The prototype quirks~~: decided 2026-12-03 (section 5).
 7. ~~H2 during group flushes~~: solved by flush mode (2026-12-03).
 7a. **Profile ramps after an early end (found 2026-12-03, not fixed, Skorch: list it).** When a step ends early on its "until" pressure or weight, the next ramp starts from that step's set pressure, not from where the pressure had got to. Example: a ramp 3 to 9 bar over 10 s ends at 5 s (about 6 bar); a following ramp starts from 9 bar, so the pump jumps first. Fix: start the next ramp from the target the cut-short step had reached (`stepEndBar` in `shot.cpp`). None of the profiles on the machine hit this today.
-7b. The `scale`, `shot` and `smoke` host tests were rewritten for the new scale rules on 2026-12-03 but not run (no WSL yet).
+7b. ~~Host tests for the new scale rules~~: rewritten and passing (2026-12-03).
 
 **Screen** (Screen_Discreet repository)
 8. A load cell calibrate screen.

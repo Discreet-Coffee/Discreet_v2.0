@@ -36,7 +36,7 @@ Module map (details in HANDOVER.md): constants (`pins.h`, `config.h`, `settings_
 
 - Builds for the ESP32 with core 2.0.17 and the prototype's library versions (README.md). Flash 91% of the 1.2 MB app slot.
 - Flashed to Skorch's machine on 2026-12-02: it started, pulled two shots and stopped a shot at 90 s with E8. Bench testing with `docs/machine_test_checklist.html` is in progress.
-- The 20 host-side test suites last passed before the safety changes and the good news renumbering (2026-12-01/02). The tests were updated for those changes but have not been run since.
+- All 21 host-side test suites passed on 2026-12-03 (WSL on this PC; `tests/test_results.txt`). How to run them from Windows: `wsl bash -lc "cd /mnt/c/.../GIT/Discreet_V2.0 && ARDUINOJSON=$HOME/discreet_test_deps/ArduinoJson-6.21.5/src bash tests/run_all.sh"`.
 - Do not say the firmware "works". Say what was tested and what was not.
 
 ## Rules for working here

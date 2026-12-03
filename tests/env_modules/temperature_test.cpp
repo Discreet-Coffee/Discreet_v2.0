@@ -51,10 +51,10 @@ int main() {
   faults::begin(); buzzer::silence(); settings::load(); temperature::begin(); PidFake::forced() = 0;
   size_t e0 = edges().size(); step(300, 100); CHECK(edges().size() == e0, "100 C: no beep (steam target is 143)");
   e0 = edges().size(); step(300, 139); step(8000, 139); int beeps = 0; for (size_t i = e0; i < edges().size(); i++) if (edges()[i].level == 1) beeps++;
-  CHECK(beeps == 3, "above steam target minus 5: three short beeps, once");
+  CHECK(beeps == 4, "above steam target minus 5: steam ready (good news 4, renumbered 2026-12-02), once");
   e0 = edges().size(); step(8000, 142); CHECK(edges().size() == e0, "no second beep while it stays hot");
   step(300, 118); step(300, 139); step(8000, 139); beeps = 0; for (size_t i = e0; i < edges().size(); i++) if (edges()[i].level == 1) beeps++;
-  CHECK(beeps == 3, "after falling below steam target minus 20 and heating again it beeps again");
+  CHECK(beeps == 4, "after falling below steam target minus 20 and heating again it beeps again");
   temperature::steam(true); CHECK(temperature::targetSensorC() == 143 && temperature::steamMode(), "Steam: target = 135 + 8");
   temperature::steam(false); CHECK(temperature::targetSensorC() == 98 && !temperature::steamMode(), "Brew: back to 90 + 8");
   temperature::adjustBrewTarget(3); CHECK(temperature::targetDisplayC() == 93 && temperature::targetSensorC() == 101, "+3 buttons: 93 displayed");

@@ -180,7 +180,9 @@ char s_profileText[config::kProfileJsonBytes];
 profile::Profile s_profileRead;
 
 void collectProfileName(const char* name, size_t, void* context) {
-  static_cast<JsonArray*>(context)->add(name);   // copied: the name buffer is reused
+  // Copied explicitly: the name buffer is reused for the next file. (ArduinoJson 7 on the
+  // device copies a const char* anyway; version 6, used by the tests, would only keep the pointer.)
+  static_cast<JsonArray*>(context)->add(String(name));
 }
 
 void handleProfileList(WebServer& server) {
