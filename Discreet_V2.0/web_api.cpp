@@ -7,8 +7,11 @@
 #include "control.h"
 #include "faults.h"
 #include "machine_status.h"
+#include "profile.h"
 #include "scale.h"
 #include "settings.h"
+#include "shot.h"
+#include "temperature.h"
 #include "types.h"
 
 namespace web_api {
@@ -151,6 +154,8 @@ void handleSaveConfig(WebServer& server) {
     case SaveResult::kSavedWithDefaults: reply["result"] = "savedWithDefaults"; break;
     case SaveResult::kSaved:             reply["result"] = "saved"; break;
   }
+  // the selected profile was changed through the settings: use it (or Classic if it is not valid)
+  if (strcmp(settings::active().profile, profile::activeName()) != 0) profile::begin();
   String out;
   serializeJson(reply, out);
   server.send(code, "application/json", out);
@@ -168,6 +173,74 @@ void handleCalibrate(WebServer& server) {
     return;
   }
   server.send(202, "application/json", calibrationJson());
+}
+
+// ---- pressure profiles ----
+char s_profileText[config::kProfileJsonBytes];
+profile::Profile s_profileRead;
+
+void collectProfileName(const char* name, size_t, void* context) {
+  static_cast<JsonArray*>(context)->add(name);   // copied: the name buffer is reused
+}
+
+void handleProfileList(WebServer& server) {
+  DynamicJsonDocument doc(4096);
+  doc["selected"] = profile::activeName();
+  JsonArray names = doc.createNestedArray("profiles");
+  profile::forEach(collectProfileName, &names);
+  String out;
+  serializeJson(doc, out);
+  server.send(200, "application/json", out);
+}
+
+void handleProfileGet(WebServer& server) {
+  const char* why = profile::load(server.arg("name").c_str(), s_profileRead);
+  if (why != nullptr) { sendError(server, 404, why); return; }
+  if (profile::toJson(s_profileRead, s_profileText, sizeof(s_profileText)) == 0) {
+    sendError(server, 500, "the profile is too large");
+    return;
+  }
+  server.send(200, "application/json", s_profileText);
+}
+
+bool shotRunning(WebServer& server) {
+  if (!shot::brewSwitchOn()) return false;
+  sendError(server, 409, "Not while a shot is running");
+  return true;
+}
+
+void handleProfileSave(WebServer& server) {
+  if (shotRunning(server)) return;
+  const String body = server.arg("plain");
+  char name[kProfileNameMaxLen + 1] = {0};
+  const char* why = profile::save(body.c_str(), body.length(), name);
+  if (why != nullptr) { sendError(server, 400, why); return; }
+  if (strcmp(name, profile::activeName()) == 0) temperature::useBrewDefault();   // its temperature may have changed
+  StaticJsonDocument<128> reply;
+  reply["ok"] = true;
+  reply["name"] = name;
+  String out;
+  serializeJson(reply, out);
+  server.send(200, "application/json", out);
+}
+
+void handleProfileDelete(WebServer& server) {
+  if (shotRunning(server)) return;
+  const bool wasActive = (server.arg("name") == profile::activeName());
+  if (!profile::remove(server.arg("name").c_str())) { sendError(server, 404, "no such profile on the card"); return; }
+  if (wasActive) temperature::useBrewDefault();     // back to Classic's temperature
+  sendOk(server);
+}
+
+void handleProfileSelect(WebServer& server) {
+  if (shotRunning(server)) return;
+  StaticJsonDocument<256> doc;
+  if (!readBody(server, doc)) return;
+  if (!doc["name"].is<const char*>()) { sendError(server, 400, "name must be text (\"\" = Classic)"); return; }
+  const char* why = profile::select(doc["name"].as<const char*>());
+  if (why != nullptr) { sendError(server, 404, why); return; }
+  temperature::useBrewDefault();
+  sendOk(server);
 }
 
 }  // namespace
@@ -209,6 +282,14 @@ String statusJson() {
   live["bloomS"]                 = s.live.bloomS;
   live["extractionPressureBar"]  = s.live.extractionPressureBar;
   live["preinfusionPressureBar"] = s.live.preinfusionPressureBar;
+
+  JsonObject prof = doc.createNestedObject("profile");
+  prof["name"]      = s.profileName;          // "" = Classic
+  prof["step"]      = s.profileStep;          // during a profile shot, 1-based; 0 otherwise
+  prof["steps"]     = s.profileStepCount;
+  prof["targetBar"] = s.profileTargetBar;
+  prof["stopAtWeightG"] = s.profileStopAtWeightG;   // the selected profile's (0 = none / Classic)
+  prof["temperatureC"] = s.profileTemperatureC;
 
   String out;
   serializeJson(doc, out);
@@ -312,6 +393,11 @@ void registerRoutes(WebServer& server) {
   server.on("/api/calibration", HTTP_GET, [&server]() { server.send(200, "application/json", calibrationJson()); });
   server.on("/api/limits", HTTP_GET, [&server]() { server.send(200, "application/json", limitsJson()); });
   server.on("/api/alerts", HTTP_GET, [&server]() { server.send(200, "application/json", alertsJson()); });
+  server.on("/api/profiles", HTTP_GET, [&server]() { handleProfileList(server); });
+  server.on("/api/profiles/select", HTTP_POST, [&server]() { handleProfileSelect(server); });
+  server.on("/api/profile", HTTP_GET, [&server]() { handleProfileGet(server); });
+  server.on("/api/profile", HTTP_POST, [&server]() { handleProfileSave(server); });
+  server.on("/api/profile", HTTP_DELETE, [&server]() { handleProfileDelete(server); });
 }
 
 }  // namespace web_api

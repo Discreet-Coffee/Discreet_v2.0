@@ -10,6 +10,12 @@
 //    EXTRACTION    full pressure until the shot is stopped
 //    WEIGHT REACHED  pump off, then the valve relay releases the pressure
 //
+//  That is "Classic". If a pressure profile is selected (profile.h) when the
+//  shot starts, its steps run instead of PRE-INFUSION, BLOOM and EXTRACTION
+//  (a pump-off step shows as BLOOM, a pumping step as EXTRACTION), and its own
+//  stop weight is used; it can also leave the valve shut at the weight. HOLD,
+//  the weight stop checks and the faults below work the same either way.
+//
 //  It also ends the shot itself, and raises the error, in three cases:
 //    E1 no pressure, E2 pressure sensor fault, E8 shot has run too long.
 //
@@ -35,5 +41,13 @@ uint32_t  shotSeconds();              // the shot timer. Stays at its last value
 // True while the pressure sensor reading is meaningful: switch on, past the
 // first half second of the shot clock, and the valve not yet released.
 bool pressureReadable();
+
+// While a shot follows a pressure profile (profile.h): which step is running
+// (1-based; 0 when there is no profile shot), how many steps there are, and the
+// target pressure right now (0 while the pump is off).
+bool     usingProfile();
+uint8_t  profileStep();
+uint8_t  profileStepCount();
+double   profileTargetBar();
 
 }  // namespace shot

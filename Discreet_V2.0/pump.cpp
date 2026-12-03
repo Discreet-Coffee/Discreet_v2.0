@@ -73,6 +73,8 @@ void regulate(double pressureBar, uint32_t nowMs) {
 
 void presetPowerFor(double targetBar) { s_power = basePowerFor(targetBar); }
 
+void setTarget(double targetBar) { s_targetBar = targetBar; }
+
 void pause()  { apply(0); }
 void resume() { apply(s_power); }
 

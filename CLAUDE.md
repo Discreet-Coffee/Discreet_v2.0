@@ -30,7 +30,7 @@ HANDOVER.md         decisions, differences from the prototype, test results, ris
 
 The libraries are not in this repository. They are shared as a zip on the Discord (versions in README.md).
 
-Module map (details in HANDOVER.md): constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`; `shot`, `control`, `machine_status`; `network`, `web_server`, `web_api`, `web_files`.
+Module map (details in HANDOVER.md): constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`; `shot`, `profile`, `control`, `machine_status`; `network`, `web_server`, `web_api`, `web_files`.
 
 ## Current status (be honest about this)
 
@@ -58,7 +58,7 @@ Needs Linux (or WSL), g++, node, and ArduinoJson 6.21.5 (the version-6 calls are
 ARDUINOJSON=/path/to/ArduinoJson-6.21.5/src bash tests/run_all.sh
 ```
 
-Expect `20 suites passed, 0 failed`. The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
+Expect `21 suites passed, 0 failed` (the `profiles` suite was added on 2026-12-03). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
 
 ## Open items
 

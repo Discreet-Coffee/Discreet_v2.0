@@ -103,6 +103,7 @@ inline BeepRequest beepFor(GoodNews c)    { return {BeepKind::kGoodNews, static_
 // ---------------------------------------------------------------------------
 constexpr uint8_t kWifiSsidMaxLen     = 32;   // Wi-Fi standard limits
 constexpr uint8_t kWifiPasswordMaxLen = 63;
+constexpr uint8_t kProfileNameMaxLen  = 40;   // a profile name is also its file name (profiles/<name>.json)
 
 // The values saved in config.json. Temperatures are as shown on the screen,
 // the sensor offset is added separately by the firmware.
@@ -119,6 +120,7 @@ struct Settings {
   float loadCellFactor = 0;
   char  wifiSsid[kWifiSsidMaxLen + 1]         = {0};
   char  wifiPassword[kWifiPasswordMaxLen + 1] = {0};
+  char  profile[kProfileNameMaxLen + 1]       = {0};   // the selected profile; empty = Classic
 };
 
 // Values changed from the screen or web page that return to their defaults at
@@ -176,6 +178,15 @@ struct MachineStatus {
 
   // Faults
   FaultCode   activeFault  = FaultCode::kNone;
+
+  // Pressure profile. The name is the selected profile ("" = Classic); the step
+  // values are for the shot running now (0 when no profile shot is running).
+  char    profileName[kProfileNameMaxLen + 1] = {0};
+  uint8_t profileStep       = 0;
+  uint8_t profileStepCount  = 0;
+  float   profileTargetBar  = 0;
+  float   profileStopAtWeightG = 0;   // the selected profile's stop weight (0 = none, or Classic)
+  float   profileTemperatureC  = 0;   // and its temperature (0 for Classic)
 
   // Settings in force
   Settings     settings;

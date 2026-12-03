@@ -200,6 +200,20 @@ constexpr uint8_t  kBeepQueueLength       = 4;
 constexpr uint8_t  kAlertHistoryLength    = 8;      // NEW (2026-12-02)
 
 // ---------------------------------------------------------------------------
+//  Pressure profiles (profile.cpp). NEW (2026-12-03)
+//  A profile file is refused if anything in it is outside these limits.
+// ---------------------------------------------------------------------------
+constexpr const char* kProfilesFolder     = "/profiles";
+constexpr uint8_t  kProfileMaxSteps       = 20;
+constexpr uint8_t  kProfileStepNameMaxLen = 23;
+constexpr float    kProfileMinBar         = 1.0f;   // a pumping step aims for at least this
+constexpr float    kProfileMaxBar         = 12.0f;  // and never more than this
+constexpr uint16_t kProfileMaxStepS       = 90;     // the 90 s shot limit (E8) still applies on top
+constexpr float    kProfileMaxWeightG     = 100.0f; // stop weight and "until weight"
+constexpr uint16_t kProfileJsonBytes      = 6144;   // memory for reading or writing one profile file
+constexpr float    kProfileLowTargetBar   = 4.0f;   // at or below: boost like a Classic pre-infusion, above: like extraction
+
+// ---------------------------------------------------------------------------
 //  12. Network
 // ---------------------------------------------------------------------------
 constexpr uint16_t kHttpPort              = 80;

@@ -8,7 +8,8 @@
 //    - Only the main loop uses the card. It is never touched from a task.
 //    - Every function is safe to call when the card is missing. It simply
 //      reports failure.
-//    - Paths always start with "/" and name a file in the top folder.
+//    - Paths always start with "/". They name a file in the top folder, or in
+//      the one sub-folder the firmware uses: /profiles (pressure profiles).
 // ============================================================================
 #pragma once
 
@@ -86,6 +87,13 @@ File openWrite(const char* path);   // creates the file, or replaces it
 // skipped). Used to list files and to find theme files.
 typedef void (*ListCallback)(const char* name, size_t sizeBytes, void* context);
 void forEachFile(ListCallback callback, void* context);
+// The same for the files in one folder, for example "/profiles". The name passed
+// to the callback is just the file name.
+void forEachFileIn(const char* folder, ListCallback callback, void* context);
+
+// Makes a folder in the top folder, for example "/profiles". True if it exists
+// afterwards (also when it was already there). False if the name is taken by a file.
+bool makeFolder(const char* path);
 
 // Accepts plain file names only: letters, digits, space, dot, dash and
 // underscore, up to 64 characters, not starting with a dot, no slashes. Used

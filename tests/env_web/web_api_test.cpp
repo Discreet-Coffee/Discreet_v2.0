@@ -9,6 +9,8 @@
 #include "config.h"
 #include "faults.h"
 #include "pins.h"
+#include "profile.h"
+#include "storage.h"
 #include "pressure.h"
 #include "pump.h"
 #include "scale.h"
@@ -85,6 +87,33 @@ int main() {
           && al["active"][0]["forS"] == 100 && al["active"][0]["latched"] == false, "the active error with its title, advice and how long it has been on");
     CHECK(!server.hasRoute("/api/alerts", HTTP_POST), "alerts are read only");
     faults::begin(); fakeAlertEvents().clear(); }
+
+  printf("Pressure profiles (/api/profiles, /api/profile):\n");
+  { char tmpl[] = "/tmp/wapiXXXXXX"; fakeState().root = mkdtemp(tmpl); storage::begin();
+    WebServer ps; web_api::registerRoutes(ps);
+    const String example = "{\"name\":\"Bloom 10 to 7\",\"temperatureC\":93,\"stopAtWeightG\":30,\"atWeight\":\"rampDown\",\"steps\":[{\"pressureBar\":3,\"seconds\":8},{\"pump\":\"off\",\"seconds\":5},{\"pressureBar\":10,\"seconds\":5,\"transition\":\"ramp\"}]}";
+    auto r = ps.request(HTTP_GET, "/api/profiles"); DynamicJsonDocument d(4096);
+    CHECK(r.code == 200 && !deserializeJson(d, r.body) && d["selected"] == "" && d["profiles"].size() == 0, "no profiles yet, Classic selected");
+    r = ps.request(HTTP_POST, "/api/profile", {}, example); CHECK(r.code == 200 && r.body.find("\"name\":\"Bloom 10 to 7\"") != String::npos, "POST /api/profile saves it");
+    r = ps.request(HTTP_POST, "/api/profile", {}, "{\"name\":\"Bad\",\"temperatureC\":93,\"steps\":[{\"pressureBar\":20,\"seconds\":5}]}");
+    CHECK(r.code == 400 && r.body.find("step 1") != String::npos, "a bad profile: 400 with the reason");
+    r = ps.request(HTTP_GET, "/api/profiles"); d.clear(); deserializeJson(d, r.body); CHECK(d["profiles"].size() == 1 && d["profiles"][0] == "Bloom 10 to 7", "listed");
+    r = ps.request(HTTP_GET, "/api/profile", {{"name", "Bloom 10 to 7"}}); d.clear();
+    CHECK(r.code == 200 && !deserializeJson(d, r.body) && d["steps"].size() == 3 && d["atWeight"] == "rampDown", "GET /api/profile?name= reads it back");
+    CHECK(ps.request(HTTP_GET, "/api/profile", {{"name", "Nope"}}).code == 404, "a missing one: 404");
+    r = ps.request(HTTP_POST, "/api/profiles/select", {}, "{\"name\":\"Bloom 10 to 7\"}"); CHECK(r.code == 200 && std::string(profile::activeName()) == "Bloom 10 to 7", "selected");
+    r = ps.request(HTTP_GET, "/api/status"); d.clear(); deserializeJson(d, r.body);
+    CHECK(d["profile"]["name"] == "Bloom 10 to 7" && d["profile"]["step"] == 0 && d["targetTempC"] == 93, "the status shows it, and the brew target is its 93 C");
+    CHECK(ps.request(HTTP_POST, "/api/profiles/select", {}, "{\"name\":\"Nope\"}").code == 404 && std::string(profile::activeName()) == "Bloom 10 to 7", "selecting a missing one: 404, the choice stays");
+    // a shot starts: no changes allowed
+    pinInputs()[pins::kDimmerSync] = 0; shot::update(fakeNow());
+    CHECK(ps.request(HTTP_POST, "/api/profiles/select", {}, "{\"name\":\"\"}").code == 409 && ps.request(HTTP_POST, "/api/profile", {}, example).code == 409
+          && ps.request(HTTP_DELETE, "/api/profile", {{"name", "Bloom 10 to 7"}}).code == 409, "during a shot: select, save and delete answer 409");
+    pinInputs()[pins::kDimmerSync] = 1; for (int i = 0; i < 200; i++) { fakeNow()++; shot::update(fakeNow()); }
+    CHECK(!shot::brewSwitchOn(), "(shot over)");
+    r = ps.request(HTTP_DELETE, "/api/profile", {{"name", "Bloom 10 to 7"}}); CHECK(r.code == 200 && std::string(profile::activeName()) == "", "deleting the selected profile: Classic");
+    CHECK(ps.request(HTTP_DELETE, "/api/profile", {{"name", "Bloom 10 to 7"}}).code == 404, "deleting again: 404");
+    system(("rm -rf " + fakeState().root).c_str()); }
 
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All web API checks passed\n", failures); return failures ? 1 : 0;
 }

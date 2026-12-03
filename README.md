@@ -19,6 +19,11 @@ Join the Discord: discreetcoffee.co.uk
 - **PID temperature control** with a solid state relay, brew and steam targets
 - **Pressure profiling**: closed-loop pump control through a dimmer
 - **Pre-infusion and bloom**, each with its own time and pressure
+- **Pressure profiles**: JSON files in `profiles/` on the SD card, up to 20 steps, each
+  a pressure (jumping or ramping to it) or pump off, for a time, with an optional
+  early end on pressure or weight. Each profile has its own temperature and stop weight
+  (layout in [`Discreet_V2.0/profile.h`](Discreet_V2.0/profile.h)). "Classic" uses the
+  pre-infusion, bloom and pressure settings as before
 - **Weight stop** with a Bluetooth scale or an HX711 load cell, and a relay that
   releases the pressure at the end of the shot
 - **Web interface** from the SD card at `http://discreet.local`: live graph, settings,
@@ -101,7 +106,8 @@ and ArduinoJson 6.21.5). They run the firmware logic against stand-ins for the h
 
 All changes use POST with a JSON body: `GET /api/status`, `POST /api/adjust`,
 `POST /api/command`, `GET`/`POST /api/config`, `GET /api/limits`, `POST /api/calibrate`,
-`GET /api/calibration`, `GET /api/alerts`, `GET /api/files`, `DELETE /api/files?name=`, `POST /upload`,
+`GET /api/calibration`, `GET /api/alerts`, `GET /api/profiles`, `GET`/`POST`/`DELETE /api/profile?name=`,
+`POST /api/profiles/select`, `GET /api/files`, `DELETE /api/files?name=`, `POST /upload`,
 `POST /api/themes/apply?name=`, `GET /api/themes/current`.
 
 **Upgrading from version 1:** the version 1 addresses (`/getValues`, `/adjust?var=`,

@@ -40,4 +40,8 @@ void adjustBrewTarget(int deltaC);
 // The Brew and Steam buttons.
 void steam(bool on);
 
+// A profile was selected (or Classic): the brew target goes to its temperature
+// (the +/- buttons can still nudge it). Steam mode is left alone.
+void useBrewDefault();
+
 }  // namespace temperature

@@ -10,8 +10,8 @@
 //    buzzer faults                               beeps and error codes
 //    temperature pressure pump valve             the machine
 //    load_cell ble_scale scale                   weighing
-//    shot control machine_status                 the shot and the commands
-//    network web_server web_api web_files              Wi-Fi and the web pages
+//    shot profile control machine_status         the shot, pressure profiles and the commands
+//    network web_server web_api web_files        Wi-Fi and the web pages
 //
 //  Arduino IDE: keep all of these files in this sketch folder.
 // ============================================================================
@@ -22,6 +22,7 @@
 #include "faults.h"
 #include "network.h"
 #include "pressure.h"
+#include "profile.h"
 #include "pump.h"
 #include "scale.h"
 #include "settings.h"
@@ -76,6 +77,8 @@ void setup() {
     if (loaded == LoadSource::kBackup)        faults::headsUp(HeadsUpCode::kSettingsBackupUsed);
     else if (loaded == LoadSource::kDefaults) faults::headsUp(HeadsUpCode::kSettingsReset);
   }
+
+  profile::begin();                         // the selected pressure profile (needs the card; before the heater)
 
   network::startUpdates();
   web_server::begin();

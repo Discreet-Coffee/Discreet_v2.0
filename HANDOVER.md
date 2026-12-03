@@ -69,6 +69,7 @@ The whole machine firmware has been rewritten: 43 source files (about 4,300 line
 | Prototype quirks (2026-12-02) | Decide later | The five quirks in section 5 stay for now |
 | Old web addresses (2026-12-02) | Remove | After Skorch checked the updated touchscreen on the machine: `web_legacy.cpp` and the old file and theme routes are gone. Builders update the screen and SD card pages with the machine |
 | E2 only during a shot (2026-12-03) | Yes | Between shots the closed boiler reads up to 12 bar while heating (a quirk of the Gaggia Classic), which raised E2 again and again. E2 is now watched only while the pressure is read during a shot: still at the top of the scale 2 s in means the sensor is stuck or the brew solenoid did not dump the boiler pressure. Clears when the brew switch goes off |
+| Pressure profiles (2026-12-03) | Yes | JSON files in `profiles/` on the card, up to 20 steps: a pressure (jump or ramp) or pump off, a time, and an optional early end on pressure or weight. One temperature per profile (the +/- buttons still nudge it). Each profile chooses at the weight: dump the pressure or let it ramp down. "Classic" (no profile) is the old behaviour, unchanged. On the screen: the Controls tiles a profile overrides are greyed out; a profile editor with a graph and step cards, plus templates. No web editor for now |
 | E1 limit (2026-12-02) | Fix | A flush with no portafilter read 0.7 to 1.2 bar on the machine, so the old 0.5 bar limit never triggered. The limit is now 1.8 bar, or half the target for that part of the shot if lower (`kNoPressureBelowBar`, `kNoPressureTargetFraction`) |
 
 ## 5. Where behaviour differs from the prototype
@@ -97,6 +98,7 @@ These are the only intended differences. Everything else was compared against th
    - When a Wi-Fi update starts, the heater and pump are switched off (`ArduinoOTA.onStart`), because the main loop does not run during the update. If the update fails, the loop resumes and the controls take over again.
    - Uploads are refused while the brew switch is on: the connection is dropped at once, so the upload cannot stop the loop during a shot. Uploads work as before otherwise.
 10. **Version 1 web addresses removed (2026-12-02):** `/getValues`, `/adjust?var=`, `/getConfig`, `/saveConfig`, `/temp`, `/pressure` and the old file and theme routes are gone. The touchscreen and the pages use `/api/...`. A version 1 `config.json` is still read.
+11. **Pressure profiles (2026-12-03):** with a profile selected, its steps run instead of pre-infusion, bloom and extraction, and its own temperature and stop weight are used (`profile.cpp`, and `runProfile` in `shot.cpp`). With Classic selected nothing changes, which `shot_vs_prototype` still checks. Selecting, saving or deleting a profile is refused while a shot is running; a running shot works from its own copy of the profile.
 
 **Prototype quirks kept on purpose:** adjusting the brew temperature while steaming drops the target into the brew range; the pump power shown still follows the pre-infusion and extraction pressure buttons; the shown pump power stays at its last value between shots; Pause is overwritten by the control loop during a shot.
 
@@ -164,7 +166,7 @@ Built with ESP32 core 2.0.17 and the prototype's libraries: flash 1,193,853 byte
 
 ## 9. Interfaces
 
-**Standard (new):** `GET /api/status`, `POST /api/adjust`, `POST /api/command`, `GET` and `POST /api/config`, `GET /api/limits`, `POST /api/calibrate`, `GET /api/calibration`, `GET /api/alerts` (errors active now and the last 8 events, for pop-ups; see `web_api.h`), `GET /api/files`, `DELETE /api/files?name=`, `POST /upload`, `POST /api/themes/apply?name=`, `GET /api/themes/current`. Changes need POST with a JSON body. Fault codes are not in the data feed (your decision).
+**Standard (new):** `GET /api/status`, `GET /api/profiles`, `GET`/`POST`/`DELETE /api/profile?name=`, `POST /api/profiles/select` (layout and rules in `profile.h` and `web_api.h`), `POST /api/adjust`, `POST /api/command`, `GET` and `POST /api/config`, `GET /api/limits`, `POST /api/calibrate`, `GET /api/calibration`, `GET /api/alerts` (errors active now and the last 8 events, for pop-ups; see `web_api.h`), `GET /api/files`, `DELETE /api/files?name=`, `POST /upload`, `POST /api/themes/apply?name=`, `GET /api/themes/current`. Changes need POST with a JSON body. Fault codes are not in the data feed (your decision).
 
 **Old (version 1) addresses:** removed on 2026-12-02 (`/getValues`, `/adjust?var=&val=`, `/getConfig`, `/saveConfig`, `/temp`, `/pressure`, `/listFiles`, `/delete`, `/applyTheme`, `/getCurrentTheme`). The touchscreen uses the standard ones.
 
@@ -177,6 +179,7 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
 2. Machine checklist (`docs/machine_test_checklist.html`): B1, B2, B4 and B7 (shots against the baseline, brew switch off mid-shot, Pause), C (steam and temperature buttons), D1 and D2 (settings save and restart), D5 and D6 (uploads, also during a shot), D7 (load cell calibration), E-2 (load cell zero check), G (long run). The machine is kept at 30 C during development, so set it to 93 C for these.
 3. E2 on a real shot: no E2 while heating, and E2 if the pressure stays at 12 bar 2 s into a shot.
 4. Measure the stack use of the two tasks (`ble_scale` 6144 bytes, `load_cell` 4096 bytes) and the free heap on the device.
+4a. A real shot with a pressure profile (the machine side is built and its addresses were checked on the machine on 2026-12-03, but no profile shot has been pulled yet). Watch how the pump follows ramps: it trims power in small steps, so a fast ramp may lag (tuning in `config.h`).
 
 **Machine**
 5. A firmware build stamp in `/api/status` and the web page footer, like the screen's "Built ..." line (asked 2026-12-03).
@@ -186,7 +189,7 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
 **Screen** (Screen_Discreet repository)
 8. A load cell calibrate screen.
 9. Match the screen's limits to `/api/limits` (it allows Kp to 500, steam to 170, offset to -30 and weight offset to 20).
-10. The shot timer card's fourth line only shows "Profile" (the format string has no place for its value). Decide what it should show.
+10. Pressure profiles on the screen: the Profiles page (list, select, edit with a graph and step cards, templates), the Brew page line "Profile  <name>" (tap to open Profiles, step during a shot; this replaces the broken "Profile" line), and the Controls tiles a profile overrides greyed out.
 
 **Sharing**
 11. A "V2 is here" link on the old Discreet repository's README.

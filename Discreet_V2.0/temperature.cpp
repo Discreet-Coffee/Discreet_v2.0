@@ -8,6 +8,7 @@
 #include "config.h"
 #include "faults.h"
 #include "pins.h"
+#include "profile.h"
 #include "settings.h"
 #include "types.h"
 
@@ -42,14 +43,21 @@ void setHeater(bool on) {
   digitalWrite(pins::kHeaterSsr, on ? HIGH : LOW);
 }
 
+// The brew temperature "Brew" returns to, as shown: the selected profile's, or
+// the saved setting with Classic.
+double brewDefaultC() {
+  const profile::Profile* p = profile::active();
+  return p != nullptr ? p->temperatureC : settings::active().brewTempC;
+}
+
 // Takes the targets and tunings from the settings. A save also puts the
-// heater target back to the saved brew temperature.
+// heater target back to the brew temperature (the profile's, if one is selected).
 void applySettings(bool resetTarget) {
   const Settings& s = settings::active();
   s_pid.SetTunings(s.pidKp, s.pidKi, s.pidKd);
   s_steamTarget = s.steamTempC + s.tempOffsetC;
   if (resetTarget) {
-    s_target = s.brewTempC + s.tempOffsetC;
+    s_target = brewDefaultC() + s.tempOffsetC;
     s_brewTarget = s_target;
     s_steamMode = false;
   }
@@ -171,6 +179,11 @@ void adjustBrewTarget(int deltaC) {
 void steam(bool on) {
   s_target = on ? s_steamTarget : s_brewTarget;
   s_steamMode = on;
+}
+
+void useBrewDefault() {
+  s_brewTarget = brewDefaultC() + settings::active().tempOffsetC;
+  if (!s_steamMode) s_target = s_brewTarget;
 }
 
 }  // namespace temperature

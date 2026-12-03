@@ -69,6 +69,7 @@ Settings makeDefaults() {
   for (uint8_t i = 0; i < kSpecCount; i++) setValue(s, idAt(i), kSpecs[i].defaultValue);
   s.wifiSsid[0] = 0;
   s.wifiPassword[0] = 0;
+  s.profile[0] = 0;                       // Classic
   return s;
 }
 
@@ -121,6 +122,7 @@ void applyDocument(const JsonDocument& doc, Settings& target, bool* fixed) {
   const TextField fields[] = {
       {kWifiSsidKey, kWifiSsidLegacyKey, target.wifiSsid, kWifiSsidMaxLen},
       {kWifiPasswordKey, kWifiPasswordLegacyKey, target.wifiPassword, kWifiPasswordMaxLen},
+      {kProfileKey, nullptr, target.profile, kProfileNameMaxLen},
   };
   for (const TextField& f : fields) {
     JsonVariantConst v = findKey(doc, f.key, f.legacy);
@@ -163,6 +165,7 @@ size_t buildJson(const Settings& s, char* out, size_t outSize, bool legacyKeys) 
   }
   doc[legacyKeys ? kWifiSsidLegacyKey : kWifiSsidKey] = s.wifiSsid;
   doc[legacyKeys ? kWifiPasswordLegacyKey : kWifiPasswordKey] = s.wifiPassword;
+  if (!legacyKeys) doc[kProfileKey] = s.profile;
 
   size_t needed = measureJson(doc);
   if (needed + 1 > outSize || doc.overflowed()) return 0;

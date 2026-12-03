@@ -1,5 +1,6 @@
 // ============================================================================
-//  shot.cpp  -  the pre-infusion, bloom and extraction logic is the prototype's.
+//  shot.cpp  -  Classic (the pre-infusion, bloom and extraction logic is the
+//  prototype's) and pressure profiles (runProfile). See shot.h.
 // ============================================================================
 #include "shot.h"
 
@@ -9,6 +10,7 @@
 #include "faults.h"
 #include "pins.h"
 #include "pressure.h"
+#include "profile.h"
 #include "pump.h"
 #include "scale.h"
 #include "settings.h"
@@ -37,6 +39,16 @@ uint32_t s_offPasses = 0;                // consecutive passes with the brew swi
 uint32_t s_offSinceMs = 0;
 
 uint32_t s_noPressureSinceMs = 0;
+
+// A pressure profile, if one was selected when the shot started (nullptr = Classic).
+// It is copied, so changing or selecting profiles mid-shot cannot affect this shot.
+profile::Profile s_shotProfile;
+bool     s_useProfile = false;
+uint8_t  s_step = 0;                     // the step running now (== stepCount: holding the last one)
+uint32_t s_stepStartMs = 0;              // shot clock time when this step began
+double   s_stepFromBar = 0;              // where a ramp starts
+double   s_profileTargetBar = 0;         // the target pressure right now (0 when the pump is off)
+bool     s_stepPumpStarted = false;      // startAt() has run for this step
 
 bool switchIsOn() { return digitalRead(pins::kDimmerSync) == LOW; }
 
@@ -79,6 +91,15 @@ void startShot(uint32_t nowMs) {
   s_noPressureSinceMs = 0;
   s_offPasses = 0;
 
+  const profile::Profile* p = profile::active();
+  s_useProfile = (p != nullptr);
+  if (s_useProfile) s_shotProfile = *p;
+  s_step = 0;
+  s_stepStartMs = 0;
+  s_stepFromBar = 0;
+  s_profileTargetBar = 0;
+  s_stepPumpStarted = false;
+
   scale::startShot(nowMs);
   if (scale::holding()) {
     s_state = ShotState::kHold;
@@ -103,6 +124,10 @@ void endShot() {
   s_extractionStarted = false;
   s_offPasses = 0;
   s_noPressureSinceMs = 0;
+  s_useProfile = false;
+  s_step = 0;
+  s_profileTargetBar = 0;
+  s_stepPumpStarted = false;
 }
 
 // E1: the pump has been at half power or more for a while and no pressure has built.
@@ -166,6 +191,75 @@ void runPhases(uint32_t nowMs) {
   watchForNoPressure(nowMs, pressureBar, phaseTargetBar);
 }
 
+// ---------------------------------------------------------------------------
+//  Pressure profiles: one pass of the steps (instead of runPhases)
+// ---------------------------------------------------------------------------
+// The target a step ends on (where the next step's ramp starts from).
+double stepEndBar(const profile::Step& s, double pressureBar) { return s.pumpOff ? pressureBar : s.pressureBar; }
+
+// True if the step running now is over: its time is up, or its early end has been met.
+bool stepOver(const profile::Step& s, uint32_t inStepMs, double pressureBar) {
+  if (inStepMs >= static_cast<uint32_t>(s.seconds) * 1000u) return true;
+  if (s.untilPressureBar > 0 && pressureBar >= s.untilPressureBar) return true;
+  if (s.untilWeightG > 0 && scale::trust() == ScaleTrust::kTrusted && scale::weightG() >= s.untilWeightG) return true;
+  return false;
+}
+
+void runProfile(uint32_t nowMs) {
+  const profile::Profile& p = s_shotProfile;
+  const double pressureBar = pressure::bar();
+
+  // Move on while the step is over (the last step is then held until the weight
+  // stop, the brew switch or the 90 s limit).
+  while (s_step < p.stepCount && stepOver(p.steps[s_step], s_elapsedMs - s_stepStartMs, pressureBar)) {
+    s_stepFromBar = stepEndBar(p.steps[s_step], pressureBar);
+    s_step++;
+    s_stepStartMs = s_elapsedMs;
+    s_stepPumpStarted = false;
+  }
+  const bool holding = (s_step >= p.stepCount);
+  const profile::Step& step = p.steps[holding ? p.stepCount - 1 : s_step];   // (the first ramp starts from 0 bar)
+
+  if (step.pumpOff) {
+    s_state = ShotState::kBloom;                  // pump off: no E1, as in a Classic bloom
+    s_profileTargetBar = 0;
+    pump::stop();
+    s_noPressureSinceMs = 0;
+    return;
+  }
+
+  // The target: the step's pressure, or a straight line to it from the step before.
+  double target = step.pressureBar;
+  if (step.ramp && !holding) {
+    double f = static_cast<double>(s_elapsedMs - s_stepStartMs) / (static_cast<double>(step.seconds) * 1000.0);
+    if (f > 1.0) f = 1.0;
+    target = s_stepFromBar + (step.pressureBar - s_stepFromBar) * f;
+  }
+  if (target < 0) target = 0;
+  if (target > config::kProfileMaxBar) target = config::kProfileMaxBar;
+  s_profileTargetBar = target;
+  s_state = ShotState::kExtraction;
+
+  // The same pump handling as Classic: full power while well below the target,
+  // then the table power for the target, then trimming (with the overpressure cut).
+  const double boostBelow = (target <= config::kProfileLowTargetBar) ? config::kPreinfusionBoostBelowBar
+                                                                     : config::kExtractionBoostBelowBar;
+  if (pressureBar < target - boostBelow) {
+    pump::boost();
+    pump::setTarget(target);
+    s_stepPumpStarted = false;
+  } else if (!s_stepPumpStarted) {
+    pump::startAt(target);
+    s_stepPumpStarted = true;
+    pump::regulate(pressureBar, nowMs);
+  } else {
+    pump::setTarget(target);
+    pump::regulate(pressureBar, nowMs);
+  }
+
+  watchForNoPressure(nowMs, pressureBar, target);
+}
+
 }  // namespace
 
 void begin() { pinMode(pins::kDimmerSync, INPUT); }
@@ -191,12 +285,19 @@ void update(uint32_t nowMs) {
       } else if (nowMs - s_brewOnMs >= config::kMaxShotMs) {
         abortShot(FaultCode::kMaxShotTime, nowMs);
       } else {
-        runPhases(nowMs);
-        if (!s_aborted &&
-            scale::cutOffReached(nowMs, settings::active().targetWeightG, settings::active().weightOffsetG)) {
+        if (s_useProfile) runProfile(nowMs);
+        else              runPhases(nowMs);
+        // the weight stop: the profile's weight, or the Classic setting. A profile
+        // with no stop weight runs on to the brew switch (or the 90 s limit).
+        const double targetG = s_useProfile ? s_shotProfile.stopAtWeightG : settings::active().targetWeightG;
+        const bool weightStop = !s_useProfile || s_shotProfile.stopAtWeightG > 0;
+        if (!s_aborted && weightStop &&
+            scale::cutOffReached(nowMs, targetG, settings::active().weightOffsetG)) {
           s_weightReached = true;
-          s_valvePending = true;
+          // a profile can choose to let the pressure fall by itself instead of releasing it
+          s_valvePending = !(s_useProfile && s_shotProfile.rampDownAtWeight);
           s_valveDueFromMs = nowMs;
+          s_profileTargetBar = 0;
           stopPumpAndEnd(ShotState::kWeightReached);
         }
       }
@@ -219,6 +320,11 @@ void update(uint32_t nowMs) {
     endShot();
   }
 }
+
+bool     usingProfile()     { return s_brewOn && s_useProfile; }
+uint8_t  profileStep()      { return usingProfile() ? (s_step < s_shotProfile.stepCount ? s_step + 1 : s_shotProfile.stepCount) : 0; }
+uint8_t  profileStepCount() { return usingProfile() ? s_shotProfile.stepCount : 0; }
+double   profileTargetBar() { return usingProfile() ? s_profileTargetBar : 0; }
 
 ShotState state()     { return s_state; }
 bool      brewSwitchOn() { return s_brewOn; }

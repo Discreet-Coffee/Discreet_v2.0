@@ -181,17 +181,36 @@ File openWrite(const char* path) {
   return SD.open(path, FILE_WRITE);
 }
 
-void forEachFile(ListCallback callback, void* context) {
-  if (!s_mounted || callback == nullptr) return;
-  File root = SD.open("/");
-  if (!root) return;
-  File entry = root.openNextFile();
+void forEachFile(ListCallback callback, void* context) { forEachFileIn("/", callback, context); }
+
+void forEachFileIn(const char* folder, ListCallback callback, void* context) {
+  if (!s_mounted || callback == nullptr || folder == nullptr) return;
+  File dir = SD.open(folder);
+  if (!dir) return;
+  if (!dir.isDirectory()) { dir.close(); return; }
+  File entry = dir.openNextFile();
   while (entry) {
-    if (!entry.isDirectory()) callback(entry.name(), entry.size(), context);
+    if (!entry.isDirectory()) {
+      // just the name, whether the card library gives "name" or "/folder/name"
+      const char* name = entry.name();
+      const char* slash = strrchr(name, '/');
+      callback(slash ? slash + 1 : name, entry.size(), context);
+    }
     entry.close();
-    entry = root.openNextFile();
+    entry = dir.openNextFile();
   }
-  root.close();
+  dir.close();
+}
+
+bool makeFolder(const char* path) {
+  if (!s_mounted || path == nullptr) return false;
+  if (SD.exists(path)) {
+    File f = SD.open(path);
+    const bool isDir = f && f.isDirectory();
+    if (f) f.close();
+    return isDir;
+  }
+  return SD.mkdir(path);
 }
 
 bool isSafeFileName(const char* name) {

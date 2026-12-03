@@ -12,6 +12,12 @@
 //    POST /api/calibrate     {"knownWeightG":100}  start load cell calibration
 //    GET  /api/calibration   how that is going
 //    GET  /api/limits        the default, minimum and maximum of every setting (from settings_table.h)
+//    GET  /api/profiles      {"selected":"Bloom 10 to 7","profiles":["Bloom 10 to 7",...]} ("" = Classic)
+//    GET  /api/profile?name= one profile (layout in profile.h)
+//    POST /api/profile       save a profile (the JSON; its "name" is its file name)
+//    DELETE /api/profile?name=  delete one (Classic is selected if it was in use)
+//    POST /api/profiles/select {"name":"Bloom 10 to 7"}  ("" = Classic). The last four
+//                            answer 409 while a shot is running.
 //    GET  /api/alerts        errors active now, and the last few events, for pop-ups:
 //                            {"lastId":43,
 //                             "active":[{"id":43,"kind":"error","number":3,"code":"E3","title":..,

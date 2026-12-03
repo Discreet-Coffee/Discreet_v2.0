@@ -81,6 +81,9 @@ constexpr const char* kWifiSsidLegacyKey  = "ssid";
 constexpr const char* kWifiPasswordKey    = "wifiPassword";
 constexpr const char* kWifiPasswordLegacyKey = "password";
 
+// The selected pressure profile (text, empty = Classic). Not in version 1.
+constexpr const char* kProfileKey         = "profile";
+
 // ---------------------------------------------------------------------------
 //  2. LIVE settings (not saved, they return to these defaults at power-up)
 // ---------------------------------------------------------------------------

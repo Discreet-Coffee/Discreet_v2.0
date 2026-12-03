@@ -1,7 +1,10 @@
 #include "machine_status.h"
 
+#include <string.h>
+
 #include "faults.h"
 #include "pressure.h"
+#include "profile.h"
 #include "pump.h"
 #include "scale.h"
 #include "settings.h"
@@ -33,6 +36,15 @@ void collect(MachineStatus& s) {
   s.weightG       = scale::weightG();
 
   s.activeFault   = faults::current();
+
+  strncpy(s.profileName, profile::activeName(), kProfileNameMaxLen);
+  s.profileName[kProfileNameMaxLen] = 0;
+  s.profileStep      = shot::profileStep();
+  s.profileStepCount = shot::profileStepCount();
+  s.profileTargetBar = static_cast<float>(shot::profileTargetBar());
+  const profile::Profile* sel = profile::active();
+  s.profileStopAtWeightG = sel ? sel->stopAtWeightG : 0;
+  s.profileTemperatureC  = sel ? sel->temperatureC : 0;
 
   s.settings      = settings::active();
   s.live          = settings::live();

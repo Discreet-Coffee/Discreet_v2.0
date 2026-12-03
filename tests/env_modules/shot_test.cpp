@@ -5,6 +5,7 @@
 #include "faults.h"
 #include "pins.h"
 #include "pressure.h"
+#include "profile.h"
 #include "pump.h"
 #include "scale.h"
 #include "settings.h"
@@ -12,6 +13,7 @@
 #include "valve.h"
 namespace settings { Settings& fakeActive(); LiveSettings& fakeLive(); }
 void fakeLoadCellSample(float); void fakeLoadCellValid(bool); void fakeLoadCellReset(); void fakeBle(bool, float);
+void fakeProfile(const profile::Profile* p);
 static int failures = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s  (line %d)\n", msg, __LINE__); failures++; } } while (0)
 namespace C = config;
@@ -101,6 +103,78 @@ int main() {
   { freshShot(); fakeLoadCellValid(false); settings::fakeLive().preinfusionS = 3; settings::fakeLive().bloomS = 4; g_switchOn = true; setPressure(6.0); run(6000);
     CHECK(shot::state() == ShotState::kPreinfusion, "bloom on and pre-infusion 3 s: still pre-infusion at 6 s (used 8 s)");
     run(5000); CHECK(settings::live().preinfusionS == 3, "the setting is still 3, not rewritten to 8"); g_switchOn = false; run(200); }
+
+  // ---------------------------------------------------------------- profiles
+  static profile::Profile P;
+  auto start = [](std::initializer_list<profile::Step> steps, float stopG, bool rampDown) {
+    memset(&P, 0, sizeof(P)); strcpy(P.name, "Test"); P.temperatureC = 93; P.stopAtWeightG = stopG; P.rampDownAtWeight = rampDown;
+    for (const profile::Step& s : steps) P.steps[P.stepCount++] = s;
+    fakeProfile(&P); };
+  auto pressureStep = [](float bar, int seconds, bool ramp, float untilBar, float untilG) {
+    profile::Step s; memset(&s, 0, sizeof(s)); s.pressureBar = bar; s.seconds = seconds; s.ramp = ramp; s.untilPressureBar = untilBar; s.untilWeightG = untilG; return s; };
+  auto pumpOffStep = [](int seconds) { profile::Step s; memset(&s, 0, sizeof(s)); s.pumpOff = true; s.seconds = seconds; return s; };
+
+  printf("Profile: steps follow each other by time, then the last one holds:\n");
+  { freshShot(); fakeLoadCellValid(false); start({pressureStep(3, 4, false, 0, 0), pumpOffStep(3), pressureStep(9, 5, false, 0, 0)}, 0, false);
+    setPressure(3.0); g_switchOn = true; run(2000);
+    CHECK(shot::usingProfile() && shot::profileStep() == 1 && shot::profileStepCount() == 3 && shot::profileTargetBar() == 3 && shot::state() == ShotState::kExtraction, "2 s: step 1, aiming for 3 bar");
+    CHECK(pump::targetBar() == 3 && DimHistory::last() > 0, "the pump works towards 3 bar");
+    run(3000); CHECK(shot::profileStep() == 2 && shot::state() == ShotState::kBloom && shot::profileTargetBar() == 0 && DimHistory::last() == 0, "5 s: step 2, pump off");
+    run(3000); CHECK(shot::profileStep() == 3 && shot::profileTargetBar() == 9 && pump::targetBar() == 9, "8 s: step 3, aiming for 9 bar");
+    run(10000); CHECK(shot::profileStep() == 3 && shot::profileTargetBar() == 9 && shot::state() == ShotState::kExtraction && !faults::isActive(FaultCode::kNoPressure), "18 s: the last step holds (no weight stop in this profile)");
+    g_switchOn = false; run(200); CHECK(!shot::usingProfile() && shot::profileStep() == 0, "brew switch off: back to idle"); }
+
+  printf("Profile: a step can end early when the pressure is reached:\n");
+  { freshShot(); fakeLoadCellValid(false); start({pressureStep(3, 10, false, 3, 0), pressureStep(9, 10, false, 0, 0)}, 0, false);
+    setPressure(1.5); g_switchOn = true; run(2000); CHECK(shot::profileStep() == 1, "1.5 bar: still step 1");
+    setPressure(3.2); run(100); CHECK(shot::profileStep() == 2 && shot::profileTargetBar() == 9, "3.2 bar: step 2 straight away (not after 10 s)");
+    g_switchOn = false; run(200); }
+
+  printf("Profile: ramps:\n");
+  { freshShot(); fakeLoadCellValid(false); start({pressureStep(9, 2, false, 0, 0), pressureStep(6, 4, true, 0, 0)}, 0, false);
+    setPressure(9.0); g_switchOn = true; run(4000);
+    CHECK(shot::profileStep() == 2 && fabs(shot::profileTargetBar() - 7.5) < 0.05 && fabs(pump::targetBar() - 7.5) < 0.05, "halfway down a 9 to 6 bar ramp the target is 7.5 bar");
+    run(2500); CHECK(shot::profileTargetBar() == 6, "after the ramp it holds 6 bar"); g_switchOn = false; run(200); }
+  { freshShot(); fakeLoadCellValid(false); start({pressureStep(9, 4, true, 0, 0)}, 0, false);
+    setPressure(5.0); g_switchOn = true; run(2000); CHECK(fabs(shot::profileTargetBar() - 4.5) < 0.05, "a first step ramps up from 0 bar (4.5 bar at the halfway point)");
+    g_switchOn = false; run(200); }
+
+  printf("Profile: the safety checks still apply:\n");
+  { freshShot(); fakeLoadCellValid(false); start({pressureStep(9, 30, false, 0, 0)}, 0, false);
+    setPressure(0.2); g_switchOn = true; run(5000); CHECK(faults::isActive(FaultCode::kNoPressure) && shot::state() == ShotState::kAborted && pump::power() == 0, "no pressure while aiming for 9 bar: E1");
+    g_switchOn = false; run(200); }
+  { freshShot(); fakeLoadCellValid(false); start({pumpOffStep(20)}, 0, false);
+    setPressure(0.0); g_switchOn = true; run(10000); CHECK(!faults::isActive(FaultCode::kNoPressure) && shot::state() == ShotState::kBloom, "a pump-off step with no pressure: no E1");
+    g_switchOn = false; run(200); }
+  { freshShot(); fakeLoadCellValid(false); start({pressureStep(9, 30, false, 0, 0)}, 0, false);
+    setPressure(9.6); g_switchOn = true; run(1000); CHECK(DimHistory::last() == 0, "above the target plus 0.3 bar: the pump is cut, as in Classic");
+    g_switchOn = false; run(200); }
+  { static profile::Profile other; freshShot(); fakeLoadCellValid(false); start({pressureStep(3, 10, false, 0, 0), pressureStep(9, 10, false, 0, 0)}, 0, false);
+    setPressure(3.0); g_switchOn = true; run(1000);
+    memset(&other, 0, sizeof(other)); other.stepCount = 1; other.steps[0] = pumpOffStep(5); fakeProfile(&other);
+    run(1000); CHECK(shot::profileStepCount() == 2 && shot::profileTargetBar() == 3, "selecting another profile mid-shot does not change the running shot");
+    g_switchOn = false; run(200); }
+
+  printf("Profile: early end on weight, and the profile's own weight stop:\n");
+  { freshShot(); start({pressureStep(9, 60, false, 0, 10), pressureStep(6, 60, false, 0, 0)}, 0, false);
+    g_switchOn = true; int stepAt12 = 0, stepAt16 = 0;
+    for (long ms = 0; ms < 17000; ms++) { g_weight = ms < 9000 ? 0.0f : (ms - 9000) * 0.002f; pass(); if (ms == 12000) stepAt12 = shot::profileStep(); if (ms == 16000) stepAt16 = shot::profileStep(); }
+    CHECK(stepAt12 == 1 && stepAt16 == 2, "the step ends once the cup holds 10 g (load cell)");
+    g_switchOn = false; run(200); }
+  { freshShot(); start({pressureStep(9, 60, false, 0, 0)}, 30, true); g_switchOn = true; long stopMs = -1;
+    for (long ms = 0; ms < 40000; ms++) { g_weight = ms < 9000 ? 0.0f : (ms - 9000) * 0.002f; pass(); if (stopMs < 0 && shot::state() == ShotState::kWeightReached) stopMs = ms; if (stopMs >= 0 && ms > stopMs + 300) break; }
+    CHECK(stopMs >= 9000 + 14000 && stopMs <= 9000 + 14000 + 1500, "the profile's 30 g stop (less the 1 g offset) is used, not the 36 g setting");
+    CHECK(pump::power() == 0 && DimHistory::last() == 0 && !valve::isReleased(), "ramp down: pump off and the valve stays shut");
+    g_switchOn = false; run(200); }
+  { freshShot(); start({pressureStep(9, 60, false, 0, 0)}, 30, false); g_switchOn = true; long stopMs = -1;
+    for (long ms = 0; ms < 40000; ms++) { g_weight = ms < 9000 ? 0.0f : (ms - 9000) * 0.002f; pass(); if (stopMs < 0 && shot::state() == ShotState::kWeightReached) stopMs = ms; if (stopMs >= 0 && ms > stopMs + 300) break; }
+    CHECK(stopMs > 0 && valve::isReleased(), "dump: the valve releases the pressure, as in Classic");
+    g_switchOn = false; run(200); }
+  { freshShot(); start({pressureStep(9, 60, false, 0, 0)}, 0, false); g_switchOn = true;
+    for (long ms = 0; ms < 40000; ms++) { g_weight = ms < 9000 ? 0.0f : (ms - 9000) * 0.002f; pass(); }
+    CHECK(shot::state() == ShotState::kExtraction && !valve::isReleased(), "no stop weight in the profile: 60 g in the cup and still brewing");
+    g_switchOn = false; run(200); }
+  fakeProfile(nullptr);
 
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All shot checks passed\n", failures); return failures ? 1 : 0;
 }
