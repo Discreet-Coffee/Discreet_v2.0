@@ -179,7 +179,7 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
 
 **Testing**
 1. Run the host-side tests. Not run since 2026-12-01, although every change since then came with new or updated checks. Needs WSL: Skorch runs `wsl --install` in an administrator PowerShell and restarts the PC.
-2. Machine checklist (`docs/machine_test_checklist.html`): B1, B2, B4 and B7 (shots against the baseline, brew switch off mid-shot, Pause), C (steam and temperature buttons), D1 and D2 (settings save and restart), D5 and D6 (uploads, also during a shot), D7 (load cell calibration), E-2 (load cell zero check), G (long run). The machine is kept at 30 C during development, so set it to 93 C for these.
+2. Checklist (`docs/machine_test_checklist.html`, rewritten 2026-12-03): everything not marked done. A6 (build stamps), B1 to B4 and B6 to B9 (shots, pump power, E2, pop-ups), P1 to P9 (profile shots), S1 to S9 (screen pages and limits), C (steam, including +/- ignored while steaming), D1 to D6, E, G. D7 (calibration) passed 2026-12-03. The machine is kept at 30 C during development, so set it to 93 C for these.
 3. E2 on a real shot: no E2 while heating, and E2 if the pressure stays at 12 bar 2 s into a shot.
 4. Measure the stack use of the two tasks (`ble_scale` 6144 bytes, `load_cell` 4096 bytes) and the free heap on the device.
 4a. A real shot with a pressure profile (the machine side is built and its addresses were checked on the machine on 2026-12-03, but no profile shot has been pulled yet). Watch how the pump follows ramps: it trims power in small steps, so a fast ramp may lag (tuning in `config.h`).

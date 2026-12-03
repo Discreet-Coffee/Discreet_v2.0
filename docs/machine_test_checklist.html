@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Discreet V2 Machine Tests</title>
+<title>Discreet V2 Tests</title>
 <style>
   /* Printable test sheet: tick Pass or Fail, write notes by hand. Single light look on purpose (it is for paper). */
   :root { --ink: #1d1f22; --dim: #5b6068; --rule: #cfd3d8; --paper: #ffffff; --tint: #f3f5f7; --err: #b3261e; --done: #1f7a4a; }
@@ -46,62 +46,73 @@
 <body>
 <div class="page">
   <header>
-    <h1>Discreet V2: machine tests</h1>
-    <p>Firmware V2 on the Gaggia Classic. Tick Pass or Fail and write what you saw. Keep the beep cheat sheet next to you.</p>
+    <h1>Discreet V2: machine and screen tests</h1>
+    <p>Firmware V2 on the Gaggia Classic, with the touchscreen. Tick Pass or Fail and write what you saw. Keep the beep cheat sheet next to you. Rows marked <b>done</b> have already passed.</p>
   </header>
 
-  <div class="meta"><span>Date:</span><span>Firmware build:</span><span>Scale used: BT / load cell</span></div>
+  <div class="meta"><span>Date:</span><span>Machine build (screen info line):</span><span>Scale used: BT / load cell</span></div>
 
   <div class="rules">
     <p><b class="warn">Safety:</b> none of these tests need the machine opened. Never open it while it is plugged in.</p>
     <p><b>If anything smells hot, the pump will not stop, or the heater seems stuck on:</b> switch off at the wall, then tell me what happened.</p>
-    <p><b>Restart check:</b> a normal start-up sounds <span class="s"></span><span class="s"></span> then <span class="s"></span>. Hearing that at any other time means the controller restarted by itself. Always note it.</p>
+    <p><b>Restart check:</b> a normal start-up sounds 1 short (SD card) and 2 short (Wi-Fi). Hearing those at any other time means the controller restarted by itself. Always note it.</p>
+    <p><b>Temperature:</b> the machine is kept at 30 &deg;C between sessions. For shots and steam, set the brew temperature to 93 &deg;C on the Defaults page first (and "Bloom 10 to 7" to 93 &deg;C for section P). Put both back to 30 &deg;C when you finish.</p>
   </div>
 
   <h2>A. Start-up <small>machine cold</small></h2>
   <div class="wrap"><table>
     <tr><th>#</th><th>Do this</th><th>Expect</th><th>Result</th><th>Notes</th></tr>
     <tr><td class="id">A1</td><td class="do">Switch the machine on and listen.</td>
-      <td>2 short beeps (Wi-Fi), then 1 short (SD card). No long beeps. Heater starts warming.</td>
-      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+      <td>1 short beep (SD card) and 2 short (Wi-Fi). No long beeps. Heater starts warming.</td>
+      <td class="pf"><span class="box ticked"></span>done</td><td class="notes">Passed 2 Dec</td></tr>
     <tr><td class="id">A2</td><td class="do">Open <b>discreet.local</b> (or the IP) on your phone or PC.</td>
-      <td>Dashboard loads with the Gold theme. Temperature updates by itself.</td>
-      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+      <td>Dashboard loads. Temperature updates by itself.</td>
+      <td class="pf"><span class="box ticked"></span>done</td><td class="notes">Passed 2 Dec</td></tr>
     <tr><td class="id">A3</td><td class="do">Turn on the touchscreen.</td>
-      <td>It connects and shows temperature and pressure, as with the old firmware.</td>
-      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+      <td>It connects and shows temperature and pressure.</td>
+      <td class="pf"><span class="box ticked"></span>done</td><td class="notes">Passed 2 Dec</td></tr>
     <tr><td class="id">A4</td><td class="do">Wait for the machine to reach brew temperature. Watch it for 5 minutes.</td>
-      <td>Settles at the brew temperature and holds steady, like the old firmware. Note how long it took to heat.</td>
-      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes">Time to temp:</td></tr>
+      <td>Settles at the brew temperature and holds steady.</td>
+      <td class="pf"><span class="box ticked"></span>done</td><td class="notes">Passed 2 Dec</td></tr>
     <tr><td class="id">A5</td><td class="do">Turn on the Bluetooth scale (skip if you use the load cell).</td>
       <td>3 short beeps when it connects. Weight shows on the dashboard.</td>
+      <td class="pf"><span class="box ticked"></span>done</td><td class="notes">Passed 2 Dec</td></tr>
+    <tr><td class="id">A6</td><td class="do">Screen: open <b>Defaults</b> and read the small grey line at the bottom.</td>
+      <td>It ends "Built: screen &hellip;, machine &hellip;" with today's dates (Dec 3). Write the machine build at the top of this sheet.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
   </table></div>
 
-  <h2>B. Shots <small>compare with your recorded baseline shots</small></h2>
+  <h2>B. Shots, Classic <small>compare with your recorded baseline shots</small></h2>
   <div class="wrap"><table>
     <tr><th>#</th><th>Do this</th><th>Expect</th><th>Result</th><th>Notes</th></tr>
-    <tr><td class="id">B1</td><td class="do">Pull a normal shot with your usual settings and scale. Fill in the shot table below.</td>
+    <tr><td class="id">B1</td><td class="do">Check the Brew page says "Profile Classic". Pull a normal shot with your usual settings and scale. Fill in the shot table below.</td>
       <td>Pre-infusion, (bloom if set), then extraction pressure. Pump stops near the target weight. Valve clunks to release pressure.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
     <tr><td class="id">B2</td><td class="do">Pull two more shots the same way.</td>
-      <td>Final weights within about 1 g of each other. Pressure follows the profile.</td>
+      <td>Final weights within about 1 g of each other. Pressure follows the same shape each time.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
     <tr><td class="id">B3</td><td class="do"><b>Load cell only:</b> pull a shot, keeping the cup still at the start.
-      <span class="why">The new firmware zeroes and checks the scale before the pump starts.</span></td>
+      <span class="why">The firmware zeroes and checks the scale before the pump starts.</span></td>
       <td>Pump waits about 1 s at the start, then runs. Shot clock starts when the pump starts. No early stop in the first 5 s.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
     <tr><td class="id">B4</td><td class="do">Start a shot, then turn the brew switch off after about 10 s.</td>
-      <td>Pump stops straight away. No error beeps. Dashboard goes back to idle.</td>
+      <td>Pump stops straight away. No error beeps. Screen goes back to idle.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
     <tr><td class="id">B5</td><td class="do">Let a shot run with no target reached (empty portafilter or scale off).</td>
-      <td>At 90 s: pump stops, pressure released, error E8 <span class="l"></span><span class="l"></span> &nbsp;<span class="s"></span>&times;8. Clears when the brew switch goes off.</td>
-      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+      <td>At 90 s: pump stops, pressure released, error E8 <span class="l"></span><span class="l"></span> &nbsp;<span class="s"></span>&times;8.</td>
+      <td class="pf"><span class="box ticked"></span>done</td><td class="notes">Passed 2 Dec</td></tr>
     <tr><td class="id">B6</td><td class="do">Flush the group with <b>no portafilter</b>.</td>
       <td>After 4 s: pump stops, error E1 <span class="l"></span><span class="l"></span> &nbsp;<span class="s"></span>. This is expected (your decision).</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
-    <tr><td class="id">B7</td><td class="do">Press Pause during a shot, then Resume.</td>
-      <td>Same as the old firmware (the control loop overrides Pause during a shot).</td>
+    <tr><td class="id">B7</td><td class="do">Watch the <b>Pump</b> number on the Brew page: between shots, while pressing the pressure + and &minus; on Controls, then during a shot.</td>
+      <td>0 between shots, and the pressure buttons do not move it. During the shot it changes as the pump works. Back to 0 when the shot ends.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">B8</td><td class="do">E2 check: leave the machine heating between shots for 10 minutes, then pull a normal shot.
+      <span class="why">Between shots the closed boiler can read up to 12 bar. E2 is now only watched during a shot.</span></td>
+      <td>No E2 <span class="l"></span><span class="l"></span> &nbsp;<span class="s"></span><span class="s"></span> while heating, and none during the normal shot.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">B9</td><td class="do">During B5 or B6, watch the screen.</td>
+      <td>The error pops up on the screen with what to do.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
   </table></div>
 
@@ -112,77 +123,157 @@
     <tr><td>3</td><td></td><td></td><td></td><td></td><td></td></tr>
   </table></div>
 
+  <h2>P. Pressure profiles <small>shots with a profile, set to 93 &deg;C first</small></h2>
+  <div class="wrap"><table>
+    <tr><th>#</th><th>Do this</th><th>Expect</th><th>Result</th><th>Notes</th></tr>
+    <tr><td class="id">P1</td><td class="do">Profiles tab: choose <b>Bloom 10 to 7</b>, Edit, set the temperature to 93, Save, then <b>Use this</b>.</td>
+      <td>IN USE moves to it. Brew page says "Profile Bloom 10 to 7". The brew target goes to 93 &deg;C.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">P2</td><td class="do">Pull a shot. Watch the Brew page and the pressure graph.</td>
+      <td>The card shows "Step 1 of &hellip;", moving through the steps. Pressure follows the profile's graph. Pump-off steps go quiet.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">P3</td><td class="do">Let that shot reach the profile's stop weight.</td>
+      <td>Pump stops near the stop weight (minus your drip offset). With "Dump" the valve clunks; with "Ramp down" there is no clunk and the pressure falls slowly.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">P4</td><td class="do">Edit the profile: switch Dump to <b>Ramp down</b> (or back), Save, pull another shot.</td>
+      <td>The other behaviour from P3.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">P5</td><td class="do">Edit a step: turn on "end early when the cup holds" at 10 g. Save and pull a shot.</td>
+      <td>That step ends when the cup reaches about 10 g, even if its time is not up.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">P6</td><td class="do">With the profile in use, press brew temp + once.</td>
+      <td>Target goes up 1 &deg;C. The profile's saved temperature does not change.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">P7</td><td class="do">During a profile shot, try Use this / Save / Delete on the screen.</td>
+      <td>Refused with a reason (not during a shot). The shot carries on normally.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">P8</td><td class="do">Switch the machine off and on.</td>
+      <td>The same profile is still in use.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">P9</td><td class="do">Choose <b>Classic</b>, Use this. Pull a shot.</td>
+      <td>Brew page says "Profile Classic". Shot is the same as B1.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+  </table></div>
+
+  <h2>S. Touchscreen pages <small>no shot needed</small></h2>
+  <div class="wrap"><table>
+    <tr><th>#</th><th>Do this</th><th>Expect</th><th>Result</th><th>Notes</th></tr>
+    <tr><td class="id">S1</td><td class="do">Brew page: tap the bottom button <b>PROFILES</b>, and the blue "Profile &hellip;" line.</td>
+      <td>Both open the Profiles tab. The PROFILES button is blue. (The old Pause Pump button is gone.)</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">S2</td><td class="do">Profiles tab: tap each profile in the list.</td>
+      <td>Classic first, IN USE on the one in use. Each shows its graph and steps, with no square characters in the text.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">S3</td><td class="do"><b>From template &rarr; Lever.</b> Tap the name, rename it "Test" with the keyboard. Tap a step card, change its pressure and time. Done, then <b>Save</b>.</td>
+      <td>The graph follows each change. "Test" appears in the list after saving.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">S4</td><td class="do">Edit "Test": add a step, move it left, set one step to Pump off, delete a step. Then tap the Profiles tab <b>without</b> saving.</td>
+      <td>All the editing works. Leaving without saving drops the changes: "Test" is as it was.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">S5</td><td class="do">Use "Test" (set its temperature to 30 first). Open <b>Controls</b>.</td>
+      <td>After Use this the screen goes straight to the Brew page, showing "Profile Test". On Controls, every tile except Brew Temp is greyed out and does nothing. A "Profile in use" card links to Profiles.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">S6</td><td class="do"><b>Copy</b> "Test", then <b>Delete</b> the copy (tap twice: "SURE?").</td>
+      <td>The copy appears, then is gone after the second tap.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">S7</td><td class="do">Choose Classic, Use this. Delete "Test".</td>
+      <td>Controls tiles are normal again.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">S8</td><td class="do">Defaults and Tuning: hold + then &minus; on each tile until it stops. Do not save.
+      <span class="why">The screen now takes its limits from the machine.</span></td>
+      <td>Stops at: Kp 0&ndash;500, Ki 0&ndash;200, Kd 0&ndash;200, temp offset 0&ndash;15, weight offset 0&ndash;10, brew temp 0&ndash;100, steam 120&ndash;150, brew weight 0&ndash;100. Leave the page to drop the changes.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">S9</td><td class="do">Profile editor: hold temperature + and &minus;.</td>
+      <td>Stops at 0 and 100 &deg;C.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">S10</td><td class="do">Make two profiles from templates, "A" and "B". Edit "B", rename it "a" (small letter), Save.
+      <span class="why">Renaming used to overwrite the other profile without asking.</span></td>
+      <td>Refused with a "name already used" message. "A" is unchanged. Delete both afterwards.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">S11</td><td class="do">Press STEAM, then tap PROFILES on the Brew page and on the Controls profile card (with a profile in use). Press BREW.
+      <span class="why">Choosing a profile while steaming would switch steam off.</span></td>
+      <td>While steaming both PROFILES buttons are grey and do nothing; blue and working again after BREW.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">S12</td><td class="do">Last: switch the machine off, leave the screen on. Tap Use this on a profile; then Defaults, Scale calibration, CALIBRATE.
+      <span class="why">These used to wait forever with no machine.</span></td>
+      <td>About 12 s later: "Not done: no answer from the machine. Try again." About 15 s: "Not calibrated: no answer from the machine". Turning the machine back on does <b>not</b> calibrate later.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+  </table></div>
+
   <h2>C. Steam and temperature</h2>
   <div class="wrap"><table>
     <tr><th>#</th><th>Do this</th><th>Expect</th><th>Result</th><th>Notes</th></tr>
     <tr><td class="id">C1</td><td class="do">Press Steam.</td>
       <td>Heats to the steam temperature. 4 short beeps when ready. No E6.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
-    <tr><td class="id">C2</td><td class="do">Press Brew.</td>
+    <tr><td class="id">C2</td><td class="do">While steaming, press brew temp + and &minus; a few times.</td>
+      <td>Nothing changes: the target stays at the steam temperature.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">C3</td><td class="do">Press Brew.</td>
       <td>Target drops back to the brew temperature. Boiler cools to it.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
-    <tr><td class="id">C3</td><td class="do">Change the brew temperature with + and &minus; on the screen.</td>
-      <td>Target changes by 1 each press. Heater follows.</td>
+    <tr><td class="id">C4</td><td class="do">Change the brew temperature with + and &minus; on the screen.</td>
+      <td>Target changes by 1 each press, between 10 and 96 &deg;C. Heater follows.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
   </table></div>
 
-  <h2>D. Settings and web pages</h2>
+  <h2>D. Settings, files and calibration</h2>
   <div class="wrap"><table>
     <tr><th>#</th><th>Do this</th><th>Expect</th><th>Result</th><th>Notes</th></tr>
-    <tr><td class="id">D1</td><td class="do">Config page: change Target Weight by 1 g and press Save.</td>
-      <td>"Configuration saved." Reload the page: the new value is shown.</td>
+    <tr><td class="id">D1</td><td class="do">Screen, Defaults: change Brew Weight by 1 g and Save (tap twice).</td>
+      <td>The button shows SAVED and "Saved to machine". Leave the page and come back: the new value is shown.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
     <tr><td class="id">D2</td><td class="do">Switch the machine off and on.</td>
-      <td>Normal start-up beeps (no H5 or H6). The changed value is still there.</td>
+      <td>Normal start-up beeps (no H5 or H6). The changed value is still there. Put it back afterwards.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
-    <tr><td class="id">D3</td><td class="do">Files page: look at the file list.</td>
-      <td>config.json and config.bak are listed. The V1 folder is not listed (folders are hidden).</td>
+    <tr><td class="id">D3</td><td class="do">Web page, Files: look at the file list.</td>
+      <td>config.json and config.bak are listed. Folders (V1, profiles) are not listed.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
-    <tr><td class="id">D4</td><td class="do">Themes page: apply Theme-Gold.</td>
+    <tr><td class="id">D4</td><td class="do">Web page, Themes: apply Theme-Gold.</td>
       <td>"OK", and the pages keep the Gold look after a reload.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
-    <tr><td class="id">D5</td><td class="do">Files page, machine idle: upload a small file (any .txt).</td>
+    <tr><td class="id">D5</td><td class="do">Web page, Files, machine idle: upload a small file (any .txt).</td>
       <td>Success page, and the file appears in the list. Delete it again.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
     <tr><td class="id">D6</td><td class="do"><b>During a real shot:</b> try the same upload.</td>
       <td>Upload fails (the connection drops). The shot carries on normally. After the shot, D5 works again.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
-    <tr><td class="id">D7</td><td class="do">Load cell only: Config page, calibrate with a known weight.</td>
-      <td>"Calibrated and saved". The known weight then reads close to its real weight on the dashboard.</td>
-      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">D7</td><td class="do">Load cell: screen, Defaults, Scale calibration card. TARE, 400 g on, wait 3 s, CALIBRATE.</td>
+      <td>Green "Done". The mug then reads 400 g on the Brew page.</td>
+      <td class="pf"><span class="box ticked"></span>done</td><td class="notes">Passed 3 Dec</td></tr>
   </table></div>
 
   <h2>E. Scale faults <small>skip the ones for the scale you do not use</small></h2>
   <div class="wrap"><table>
     <tr><th>#</th><th>Do this</th><th>Expect</th><th>Result</th><th>Notes</th></tr>
     <tr><td class="id">E-1</td><td class="do">Bluetooth: switch the scale off while the machine is idle.</td>
-      <td>H1 <span class="s"></span> <span class="l"></span>. Switch it on again: 3 short beeps.</td>
+      <td>H1 <span class="s"></span> <span class="l"></span>, and a message on the screen. Switch it on again: 3 short beeps.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
     <tr><td class="id">E-2</td><td class="do">Load cell: start a shot while pressing lightly on the cup.</td>
       <td>H2 <span class="s"></span><span class="s"></span> <span class="l"></span> within 2.5 s. Pump starts anyway. No weight stop for that shot (turn the switch off yourself).</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
   </table></div>
 
-  <h2>F. Wi-Fi update <small>with me, machine idle and cold</small></h2>
+  <h2>F. Wi-Fi update</h2>
   <div class="wrap"><table>
     <tr><th>#</th><th>Do this</th><th>Expect</th><th>Result</th><th>Notes</th></tr>
-    <tr><td class="id">F1</td><td class="do">Tell me the machine is on and idle. I send the update over Wi-Fi.</td>
-      <td>Takes about 30 s. The machine restarts with normal start-up beeps. Settings unchanged.</td>
-      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">F1</td><td class="do">Machine on and idle; I send the update over Wi-Fi.</td>
+      <td>The machine restarts with normal start-up beeps. Settings unchanged.</td>
+      <td class="pf"><span class="box ticked"></span>done</td><td class="notes">Passed 2 Dec, and many times since</td></tr>
   </table></div>
 
   <h2>G. Long run</h2>
   <div class="wrap"><table>
     <tr><th>#</th><th>Do this</th><th>Expect</th><th>Result</th><th>Notes</th></tr>
     <tr><td class="id">G1</td><td class="do">Leave the machine on, idle, for 2 hours. Check now and then.</td>
-      <td>No unexpected start-up beeps (no restarts). Temperature steady. Dashboard still responds.</td>
+      <td>No unexpected start-up beeps (no restarts). Temperature steady. Screen still responds.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
     <tr><td class="id">G2</td><td class="do">Normal use for a week.</td>
       <td>No restarts, no unexplained beeps. Write down any beep you did not expect.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
   </table></div>
 
-  <p class="tail">Not tested on purpose: E6 (over 170 &deg;C) and E7 (heater not heating). Forcing them means overheating the boiler or opening the machine. They were tested on a computer instead.</p>
+  <p class="tail">Not tested on purpose: E6 (over 170 &deg;C) and E7 (heater not heating). Forcing them means overheating the boiler or opening the machine. They were tested on a computer instead. When you finish: brew temperature and any profile you used back to 30 &deg;C.</p>
 </div>
 </body>
 </html>

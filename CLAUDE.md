@@ -66,9 +66,8 @@ Expect `21 suites passed, 0 failed` (the `profiles` suite was added on 2026-12-0
 
 ## Quirks that are kept on purpose (do not "fix" without asking)
 
-- Adjusting brew temperature while in steam mode drops the target into the brew range.
-- The pump power shown follows the pressure buttons, and stays at its last value between shots.
-- Pause pump is overwritten by the control loop during a shot.
+- (Changed 2026-12-03, Skorch's decisions: brew temperature buttons are ignored while
+  steaming, the pump power shown is the real drive, and the screen's Pause button is gone.)
 - The brew switch off detection counts 100 loop passes (plus a 10 ms minimum).
 - The Bluetooth scale keeps the prototype's behaviour exactly; the new checks apply to the load cell only.
 - A group flush with no portafilter stops with E1 after 4 s (Skorch's decision).
