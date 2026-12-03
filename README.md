@@ -1,5 +1,7 @@
 # Discreet ☕
 
+> **Pre-testing (3 Dec 2026):** the latest changes (pressure profiles, the new scale checks and error E10, flush mode) pass the automated tests but have not been bench tested on a machine yet. Use the tag `v2.0-first-good-shot` for the last version proven on a machine.
+
 An open-source ESP32 espresso machine controller: PID temperature control, pressure
 profiling, pre-infusion and bloom, a weight stop with a Bluetooth scale or a load cell,
 and a web interface served from an SD card. Designed on the Gaggia Classic Pro, and
