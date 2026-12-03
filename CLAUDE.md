@@ -62,8 +62,7 @@ Expect `20 suites passed, 0 failed`. The test stand-ins are in `tests/env_module
 
 ## Open items
 
-- Touchscreen extras (a load cell calibrate screen, limits matched to `/api/limits`) belong in the screen repository. It already uses `/api/...` and shows alerts (2026-12-02).
-- Measure the stack use of the two tasks (`ble_scale` 6144 bytes, `load_cell` 4096 bytes) and the free heap on the device.
+- The to-do list is HANDOVER.md section 10. Keep it up to date as work is done.
 
 ## Quirks that are kept on purpose (do not "fix" without asking)
 

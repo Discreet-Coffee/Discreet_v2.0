@@ -168,11 +168,27 @@ Built with ESP32 core 2.0.17 and the prototype's libraries: flash 1,193,853 byte
 
 **Old (version 1) addresses:** removed on 2026-12-02 (`/getValues`, `/adjust?var=&val=`, `/getConfig`, `/saveConfig`, `/temp`, `/pressure`, `/listFiles`, `/delete`, `/applyTheme`, `/getCurrentTheme`). The touchscreen uses the standard ones.
 
-## 10. Next steps
+## 10. To-do list
 
-1. Build in the Arduino IDE and send me the compile errors, if any.
-2. Bench test with the mains side disconnected: boot beeps, serial output, loop rate, web pages, settings save, a power cut during a save.
-3. Calibrate the load cell, then run shots and compare with your recorded baseline.
-4. Before release: change the update password in `config.h` (`kOtaPassword`), set `kLoopRateReportMs` to 0, decide on E1 for flushing.
-5. Update the touchscreen: move it to POST and `/api/...`, add a calibrate screen, and match its limits to `/api/limits` (they are currently wider than the machine allows: Kp to 500, steam to 170, offset to -30, weight offset to 20).
-6. ~~Remove `web_legacy.cpp` once the screen has moved.~~ Done 2026-12-02.
+Kept up to date as work is done. Finished items move to the decision log (section 4) and the test log (section 7).
+
+**Testing**
+1. Run the host-side tests. Not run since 2026-12-01, although every change since then came with new or updated checks. Needs WSL: Skorch runs `wsl --install` in an administrator PowerShell and restarts the PC.
+2. Machine checklist (`docs/machine_test_checklist.html`): B1, B2, B4 and B7 (shots against the baseline, brew switch off mid-shot, Pause), C (steam and temperature buttons), D1 and D2 (settings save and restart), D5 and D6 (uploads, also during a shot), D7 (load cell calibration), E-2 (load cell zero check), G (long run). The machine is kept at 30 C during development, so set it to 93 C for these.
+3. E2 on a real shot: no E2 while heating, and E2 if the pressure stays at 12 bar 2 s into a shot.
+4. Measure the stack use of the two tasks (`ble_scale` 6144 bytes, `load_cell` 4096 bytes) and the free heap on the device.
+
+**Machine**
+5. A firmware build stamp in `/api/status` and the web page footer, like the screen's "Built ..." line (asked 2026-12-03).
+6. The five prototype quirks (section 5): decide each one, starting with Pause being overridden during a shot.
+7. H2 during group flushes: the load cell sits under the drip tray, so flush water fails its zero check. Known, left as it is for now.
+
+**Screen** (Screen_Discreet repository)
+8. A load cell calibrate screen.
+9. Match the screen's limits to `/api/limits` (it allows Kp to 500, steam to 170, offset to -30 and weight offset to 20).
+10. The shot timer card's fourth line only shows "Profile" (the format string has no place for its value). Decide what it should show.
+
+**Sharing**
+11. A "V2 is here" link on the old Discreet repository's README.
+12. The `.bin` files as a GitHub Release.
+13. Zip both libraries folders for the Discord.
