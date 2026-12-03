@@ -14,8 +14,8 @@ namespace {
 
 uint16_t s_active = 0;          // bit N = error number N is active
 uint32_t s_nextRepeatMs = 0;
-uint32_t s_raisedAtMs[10] = {}; // when each active error was raised (index = error number)
-uint32_t s_raisedId[10] = {};   // the history id of the event that raised each active error
+uint32_t s_raisedAtMs[kHighestFaultCode + 1] = {}; // when each active error was raised (index = error number)
+uint32_t s_raisedId[kHighestFaultCode + 1] = {};   // the history id of the event that raised each active error
 
 // Alert history for /api/alerts: a ring of the last kAlertHistoryLength events.
 portMUX_TYPE s_historyLock = portMUX_INITIALIZER_UNLOCKED;
@@ -74,7 +74,7 @@ void clear(FaultCode code) {
 bool isActive(FaultCode code) { return code != FaultCode::kNone && (s_active & bitFor(code)) != 0; }
 
 FaultCode current() {
-  for (uint8_t n = 1; n <= 9; n++) {
+  for (uint8_t n = 1; n <= kHighestFaultCode; n++) {
     if (s_active & (1u << n)) return static_cast<FaultCode>(n);
   }
   return FaultCode::kNone;
@@ -83,10 +83,14 @@ FaultCode current() {
 uint16_t activeMask() { return s_active; }
 
 void update(uint32_t nowMs) {
+  // Errors beep once when raised and are not repeated (Skorch, 2026-12-03: repeating
+  // was annoying). The screen and web page keep showing them while they are active.
+  (void)nowMs;
+  return;
   if (s_active == 0) return;
   if (static_cast<int32_t>(nowMs - s_nextRepeatMs) < 0) return;
   s_nextRepeatMs = nowMs + config::kErrorRepeatMs;
-  for (uint8_t n = 1; n <= 9; n++) {
+  for (uint8_t n = 1; n <= kHighestFaultCode; n++) {
     FaultCode code = static_cast<FaultCode>(n);
     if ((s_active & bitFor(code)) && !soundsOnce(code)) buzzer::play(beepFor(code));
   }
@@ -145,6 +149,7 @@ const char* name(FaultCode code) {
     case FaultCode::kHeaterNotHeating:  return "Heater not heating";
     case FaultCode::kMaxShotTime:       return "Maximum shot time";
     case FaultCode::kUpdateFailed:      return "Update failed";
+    case FaultCode::kScaleProblem:      return "Problem with the scale";
   }
   return "unknown";
 }
@@ -186,6 +191,7 @@ const char* advice(FaultCode code) {
     case FaultCode::kHeaterNotHeating:  return "Heater full on for 5 minutes with under 5 C rise: the heater is locked off. Check the heater relay (SSR), its wiring and the boiler thermostat, then switch off and on.";
     case FaultCode::kMaxShotTime:       return "90 s reached: the shot was stopped and the pressure released. Turn the brew switch off.";
     case FaultCode::kUpdateFailed:      return "A Wi-Fi update did not finish. The old firmware keeps running. Try the update again.";
+    case FaultCode::kScaleProblem:      return "The scale would not settle at zero, or stopped answering, so the pump is waiting. Turn off the brew switch and check the scale, or continue the shot without a weight stop.";
   }
   return "";
 }
@@ -195,7 +201,7 @@ const char* advice(HeadsUpCode code) {
     case HeadsUpCode::kNone:                  return "";
     case HeadsUpCode::kBluetoothScaleLost:    return "No weight stop until it reconnects. Check the scale is on and charged.";
     case HeadsUpCode::kScaleFailedZeroCheck:  return "Weight not steady at zero at the start of the shot. No weight stop for this shot.";
-    case HeadsUpCode::kScaleNotBelievable:    return "Weight jumped or dropped. No weight stop for the rest of this shot.";
+    case HeadsUpCode::kScaleNotBelievable:    return "Brew by weight disabled: unexpected weight on the scale. The shot carries on.";
     case HeadsUpCode::kLoadCellNotResponding: return "No readings from the load cell board. No weight stop for this shot. Check its wiring.";
     case HeadsUpCode::kSettingsBackupUsed:    return "config.json could not be read, so the last good copy was used. Check your settings and save them once.";
     case HeadsUpCode::kSettingsReset:         return "No readable settings file on the card. Copy your config.json back, or enter your settings again.";

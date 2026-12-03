@@ -17,7 +17,7 @@ b scale -I$M -I$D $M/scale_test.cpp $D/scale.cpp $M/fakes_scale.cpp $M/settings_
 b load_cell -I$M -I$D $M/load_cell_test.cpp $D/load_cell.cpp $M/settings_fake.cpp && suite load_cell "$OUT/load_cell"
 b shot_diff -I$M -I$D $M/shot_diff_test.cpp $D/shot.cpp $D/scale.cpp $D/pump.cpp $D/pressure.cpp $D/valve.cpp $M/fakes_scale.cpp $M/settings_fake.cpp $M/profile_fake.cpp && suite shot_vs_prototype "$OUT/shot_diff"
 b shot -I$M -I$D $M/shot_test.cpp $D/shot.cpp $D/scale.cpp $D/pump.cpp $D/pressure.cpp $D/valve.cpp $M/fakes_scale.cpp $M/settings_fake.cpp $M/profile_fake.cpp && suite shot_new_features "$OUT/shot"
-b control -I$M -I$D $M/control_test.cpp $D/control.cpp $D/pump.cpp $D/temperature.cpp $D/scale.cpp $M/fakes_scale.cpp $M/settings_fake.cpp $M/profile_fake.cpp && suite control "$OUT/control"
+b control -I$M -I$D $M/control_test.cpp $D/control.cpp $D/pump.cpp $D/temperature.cpp $D/scale.cpp $D/shot.cpp $D/valve.cpp $D/pressure.cpp $M/fakes_scale.cpp $M/settings_fake.cpp $M/profile_fake.cpp && suite control "$OUT/control"
 b storage -I$S -I$D $S/storage_test.cpp $D/storage.cpp && suite storage_power_cut "$OUT/storage"
 b settings -I$S -I$AJ -I$D $S/settings_test.cpp $D/settings.cpp $D/storage.cpp && suite settings "$OUT/settings"
 b web_files -I$W -I$AJ -I$D $W/web_files_test.cpp $D/web_files.cpp $D/storage.cpp && suite web_files "$OUT/web_files"

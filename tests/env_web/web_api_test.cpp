@@ -64,8 +64,10 @@ int main() {
       deserializeJson(st, web_api::statusJson()); CHECK(st["scaleSource"] == "bluetooth", "Bluetooth scale connected: bluetooth (it wins over the load cell, as in a shot)");
       fakeBle(false, 0); st.clear();
       deserializeJson(st, web_api::statusJson()); CHECK(st["scaleSource"] == "loadCell", "Bluetooth scale disconnected: load cell, without pulling a shot");
-      fakeLoadCellValid(false); st.clear();
+      fakeLoadCellValid(false); scale::forgetLoadCell(); st.clear();
       deserializeJson(st, web_api::statusJson()); CHECK(st["scaleSource"] == "none", "neither: none");
+      CHECK(st["scaleOn"] == false && st["scaleWaiting"] == false && st["flushMode"] == false && st["scaleCheck"].is<const char*>(), "status has scaleWaiting, flushMode and scaleCheck");
+      shot::setFlushMode(true); st.clear(); deserializeJson(st, web_api::statusJson()); CHECK(st["flushMode"] == true, "flush mode shows in the status"); shot::setFlushMode(false);
       fakeLoadCellValid(true); }
 
     printf("Alerts (/api/alerts):\n");

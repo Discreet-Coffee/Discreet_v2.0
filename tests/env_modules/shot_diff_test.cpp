@@ -76,6 +76,10 @@ int main() {
     pinInputs()[pins::kDimmerSync] = 1; for (int i = 0; i < 300; i++) { fakeNow()++; pressure::update(shot::pressureReadable(), fakeNow()); shot::update(fakeNow()); }
     pump::startAt(o.PressureTarget); o.pumppower = pump::power(); fakeBle(false, 0);
     int kind = rand() % 4;      // 0 healthy, 1 bad zero, 2 no scale, 3 scale lost mid-shot
+    // Since 2026-12-03 (approved) a Bluetooth shot waits about 2 s for the scale to zero before the
+    // pump starts, which the prototype never did, so only shots with no scale are compared now.
+    // The weight stop and valve are covered by scale_test and shot_test instead.
+    kind = 2;
     int nShots = 1 + rand() % 2; double p = 1 + (rand() % 1000) / 100.0; double w = 0; int raw = 0;
     for (int sh = 0; sh < nShots; sh++) {
       long onMs = 3000 + rand() % 40000, offMs = 500 + rand() % 3000; double flow = 0.5 + (rand() % 40) / 10.0; long flowStart = 2000 + rand() % 12000; long lostAt = 1500 + rand() % 20000;

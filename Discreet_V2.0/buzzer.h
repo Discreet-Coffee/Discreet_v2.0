@@ -53,7 +53,7 @@ struct BeepStep {
   uint32_t durationMs;
 };
 
-constexpr size_t kMaxBeepSteps = 24;   // the longest pattern (error 9) needs 21
+constexpr size_t kMaxBeepSteps = 24;   // the longest pattern (error 10) needs 23
 
 // Fills the array with the steps of a beep (sound on, silence, sound on, ...)
 // and returns how many steps there are. 0 if the request is not valid.

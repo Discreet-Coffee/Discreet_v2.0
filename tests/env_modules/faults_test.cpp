@@ -17,9 +17,8 @@ int main() {
   CHECK(faults::isActive(FaultCode::kNoTemperature) && faults::current() == FaultCode::kNoTemperature, "E3 active");
   faults::raise(FaultCode::kNoTemperature);
   CHECK(beeps(8000) == 5, "E3 sounds long, long, short, short, short once at the start");
-  // repeats every 10 s while active
-  int n = beeps(11000); CHECK(n == 5, "E3 repeats once, 10 seconds after it was raised");
-  beeps(8000);                                  // let the repeat finish
+  // errors beep once and do not repeat (Skorch, 2026-12-03)
+  int n = beeps(30000); CHECK(n == 0, "E3 does not repeat while it stays active");
   faults::clear(FaultCode::kNoTemperature);
   CHECK(!faults::isActive(FaultCode::kNoTemperature) && faults::current() == FaultCode::kNone, "E3 cleared");
   CHECK(beeps(C::kErrorRepeatMs + 3000) == 0, "a cleared error is silent");
@@ -36,7 +35,9 @@ int main() {
   CHECK(faults::current() == FaultCode::kOverTemperature, "after clearing the one-off errors, E6 is first");
   CHECK((faults::activeMask() & (1u << 6)) && (faults::activeMask() & (1u << 7)) && !(faults::activeMask() & (1u << 3)), "mask shows active errors only");
   beeps(40000); int n2 = beeps(60000);
-  CHECK(n2 >= 3 * ((2 + 6) + (2 + 7)), "both latched errors keep repeating (at least 3 full rounds in 60 seconds)");
+  CHECK(n2 == 0, "latched errors do not repeat either (they stay on the screen)");
+  faults::raise(FaultCode::kScaleProblem); CHECK(beeps(30000) == 2 + 10 && faults::isActive(FaultCode::kScaleProblem), "E10 (scale problem) sounds once: 2 long + 10 short");
+  faults::clear(FaultCode::kScaleProblem); CHECK(!faults::isActive(FaultCode::kScaleProblem), "E10 clears");
   faults::begin(); CHECK(faults::current() == FaultCode::kNone, "begin() (a power cycle) clears latched errors");
   // heads-up and good news sound once
   buzzer::silence(); faults::headsUp(HeadsUpCode::kBluetoothScaleLost); CHECK(beeps(10000) == 2, "H1: one short then one long = 2 beeps");

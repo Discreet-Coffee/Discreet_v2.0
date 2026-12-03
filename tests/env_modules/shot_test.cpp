@@ -51,56 +51,71 @@ int main() {
 
   printf("Load cell hold cannot confirm zero:\n");
   { freshShot(); g_switchOn = true; long releasedMs = -1; for (long ms = 0; ms < 5000; ms++) { g_weight = ((ms / 100) % 2) ? 3.0f : 0.0f; pass(); if (releasedMs < 0 && shot::state() != ShotState::kHold) releasedMs = ms; }
-    CHECK(releasedMs >= 2490 && releasedMs <= 2510, "shot starts at the 2.5 second timeout, not stuck waiting");
-    CHECK(scale::trust() == ScaleTrust::kIgnored && !scale::cutOffReached(fakeNow(), 0, 0), "scale ignored");
+    CHECK(releasedMs < 0 && shot::state() == ShotState::kHold && pump::power() == 0, "pump stays off while the scale cannot be zeroed");
+    CHECK(!shot::pressureReadable() && !faults::isActive(FaultCode::kNoPressure), "no E1 while waiting");
+    CHECK(faults::isActive(FaultCode::kScaleProblem) && scale::waitingForContinue(), "E10 raised, waiting for continue");
+    g_switchOn = false; run(200); CHECK(!faults::isActive(FaultCode::kScaleProblem) && shot::state() == ShotState::kIdle, "brew switch off: E10 cleared, idle"); }
+  { freshShot(); g_switchOn = true; for (long ms = 0; ms < 5000; ms++) { g_weight = ((ms / 100) % 2) ? 3.0f : 0.0f; pass(); }
+    scale::continueWithoutScale(fakeNow()); run(100);
+    CHECK(shot::state() != ShotState::kHold && shot::shotSeconds() == 0 && !faults::isActive(FaultCode::kScaleProblem), "continue: the pump starts and the shot clock starts from 0");
+    run(91000); CHECK(shot::state() == ShotState::kAborted && faults::isActive(FaultCode::kMaxShotTime), "no weight stop, so the 90 s limit (counted from pump start) ends it");
     g_switchOn = false; run(200); }
 
+  printf("Flush mode:\n");
+  { freshShot(); shot::setFlushMode(true); g_switchOn = true; setPressure(0.9); run(50);
+    CHECK(shot::state() == ShotState::kExtraction && !scale::holding() && DimHistory::last() > 0, "the pump starts at once: no scale hold");
+    run(100000);
+    CHECK(shot::brewSwitchOn() && DimHistory::last() > 0 && !faults::isActive(FaultCode::kNoPressure) && !faults::isActive(FaultCode::kMaxShotTime), "100 s with no pressure: still pumping, no E1, no E8");
+    shot::setFlushMode(false); run(50); CHECK(DimHistory::last() == 0 && pump::power() == 0, "stopping flush mode mid-flush stops the pump");
+    g_switchOn = false; run(200); CHECK(!shot::brewSwitchOn(), "brew switch off ends it");
+    g_switchOn = true; run(50); CHECK(shot::state() == ShotState::kHold, "flush mode off: the next shot is a normal one (scale hold)"); g_switchOn = false; run(200); }
+
   printf("E1 no pressure:\n");
-  { freshShot(); fakeLoadCellValid(false); g_switchOn = true; setPressure(0.2); settings::fakeLive().preinfusionS = 0;
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); g_switchOn = true; setPressure(0.2); settings::fakeLive().preinfusionS = 0;
     run(3500); CHECK(!faults::isActive(FaultCode::kNoPressure) && shot::state() != ShotState::kAborted, "no error before 4 seconds");
     run(1000); CHECK(faults::isActive(FaultCode::kNoPressure) && shot::state() == ShotState::kAborted && pump::power() == 0 && DimHistory::last() == 0, "pump at full, pressure under the limit for 4 s: E1, shot aborted, pump off");
     CHECK(!valve::isReleased(), "E1 does not fire the valve");
     g_switchOn = false; run(200); CHECK(!faults::isActive(FaultCode::kNoPressure) && shot::state() == ShotState::kIdle, "E1 clears when the brew switch goes off"); }
-  { freshShot(); fakeLoadCellValid(false); g_switchOn = true; setPressure(0.2); settings::fakeLive().preinfusionS = 0; run(3000); setPressure(6.0); run(2000);
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); g_switchOn = true; setPressure(0.2); settings::fakeLive().preinfusionS = 0; run(3000); setPressure(6.0); run(2000);
     CHECK(!faults::isActive(FaultCode::kNoPressure), "pressure building in time: no error"); g_switchOn = false; run(200); }
-  { freshShot(); fakeLoadCellValid(false); g_switchOn = true; setPressure(0.2); settings::fakeLive().preinfusionS = 20; settings::fakeLive().preinfusionPressureBar = 3; run(5000);
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); g_switchOn = true; setPressure(0.2); settings::fakeLive().preinfusionS = 20; settings::fakeLive().preinfusionPressureBar = 3; run(5000);
     CHECK(faults::isActive(FaultCode::kNoPressure), "pre-infusion also counts (pump at full while pressure builds)"); g_switchOn = false; run(200); }
   // A flush with no portafilter: the shower screen still reads about 1.2 bar (measured on the machine)
-  { freshShot(); fakeLoadCellValid(false); g_switchOn = true; setPressure(1.2); settings::fakeLive().preinfusionS = 0; settings::fakeLive().extractionPressureBar = 9;
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); g_switchOn = true; setPressure(1.2); settings::fakeLive().preinfusionS = 0; settings::fakeLive().extractionPressureBar = 9;
     run(3500); CHECK(!faults::isActive(FaultCode::kNoPressure), "flush, straight to extraction: no error before 4 s");
     run(1000); CHECK(faults::isActive(FaultCode::kNoPressure) && shot::state() == ShotState::kAborted, "flush at 1.2 bar against a 9 bar target: E1 after 4 s (limit 1.8 bar)"); g_switchOn = false; run(200); }
-  { freshShot(); fakeLoadCellValid(false); g_switchOn = true; setPressure(1.2); settings::fakeLive().preinfusionS = 20; settings::fakeLive().preinfusionPressureBar = 3; run(5000);
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); g_switchOn = true; setPressure(1.2); settings::fakeLive().preinfusionS = 20; settings::fakeLive().preinfusionPressureBar = 3; run(5000);
     CHECK(faults::isActive(FaultCode::kNoPressure), "flush during a 3 bar pre-infusion: E1 (limit 1.5 bar)"); g_switchOn = false; run(200); }
-  { freshShot(); fakeLoadCellValid(false); g_switchOn = true; setPressure(0.8); settings::fakeLive().preinfusionS = 20; settings::fakeLive().preinfusionPressureBar = 1; run(8000);
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); g_switchOn = true; setPressure(0.8); settings::fakeLive().preinfusionS = 20; settings::fakeLive().preinfusionPressureBar = 1; run(8000);
     CHECK(!faults::isActive(FaultCode::kNoPressure) && shot::state() == ShotState::kPreinfusion, "gentle 1 bar pre-infusion holding 0.8 bar: no E1 (limit 0.5 bar)"); g_switchOn = false; run(200); }
-  { freshShot(); fakeLoadCellValid(false); g_switchOn = true; setPressure(1.2); settings::fakeLive().preinfusionS = 20; settings::fakeLive().preinfusionPressureBar = 2; run(8000);
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); g_switchOn = true; setPressure(1.2); settings::fakeLive().preinfusionS = 20; settings::fakeLive().preinfusionPressureBar = 2; run(8000);
     CHECK(!faults::isActive(FaultCode::kNoPressure), "2 bar pre-infusion at 1.2 bar: no E1 (limit 1.0 bar)"); g_switchOn = false; run(200); }
 
   printf("E2 pressure sensor fault during a shot:\n");
-  { freshShot(); fakeLoadCellValid(false); g_switchOn = true; run(1000); faults::raise(FaultCode::kPressureSensor); run(50);
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); g_switchOn = true; run(1000); faults::raise(FaultCode::kPressureSensor); run(50);
     CHECK(shot::state() == ShotState::kAborted && pump::power() == 0, "E2 active: shot aborted, pump off"); g_switchOn = false; run(200); }
 
   printf("E8 maximum shot time:\n");
-  { freshShot(); fakeLoadCellValid(false); g_switchOn = true; settings::fakeLive().bloomS = 0; setPressure(9.0); long endMs = -1;
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); g_switchOn = true; settings::fakeLive().bloomS = 0; setPressure(9.0); long endMs = -1;
     for (long ms = 0; ms < 95000; ms++) { pass(); if (endMs < 0 && shot::state() == ShotState::kAborted) endMs = ms; }
     CHECK(endMs >= 89990 && endMs <= 90010 && faults::isActive(FaultCode::kMaxShotTime), "90 seconds with the brew switch on: E8");
     CHECK(pump::power() == 0 && valve::isReleased(), "E8: pump stopped and the valve releases the pressure");
     g_switchOn = false; run(200); CHECK(!faults::isActive(FaultCode::kMaxShotTime) && !valve::isReleased(), "E8 clears and the valve closes when the switch goes off"); }
 
   printf("Brew switch off needs a run of passes AND a minimum time:\n");
-  { freshShot(); fakeLoadCellValid(false); g_switchOn = true; run(500); pinInputs()[pins::kDimmerSync] = 1; uint32_t base = T;
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); g_switchOn = true; run(500); pinInputs()[pins::kDimmerSync] = 1; uint32_t base = T;
     for (int i = 0; i < 300; i++) shot::update(base);       // 300 passes inside the same millisecond
     CHECK(shot::brewSwitchOn(), "300 passes in one millisecond do not end the shot");
     for (int i = 0; i < 20; i++) { fakeNow() = ++T; shot::update(fakeNow()); }
     CHECK(!shot::brewSwitchOn(), "after 10 ms (and 100 passes) it does"); }
-  { freshShot(); fakeLoadCellValid(false); g_switchOn = true; run(500); int ends = 0; for (int i = 0; i < 5000; i++) { pass(); if (!shot::brewSwitchOn()) ends++; }
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); g_switchOn = true; run(500); int ends = 0; for (int i = 0; i < 5000; i++) { pass(); if (!shot::brewSwitchOn()) ends++; }
     CHECK(ends == 0, "the zero-cross pulses while the switch is on never end the shot"); g_switchOn = false; run(200); }
 
   printf("PID only mode:\n");
-  { freshShot(); fakeLoadCellValid(false); settings::fakeActive().pidOnly = true; g_switchOn = true; run(1000); CHECK(!shot::brewSwitchOn() && shot::state() == ShotState::kIdle, "no shot starts in PID only mode"); settings::fakeActive().pidOnly = false; g_switchOn = false; run(200); }
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); settings::fakeActive().pidOnly = true; g_switchOn = true; run(1000); CHECK(!shot::brewSwitchOn() && shot::state() == ShotState::kIdle, "no shot starts in PID only mode"); settings::fakeActive().pidOnly = false; g_switchOn = false; run(200); }
 
   printf("Pre-infusion override no longer changes the setting:\n");
-  { freshShot(); fakeLoadCellValid(false); settings::fakeLive().preinfusionS = 3; settings::fakeLive().bloomS = 4; g_switchOn = true; setPressure(6.0); run(6000);
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); settings::fakeLive().preinfusionS = 3; settings::fakeLive().bloomS = 4; g_switchOn = true; setPressure(6.0); run(6000);
     CHECK(shot::state() == ShotState::kPreinfusion, "bloom on and pre-infusion 3 s: still pre-infusion at 6 s (used 8 s)");
     run(5000); CHECK(settings::live().preinfusionS == 3, "the setting is still 3, not rewritten to 8"); g_switchOn = false; run(200); }
 
@@ -115,7 +130,7 @@ int main() {
   auto pumpOffStep = [](int seconds) { profile::Step s; memset(&s, 0, sizeof(s)); s.pumpOff = true; s.seconds = seconds; return s; };
 
   printf("Profile: steps follow each other by time, then the last one holds:\n");
-  { freshShot(); fakeLoadCellValid(false); start({pressureStep(3, 4, false, 0, 0), pumpOffStep(3), pressureStep(9, 5, false, 0, 0)}, 0, false);
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); start({pressureStep(3, 4, false, 0, 0), pumpOffStep(3), pressureStep(9, 5, false, 0, 0)}, 0, false);
     setPressure(3.0); g_switchOn = true; run(2000);
     CHECK(shot::usingProfile() && shot::profileStep() == 1 && shot::profileStepCount() == 3 && shot::profileTargetBar() == 3 && shot::state() == ShotState::kExtraction, "2 s: step 1, aiming for 3 bar");
     CHECK(pump::targetBar() == 3 && DimHistory::last() > 0, "the pump works towards 3 bar");
@@ -125,31 +140,31 @@ int main() {
     g_switchOn = false; run(200); CHECK(!shot::usingProfile() && shot::profileStep() == 0, "brew switch off: back to idle"); }
 
   printf("Profile: a step can end early when the pressure is reached:\n");
-  { freshShot(); fakeLoadCellValid(false); start({pressureStep(3, 10, false, 3, 0), pressureStep(9, 10, false, 0, 0)}, 0, false);
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); start({pressureStep(3, 10, false, 3, 0), pressureStep(9, 10, false, 0, 0)}, 0, false);
     setPressure(1.5); g_switchOn = true; run(2000); CHECK(shot::profileStep() == 1, "1.5 bar: still step 1");
     setPressure(3.2); run(100); CHECK(shot::profileStep() == 2 && shot::profileTargetBar() == 9, "3.2 bar: step 2 straight away (not after 10 s)");
     g_switchOn = false; run(200); }
 
   printf("Profile: ramps:\n");
-  { freshShot(); fakeLoadCellValid(false); start({pressureStep(9, 2, false, 0, 0), pressureStep(6, 4, true, 0, 0)}, 0, false);
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); start({pressureStep(9, 2, false, 0, 0), pressureStep(6, 4, true, 0, 0)}, 0, false);
     setPressure(9.0); g_switchOn = true; run(4000);
     CHECK(shot::profileStep() == 2 && fabs(shot::profileTargetBar() - 7.5) < 0.05 && fabs(pump::targetBar() - 7.5) < 0.05, "halfway down a 9 to 6 bar ramp the target is 7.5 bar");
     run(2500); CHECK(shot::profileTargetBar() == 6, "after the ramp it holds 6 bar"); g_switchOn = false; run(200); }
-  { freshShot(); fakeLoadCellValid(false); start({pressureStep(9, 4, true, 0, 0)}, 0, false);
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); start({pressureStep(9, 4, true, 0, 0)}, 0, false);
     setPressure(5.0); g_switchOn = true; run(2000); CHECK(fabs(shot::profileTargetBar() - 4.5) < 0.05, "a first step ramps up from 0 bar (4.5 bar at the halfway point)");
     g_switchOn = false; run(200); }
 
   printf("Profile: the safety checks still apply:\n");
-  { freshShot(); fakeLoadCellValid(false); start({pressureStep(9, 30, false, 0, 0)}, 0, false);
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); start({pressureStep(9, 30, false, 0, 0)}, 0, false);
     setPressure(0.2); g_switchOn = true; run(5000); CHECK(faults::isActive(FaultCode::kNoPressure) && shot::state() == ShotState::kAborted && pump::power() == 0, "no pressure while aiming for 9 bar: E1");
     g_switchOn = false; run(200); }
-  { freshShot(); fakeLoadCellValid(false); start({pumpOffStep(20)}, 0, false);
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); start({pumpOffStep(20)}, 0, false);
     setPressure(0.0); g_switchOn = true; run(10000); CHECK(!faults::isActive(FaultCode::kNoPressure) && shot::state() == ShotState::kBloom, "a pump-off step with no pressure: no E1");
     g_switchOn = false; run(200); }
-  { freshShot(); fakeLoadCellValid(false); start({pressureStep(9, 30, false, 0, 0)}, 0, false);
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); start({pressureStep(9, 30, false, 0, 0)}, 0, false);
     setPressure(9.6); g_switchOn = true; run(1000); CHECK(DimHistory::last() == 0, "above the target plus 0.3 bar: the pump is cut, as in Classic");
     g_switchOn = false; run(200); }
-  { static profile::Profile other; freshShot(); fakeLoadCellValid(false); start({pressureStep(3, 10, false, 0, 0), pressureStep(9, 10, false, 0, 0)}, 0, false);
+  { static profile::Profile other; freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); start({pressureStep(3, 10, false, 0, 0), pressureStep(9, 10, false, 0, 0)}, 0, false);
     setPressure(3.0); g_switchOn = true; run(1000);
     memset(&other, 0, sizeof(other)); other.stepCount = 1; other.steps[0] = pumpOffStep(5); fakeProfile(&other);
     run(1000); CHECK(shot::profileStepCount() == 2 && shot::profileTargetBar() == 3, "selecting another profile mid-shot does not change the running shot");

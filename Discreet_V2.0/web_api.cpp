@@ -62,9 +62,9 @@ const char* kindName(BeepKind kind) {
 // "E3", "H1" or "" (good news has no code letter). Fixed strings, so the JSON
 // document only stores a pointer.
 const char* codeText(BeepKind kind, uint8_t number) {
-  static const char* const kErrors[]   = {"", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9"};
+  static const char* const kErrors[]   = {"", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E10"};
   static const char* const kHeadsUps[] = {"", "H1", "H2", "H3", "H4", "H5", "H6"};
-  if (kind == BeepKind::kError && number < 10)  return kErrors[number];
+  if (kind == BeepKind::kError && number <= kHighestFaultCode) return kErrors[number];
   if (kind == BeepKind::kHeadsUp && number < 7) return kHeadsUps[number];
   return "";
 }
@@ -263,6 +263,9 @@ String statusJson() {
   doc["scaleOn"]       = s.scaleOn;
   doc["scaleSource"]   = scaleSourceName(s.scaleSource);
   doc["scaleTrust"]    = scaleTrustName(s.scaleTrust);
+  doc["scaleCheck"]    = scale::checkNote();
+  doc["scaleWaiting"]  = scale::waitingForContinue();   // E10: the pump waits for "continueShot"
+  doc["flushMode"]     = shot::flushMode();
   doc["weightG"]       = s.weightG;
 
   JsonObject set = doc.createNestedObject("settings");
@@ -354,7 +357,7 @@ String alertsJson() {
   doc["lastId"] = faults::lastEventId();
 
   JsonArray active = doc.createNestedArray("active");
-  for (uint8_t n = 1; n <= 9; n++) {
+  for (uint8_t n = 1; n <= kHighestFaultCode; n++) {
     const FaultCode code = static_cast<FaultCode>(n);
     if (!faults::isActive(code)) continue;
     JsonObject o = active.createNestedObject();

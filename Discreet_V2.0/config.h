@@ -104,31 +104,34 @@ constexpr uint32_t kMaxShotMs             = 90000;  // NEW. Error E8
 constexpr uint32_t kValveDelayMs          = 100;
 
 // ---------------------------------------------------------------------------
-//  7. Load cell shot start and weight cut-off          (all NEW, load cell only)
+//  7. Scale shot start and weight cut-off (load cell and Bluetooth scale alike;
+//     rules decided by Skorch on 2026-12-03)
 // ---------------------------------------------------------------------------
-// Start-up hold. The pump stays off while the scale is zeroed and checked.
+// Start-up hold. The pump stays off while the scale is zeroed and checked. All the
+// checks happen here: none once the pump runs (a fast shot puts weight
+// on the scale at once).
 constexpr uint32_t kHoldSettleMs          = 400;    // let the solenoid clunk settle, then tare. TUNE
-constexpr uint32_t kHoldStableMs          = 500;    // weight must stay at zero this long. TUNE
+constexpr uint32_t kHoldStableMs          = 500;    // weight must stay at zero this long... TUNE
+constexpr uint32_t kHoldRecheckMs         = 500;    // ...and still be at zero this much later. TUNE
 constexpr float    kHoldToleranceG        = 1.0f;   // grams counted as zero. TUNE
-constexpr uint32_t kHoldTimeoutMs         = 2500;   // give up and start the pump anyway. TUNE
+constexpr uint32_t kHoldTryMs             = 1800;   // one try (load cell): settle, zero, check. TUNE
+constexpr uint32_t kBleHoldTryMs          = 2500;   // one try (Bluetooth: its zero takes longer). TUNE
+constexpr uint32_t kBleTareSettleMs       = 700;    // Bluetooth readings this soon after zeroing are not judged
+constexpr uint32_t kBleReadingMs          = 100;    // the Bluetooth weight is judged this often
+constexpr uint8_t  kHoldTries             = 2;      // then error E10 and the pump waits. TUNE
 
-// Hard locks once the pump is running (all times count from pump start).
+// Once the pump is running (all times count from pump start).
 constexpr uint32_t kLockoutMs             = 5000;   // no weight cut-off before this. TUNE
-constexpr uint32_t kZeroWindowMs          = 3000;   // weight must stay near zero this long. TUNE
-constexpr float    kZeroWindowToleranceG  = 2.0f;   // TUNE
 constexpr float    kPlausibleBaseG        = 3.0f;   // allowed weight = this + flow limit x seconds. TUNE
-constexpr float    kMaxFlowGPerS          = 10.0f;  // fastest believable flow into the cup. TUNE
+constexpr float    kMaxFlowGPerS          = 8.0f;   // weight climbing faster than this is not believed. TUNE
+constexpr double   kFlushPressureBar      = 9.0;    // flush mode: the pump aims for this (full power with no portafilter)
 constexpr float    kMaxDropBelowPeakG     = 5.0f;   // a fall bigger than this is not believable. TUNE
 constexpr uint8_t  kImplausibleSamples    = 3;      // in a row before the scale is ignored
 constexpr uint8_t  kCutoffSamples         = 3;      // in a row at or over target before the pump stops. TUNE
 
 // ---------------------------------------------------------------------------
-//  8. Bluetooth scale (same behaviour as the prototype)
+//  8. Bluetooth scale connection
 // ---------------------------------------------------------------------------
-constexpr uint32_t kBleZeroSettleMs       = 500;    // zero check starts this long after the brew switch
-constexpr uint32_t kBleZeroCheckMs        = 1000;   // and must hold zero for this long
-constexpr float    kBleZeroToleranceG     = 1.0f;
-constexpr uint32_t kBleCutoffMinMs        = 1500;   // no weight cut-off before this
 
 constexpr uint16_t kBleScanIntervalMs     = 45;
 constexpr uint16_t kBleScanWindowMs       = 15;
@@ -193,7 +196,7 @@ constexpr uint32_t kBeepGapMs             = 200;    // between short beeps
 constexpr uint32_t kBeepHeadsUpPauseMs    = 400;    // before the long beep of a heads-up
 constexpr uint32_t kBeepErrorLongGapMs    = 250;    // between the two long beeps of an error
 constexpr uint32_t kBeepErrorPauseMs      = 800;    // before the short beeps of an error
-constexpr uint32_t kErrorRepeatMs         = 10000;  // an active error repeats this often
+constexpr uint32_t kErrorRepeatMs         = 10000;  // not used: errors beep once since 2026-12-03
 constexpr uint8_t  kBeepQueueLength       = 4;
 
 // Alerts for the screen and web page (/api/alerts): how many recent events are kept.
@@ -239,8 +242,8 @@ constexpr uint16_t kConfigJsonBytes       = 768;    // memory reserved for readi
 //  Sanity checks, caught when the code is compiled
 // ---------------------------------------------------------------------------
 static_assert(kPumpTrimMin < kPumpTrimMax, "pump trim range is backwards");
-static_assert(kHoldTimeoutMs > kHoldSettleMs + kHoldStableMs, "hold timeout is too short to ever succeed");
-static_assert(kLockoutMs >= kZeroWindowMs, "weight lockout must cover the zero window");
+static_assert(kHoldTryMs > kHoldSettleMs + kHoldStableMs + kHoldRecheckMs + 200, "a hold try is too short to ever succeed");
+static_assert(kBleHoldTryMs > kHoldSettleMs + kBleTareSettleMs + kHoldStableMs + kHoldRecheckMs, "a Bluetooth hold try is too short to ever succeed");
 static_assert(kBeepShortMs < kBeepLongMs, "short beep must be shorter than long beep");
 static_assert(kOverTemperatureC > 160, "over-temperature limit is below the old 160 limit");
 static_assert(kCutoffSamples >= 1, "cut-off needs at least one sample");

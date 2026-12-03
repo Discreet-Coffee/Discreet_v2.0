@@ -1,9 +1,11 @@
 #include "control.h"
 
+#include <Arduino.h>
 #include <string.h>
 
 #include "pump.h"
 #include "scale.h"
+#include "shot.h"
 #include "settings.h"
 #include "temperature.h"
 
@@ -45,6 +47,9 @@ void run(Command command) {
     case Command::kPumpPause:  pump::pause(); break;
     case Command::kPumpResume: pump::resume(); break;
     case Command::kTare:       scale::tare(); break;
+    case Command::kContinueShot: scale::continueWithoutScale(millis()); break;
+    case Command::kFlushOn:    shot::setFlushMode(true); break;
+    case Command::kFlushOff:   shot::setFlushMode(false); break;
   }
 }
 
@@ -67,6 +72,9 @@ const CommandName kCommands[] = {
     {"pumpPause", Command::kPumpPause},
     {"pumpResume", Command::kPumpResume},
     {"tare", Command::kTare},
+    {"continueShot", Command::kContinueShot},
+    {"flushOn", Command::kFlushOn},
+    {"flushOff", Command::kFlushOff},
 };
 }  // namespace
 

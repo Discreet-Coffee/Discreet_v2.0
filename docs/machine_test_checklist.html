@@ -93,7 +93,7 @@
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
     <tr><td class="id">B3</td><td class="do"><b>Load cell only:</b> pull a shot, keeping the cup still at the start.
       <span class="why">The firmware zeroes and checks the scale before the pump starts.</span></td>
-      <td>Pump waits about 1 s at the start, then runs. Shot clock starts when the pump starts. No early stop in the first 5 s.</td>
+      <td>Screen says ZEROING SCALE..., the pump waits about 1.5 s, then runs. Shot clock starts when the pump starts. No early stop in the first 5 s, no H2.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
     <tr><td class="id">B4</td><td class="do">Start a shot, then turn the brew switch off after about 10 s.</td>
       <td>Pump stops straight away. No error beeps. Screen goes back to idle.</td>
@@ -101,8 +101,12 @@
     <tr><td class="id">B5</td><td class="do">Let a shot run with no target reached (empty portafilter or scale off).</td>
       <td>At 90 s: pump stops, pressure released, error E8 <span class="l"></span><span class="l"></span> &nbsp;<span class="s"></span>&times;8.</td>
       <td class="pf"><span class="box ticked"></span>done</td><td class="notes">Passed 2 Dec</td></tr>
-    <tr><td class="id">B6</td><td class="do">Flush the group with <b>no portafilter</b>.</td>
-      <td>After 4 s: pump stops, error E1 <span class="l"></span><span class="l"></span> &nbsp;<span class="s"></span>. This is expected (your decision).</td>
+    <tr><td class="id">B6</td><td class="do">Brew page: tap <b>FLUSH</b>. No portafilter. Brew switch on for about 20 s, then off. Then tap <b>STOP FLUSH MODE</b>.
+      <span class="why">Flush mode: no checks, the pump just runs.</span></td>
+      <td>Full-screen "FLUSH MODE ON". Pump runs the whole time, "Flushing N s" counts; no E1, no E10, no scale wait. STOP closes the card and normal shots work again.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">B6b</td><td class="do">Without flush mode: brew switch on with <b>no portafilter</b>.</td>
+      <td>After 4 s: pump stops, E1 beeps <b>once</b> (errors no longer repeat).</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
     <tr><td class="id">B7</td><td class="do">Watch the <b>Pump</b> number on the Brew page: between shots, while pressing the pressure + and &minus; on Controls, then during a shot.</td>
       <td>0 between shots, and the pressure buttons do not move it. During the shot it changes as the pump works. Back to 0 when the shot ends.</td>
@@ -198,6 +202,9 @@
       <span class="why">These used to wait forever with no machine.</span></td>
       <td>About 12 s later: "Not done: no answer from the machine. Try again." About 15 s: "Not calibrated: no answer from the machine". Turning the machine back on does <b>not</b> calibrate later.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">S13</td><td class="do">Profile editor: look at the top row, add a step, then tap <b>BACK</b>.</td>
+      <td>Labels centred over their buttons, - value + close together. Steps called STEP 1, STEP 2 (no names). A new step is 10 s. BACK returns to the list without saving.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
   </table></div>
 
   <h2>C. Steam and temperature</h2>
@@ -249,8 +256,32 @@
     <tr><td class="id">E-1</td><td class="do">Bluetooth: switch the scale off while the machine is idle.</td>
       <td>H1 <span class="s"></span> <span class="l"></span>, and a message on the screen. Switch it on again: 3 short beeps.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
-    <tr><td class="id">E-2</td><td class="do">Load cell: start a shot while pressing lightly on the cup.</td>
-      <td>H2 <span class="s"></span><span class="s"></span> <span class="l"></span> within 2.5 s. Pump starts anyway. No weight stop for that shot (turn the switch off yourself).</td>
+    <tr><td class="id">E-2</td><td class="do">Load cell: start a shot while pressing lightly on and off the cup, and keep doing it.
+      <span class="why">New rule: no shot until the scale reads a steady zero.</span></td>
+      <td>About 3.5 s: error E10 (2 long, 10 short beeps, once), pump stays off. Pop-up "Problem with the scale" with OK and CONTINUE WITH SHOT. Brew page: SCALE PROBLEM.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">E-3</td><td class="do">Repeat E-2, then turn the brew switch <b>off</b>.</td>
+      <td>The pop-up closes by itself, beeps stop.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">E-4</td><td class="do">Repeat E-2, let go of the cup, tap <b>CONTINUE WITH SHOT</b>.</td>
+      <td>Pump starts, shot clock starts. Brew page: NO WEIGHT STOP. Turn the switch off yourself.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">E-5</td><td class="do">Pull a shot and, after 6 s, press down on the cup firmly (adds weight fast).
+      <span class="why">Weight climbing faster than 8 g/s is not believed.</span></td>
+      <td>Heads-up H3 "Brew by weight disabled: unexpected weight on the scale". Shot carries on, NO WEIGHT STOP.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">P10</td><td class="do">New profiles on the machine: Spring Lever, Blooming Espresso, Turbo Shot. Open each, check the graph. Pull one at 93 &deg;C.</td>
+      <td>All three listed. The shot follows its graph.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">E-6</td><td class="do">During a normal shot, lift the cup off the scale for a moment after 10 s.</td>
+      <td>H3 note; shot carries on with NO WEIGHT STOP.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">E-7</td><td class="do">Unplug the load cell board with the machine off, switch on. Check the Brew page, pull a shot.
+      <span class="why">No scale fitted: no weight stop, no waiting.</span></td>
+      <td>Weight card says DISABLED. Shot starts straight away, no E10. Plug it back in with the machine off.</td>
+      <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
+    <tr><td class="id">E-8</td><td class="do">Optional: unplug the load cell board while the machine is on, then pull a shot.</td>
+      <td>E10 pop-up straight away (the scale stopped answering).</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
   </table></div>
 

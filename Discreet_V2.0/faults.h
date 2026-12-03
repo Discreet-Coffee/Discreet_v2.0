@@ -5,7 +5,8 @@
 //  beeping, repeating and clearing live in one place.
 //
 //  Errors (FaultCode, two long beeps then N short):
-//    - Repeat every kErrorRepeatMs while they are active, except the one-off
+//    - Beep once when raised (no repeats since 2026-12-03; the screen keeps showing
+//      them while they are active). Before that they repeated every kErrorRepeatMs, except the one-off
 //      start-up and update errors (E4 no Wi-Fi, E5 no SD card, E9 update failed),
 //      which sound once.
 //    - E6 (over-temperature) and E7 (heater not heating) are LATCHED. Once

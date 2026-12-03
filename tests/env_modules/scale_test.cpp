@@ -3,6 +3,7 @@
 #include <vector>
 #include "config.h"
 #include "ble_scale.h"
+#include "faults.h"
 #include "scale.h"
 #include "settings.h"
 namespace settings { void fakeSave(const Settings&); Settings& fakeActive(); }
@@ -13,7 +14,7 @@ static int failures = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s  (line %d)\n", msg, __LINE__); failures++; } } while (0)
 namespace C = config;
 static uint32_t T0 = 2000000;
-struct Result { long cutAtMs = -1; long pumpStartMs = -1; ScaleTrust trust; int heads = 0; HeadsUpCode firstHead = HeadsUpCode::kNone; long trustedAtMs = -1; };
+struct Result { long cutAtMs = -1; long pumpStartMs = -1; ScaleTrust trust; int heads = 0; HeadsUpCode firstHead = HeadsUpCode::kNone; long trustedAtMs = -1; long e10AtMs = -1; };
 // Runs a load-cell shot. truth(ms since shot start) is the real weight on the scale. Samples arrive every 100 ms.
 static Result run(std::function<float(long)> truth, long durationMs, double target = 36, double offset = 1, std::function<void(long)> hook = nullptr) {
   fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(false, 0); fakeLoadCellSample(0); settings::load();
@@ -25,6 +26,7 @@ static Result run(std::function<float(long)> truth, long durationMs, double targ
     scale::update(fakeNow());
     if (wasHolding && !scale::holding()) { r.pumpStartMs = ms; wasHolding = false; }
     if (r.trustedAtMs < 0 && scale::trust() == ScaleTrust::kTrusted) r.trustedAtMs = ms;
+    if (r.e10AtMs < 0 && faults::isActive(FaultCode::kScaleProblem)) r.e10AtMs = ms;
     if (r.cutAtMs < 0 && scale::cutOffReached(fakeNow(), target, offset)) r.cutAtMs = ms;
   }
   scale::endShot(); r.trust = scale::trust(); r.heads = (int)fakeHeadsUps().size(); if (r.heads) r.firstHead = fakeHeadsUps()[0]; return r;
@@ -32,61 +34,83 @@ static Result run(std::function<float(long)> truth, long durationMs, double targ
 int main() {
   settings::load(); fakeLoadCellReset();
 
+  // Rules from 2026-12-03 (scale.h): all checks before the pump; E10 if the scale will not zero.
+  printf("No scale fitted (the load cell has never answered since start-up):\n");
+  { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeLoadCellValid(false); fakeBle(false, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
+    CHECK(scale::source() == ScaleSource::kNone && !scale::holding() && scale::trust() == ScaleTrust::kIgnored, "no scale: none chosen, no hold, the pump starts at once");
+    for (long ms = 0; ms < 20000; ms += 10) { fakeNow() = start + ms; scale::update(fakeNow()); CHECK(!scale::cutOffReached(fakeNow(), 0, 0), "no scale never cuts"); if (failures) break; }
+    CHECK(!faults::isActive(FaultCode::kScaleProblem) && fakeHeadsUps().empty(), "no E10 and no heads-up"); scale::endShot(); fakeLoadCellValid(true); }
+
   printf("Load cell, normal shot:\n");
   { Result r = run([](long ms) { return ms < 11000 ? 0.0f : (ms - 11000) * 0.0015f; }, 60000);
-    CHECK(scale::source() == ScaleSource::kLoadCell, "load cell chosen when Bluetooth is not connected and it is responding");
-    CHECK(r.pumpStartMs >= 900 && r.pumpStartMs <= 1300, "hold: pump released about 1 second in (0.4 s settle + 0.5 s stable)");
-    CHECK(r.trustedAtMs >= r.pumpStartMs + 2900 && r.trustedAtMs <= r.pumpStartMs + 3300, "trusted after the 3 second zero window");
-    CHECK(r.cutAtMs > 0 && r.heads == 0 && r.trust == ScaleTrust::kTrusted, "cut-off reached, no heads-ups, scale still trusted");
+    CHECK(scale::source() == ScaleSource::kLoadCell, "load cell chosen when Bluetooth is not connected");
+    CHECK(r.pumpStartMs >= 1500 && r.pumpStartMs <= 1700, "hold: pump released about 1.5 s in (0.4 s settle, tare, then zero for 0.5 s and still 0.5 s later)");
+    CHECK(r.trustedAtMs == r.pumpStartMs, "trusted from pump start (no zero window any more)");
+    CHECK(r.cutAtMs > 0 && r.heads == 0 && r.e10AtMs < 0 && r.trust == ScaleTrust::kTrusted, "cut-off reached, no heads-ups, no E10");
     CHECK(r.cutAtMs >= 11000 + 23000 && r.cutAtMs <= 11000 + 23800 + 600, "cut-off when the weight reaches target minus offset (35 g) for 3 readings"); }
 
-  printf("Load cell, hold cannot confirm zero:\n");
+  printf("Load cell will not zero: E10, the pump waits:\n");
   { Result r = run([](long ms) { return (ms / 100) % 2 ? 3.0f : 0.0f; }, 15000);     // keeps jumping 0/3 g
-    CHECK(r.pumpStartMs >= C::kHoldTimeoutMs - 5 && r.pumpStartMs <= C::kHoldTimeoutMs + 5, "pump released at the 2.5 second timeout, never left waiting");
-    CHECK(r.firstHead == HeadsUpCode::kScaleFailedZeroCheck && r.trust == ScaleTrust::kIgnored && r.cutAtMs < 0, "H2 heads-up, scale ignored, no cut-off"); }
+    CHECK(r.pumpStartMs < 0 && r.heads == 0, "the pump never starts on its own, no heads-up");
+    CHECK(r.e10AtMs >= 3100 && r.e10AtMs <= 3300, "E10 after two tries (about 3.2 s)"); }
+  { Result r = run([](long ms) { return ms < 1700 ? ((ms / 100) % 2 ? 3.0f : 0.0f) : 0.0f; }, 8000);
+    CHECK(r.pumpStartMs > 1800 && r.pumpStartMs < 3200 && r.e10AtMs < 0 && r.trust == ScaleTrust::kTrusted, "settles during the second try: pump starts, no E10"); }
 
-  printf("Load cell, jolt in the zero window:\n");
-  { Result r = run([](long ms) { return ms < 3000 ? 0.0f : 4.0f; }, 20000);          // a 4 g step 3 s into the shot (about 2 s after pump start)
-    CHECK(r.firstHead == HeadsUpCode::kScaleFailedZeroCheck && r.trust == ScaleTrust::kIgnored, "weight over 2 g inside the zero window: H2, ignored"); }
+  printf("E10: brew switch off, and continue without the scale:\n");
+  { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(false, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
+    for (long ms = 0; ms < 5000; ms++) { fakeNow() = start + ms; if (ms % 100 == 50) fakeLoadCellSample((ms / 100) % 2 ? 3.0f : 0.0f); scale::update(fakeNow()); }
+    CHECK(faults::isActive(FaultCode::kScaleProblem) && scale::waitingForContinue() && scale::holding(), "E10 active, waiting");
+    scale::endShot(); CHECK(!faults::isActive(FaultCode::kScaleProblem) && !scale::waitingForContinue(), "brew switch off clears E10"); }
+  { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(false, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
+    CHECK(!scale::continueWithoutScale(start), "continue does nothing when nothing is waiting");
+    long ms = 0; for (; ms < 5000; ms++) { fakeNow() = start + ms; if (ms % 100 == 50) fakeLoadCellSample((ms / 100) % 2 ? 3.0f : 0.0f); scale::update(fakeNow()); }
+    CHECK(scale::continueWithoutScale(fakeNow()), "continue accepted while E10 is waiting");
+    CHECK(!scale::holding() && !faults::isActive(FaultCode::kScaleProblem) && scale::trust() == ScaleTrust::kIgnored, "pump released, E10 cleared, no weight stop");
+    bool cut = false; for (; ms < 20000; ms++) { fakeNow() = start + ms; if (ms % 100 == 50) fakeLoadCellSample(50.0f); scale::update(fakeNow()); if (scale::cutOffReached(fakeNow(), 36, 1)) cut = true; }
+    CHECK(!cut, "and the shot is never cut for weight"); scale::endShot(); }
+  { Result r = run([](long) { return 0.0f; }, 5000, 36, 1, [](long ms) { if (ms == 100) fakeLoadCellValid(false); });
+    CHECK(r.e10AtMs >= 100 && r.e10AtMs <= 110 && r.pumpStartMs < 0, "the load cell stops answering during the hold: E10 at once, the pump waits"); }
 
-  printf("Load cell, spikes and implausible readings:\n");
+  printf("Once the pump runs: no zero checks, only unbelievable weight:\n");
+  { Result r = run([](long ms) { return ms < 2000 ? 0.0f : 6.0f + (ms - 2000) * 0.004f; }, 30000);   // a fast shot: weight soon after the pump starts, 4 g/s
+    CHECK(r.heads == 0 && r.trust == ScaleTrust::kTrusted && r.cutAtMs > 0, "weight straight after pump start is fine (no zero window); 4 g/s is believed"); }
+  { Result r = run([](long ms) { return ms < 2000 ? 0.0f : (ms - 2000) * 0.012f; }, 10000);          // 12 g/s
+    CHECK(r.firstHead == HeadsUpCode::kScaleNotBelievable && r.trust == ScaleTrust::kIgnored && r.cutAtMs < 0, "faster than 8 g/s: H3, weight stop off, no cut"); }
   { Result r = run([](long ms) { return (ms >= 8000 && ms < 8200) ? 40.0f : 0.0f; }, 20000);   // a 2 sample spike once the lockout has passed
     CHECK(r.cutAtMs < 0 && r.heads == 0 && r.trust == ScaleTrust::kTrusted, "a 2 reading spike neither cuts the shot nor fails the scale"); }
-  { Result r = run([](long ms) { return ms >= 8000 ? 40.0f : 0.0f; }, 20000);                  // sustained, and plausible by then
-    CHECK(r.cutAtMs >= 8000 && r.cutAtMs <= 8400, "3 readings in a row over target do cut the shot (accepted as real)"); }
-  { Result r = run([](long ms) { return (ms >= 4400 && ms < 4900) ? 80.0f : 0.0f; }, 20000);   // far above 3 + 10 g/s, for 5 samples
-    CHECK(r.firstHead == HeadsUpCode::kScaleNotBelievable && r.trust == ScaleTrust::kIgnored && r.cutAtMs < 0, "reading above the flow limit for 3 readings: H3, ignored"); }
+  { Result r = run([](long ms) { return ms >= 8000 ? 40.0f : 0.0f; }, 20000);                  // sustained, and believable by then
+    CHECK(r.cutAtMs >= 8000 && r.cutAtMs <= 8400, "3 readings in a row over target do cut the shot"); }
   { Result r = run([](long ms) { return ms < 5000 ? 0.0f : (ms < 7000 ? 20.0f : 10.0f); }, 20000, 90, 1);
     CHECK(r.firstHead == HeadsUpCode::kScaleNotBelievable, "weight falling more than 5 g below its peak: H3"); }
-  { Result r = run([](long ms) { return ms < 4500 ? 0.0f : 36.0f; }, 20000);   // weight arrives after the zero window but before the 5 s lockout
-    CHECK(r.cutAtMs >= 0 && r.cutAtMs >= (long)C::kLockoutMs + r.pumpStartMs - 20 && r.cutAtMs <= (long)C::kLockoutMs + r.pumpStartMs + 400, "no weight cut-off before the 5 second lockout, then it cuts at once"); }
+  { Result r = run([](long ms) { return ms < 5000 ? 0.0f : 30.0f; }, 20000, 30, 1);   // weight before the 5 s lockout ends
+    CHECK(r.heads == 0 && r.cutAtMs >= r.pumpStartMs + (long)C::kLockoutMs - 20 && r.cutAtMs <= r.pumpStartMs + (long)C::kLockoutMs + 400, "no weight cut-off before the 5 second lockout, then it cuts"); }
   { Result r = run([](long) { return 0.0f; }, 20000, 36, 1, [](long ms) { if (ms == 6000) fakeLoadCellValid(false); });
-    CHECK(r.firstHead == HeadsUpCode::kLoadCellNotResponding && r.trust == ScaleTrust::kIgnored, "load cell stops responding mid-shot: H4, ignored"); }
-  { Result r = run([](long) { return 0.0f; }, 5000, 36, 1, [](long ms) { if (ms == 100) fakeLoadCellValid(false); });
-    CHECK(r.firstHead == HeadsUpCode::kLoadCellNotResponding && r.pumpStartMs > 0 && r.pumpStartMs < 300, "load cell fails during the hold: H4, pump released at once"); }
+    CHECK(r.firstHead == HeadsUpCode::kLoadCellNotResponding && r.trust == ScaleTrust::kIgnored && r.e10AtMs < 0, "load cell stops answering mid-shot: H4, weight stop off, the shot carries on"); }
 
-  printf("Bluetooth scale (prototype behaviour):\n");
-  { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(true, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; int bleTares0 = fakeBleTares(); scale::startShot(start);
-    CHECK(scale::source() == ScaleSource::kBluetooth && !scale::holding() && fakeBleTares() == bleTares0 + 1, "Bluetooth chosen, no pump hold, scale zeroed at shot start");
-    long trustedAt = -1, cutAt = -1;
-    for (long ms = 0; ms < 5000; ms++) { fakeNow() = start + ms; fakeBle(true, ms < 3000 ? 0.0f : 40.0f); scale::update(fakeNow());
-      if (trustedAt < 0 && scale::trust() == ScaleTrust::kTrusted) trustedAt = ms; if (cutAt < 0 && scale::cutOffReached(fakeNow(), 36, 1)) cutAt = ms; }
-    CHECK(trustedAt >= 1500 && trustedAt <= 1502, "zero check passes at 1.5 seconds (0.5 s settle + 1 s hold)");
-    CHECK(cutAt >= 3000 && cutAt <= 3002, "cut-off the moment the weight reaches 35 g (a single reading is enough, as before)");
-    scale::endShot(); }
-  { fakeHeadsUps().clear(); fakeBle(true, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
-    for (long ms = 0; ms < 3000; ms++) { fakeNow() = start + ms; fakeBle(true, ms < 600 ? 0.0f : 3.0f); scale::update(fakeNow()); }
-    CHECK(scale::trust() == ScaleTrust::kIgnored && fakeHeadsUps().size() == 1 && fakeHeadsUps()[0] == HeadsUpCode::kScaleFailedZeroCheck, "3 g during the zero check: H2, ignored");
-    CHECK(!scale::cutOffReached(fakeNow(), 1, 1), "an ignored scale never cuts the shot"); scale::endShot(); }
-  { fakeHeadsUps().clear(); fakeBle(true, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
-    for (long ms = 0; ms < 3000; ms++) { fakeNow() = start + ms; fakeBle(ms < 800 ? true : false, 0); scale::update(fakeNow()); }
-    CHECK(scale::trust() == ScaleTrust::kIgnored && fakeHeadsUps().empty(), "connection lost during the check: ignored, no extra heads-up (H1 comes from the connection event)"); scale::endShot(); }
-
-  printf("No scale, events, display and tare:\n");
+  printf("A load cell that answered once counts as fitted:\n");
   { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeLoadCellValid(false); fakeBle(false, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
-    CHECK(scale::source() == ScaleSource::kNone && !scale::holding() && scale::trust() == ScaleTrust::kIgnored, "no scale: none chosen, no hold");
-    for (long ms = 0; ms < 20000; ms += 10) { fakeNow() = start + ms; scale::update(fakeNow()); CHECK(!scale::cutOffReached(fakeNow(), 0, 0), "no scale never cuts"); if (failures) break; }
-    scale::endShot(); fakeLoadCellValid(true); }
+    CHECK(scale::source() == ScaleSource::kLoadCell && scale::holding(), "not answering now, but seen earlier: load cell chosen, pump held");
+    for (long ms = 0; ms < 200; ms++) { fakeNow() = start + ms; scale::update(fakeNow()); }
+    CHECK(faults::isActive(FaultCode::kScaleProblem), "and E10 straight away"); scale::endShot(); fakeLoadCellValid(true); }
+
+  printf("Bluetooth scale (same rules since 2026-12-03):\n");
+  { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(true, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; int bleTares0 = fakeBleTares(); scale::startShot(start);
+    CHECK(scale::source() == ScaleSource::kBluetooth && scale::holding(), "Bluetooth chosen, pump held");
+    long releasedAt = -1, cutAt = -1;
+    for (long ms = 0; ms < 15000; ms++) { fakeNow() = start + ms; fakeBle(true, ms < 9000 ? 0.0f : 40.0f); scale::update(fakeNow());
+      if (releasedAt < 0 && !scale::holding()) releasedAt = ms; if (cutAt < 0 && scale::cutOffReached(fakeNow(), 36, 1)) cutAt = ms; }
+    CHECK(fakeBleTares() == bleTares0 + 1, "the Bluetooth scale is zeroed once, after the settle");
+    CHECK(releasedAt >= 2000 && releasedAt <= 2400, "pump released about 2.2 s in (0.4 s settle, 0.7 s for the scale to zero, 1 s at zero)");
+    CHECK(cutAt >= 9000 && cutAt <= 9400 && fakeHeadsUps().empty(), "cut-off after 3 readings over target, not a single one");
+    scale::endShot(); }
+  { fakeHeadsUps().clear(); fakeBle(true, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start); long e10 = -1;
+    for (long ms = 0; ms < 8000; ms++) { fakeNow() = start + ms; fakeBle(true, ms < 1000 ? 0.0f : 3.0f); scale::update(fakeNow()); if (e10 < 0 && faults::isActive(FaultCode::kScaleProblem)) e10 = ms; }
+    CHECK(e10 >= 4500 && e10 <= 4700 && scale::holding(), "3 g on the Bluetooth scale after zeroing: E10 after two tries (about 4.6 s), pump waits"); scale::endShot(); }
+  { fakeHeadsUps().clear(); fakeBle(true, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
+    for (long ms = 0; ms < 1000; ms++) { fakeNow() = start + ms; fakeBle(ms < 800, 0); scale::update(fakeNow()); }
+    CHECK(faults::isActive(FaultCode::kScaleProblem) && scale::holding(), "Bluetooth lost during the hold: E10"); scale::endShot(); }
+
+  printf("Events, display and tare:\n");
   { fakeGoodNews().clear(); fakeHeadsUps().clear(); fakeBleEvent(ble_scale::Event::kConnected); scale::update(1); fakeBleEvent(ble_scale::Event::kLost); scale::update(2);
     CHECK(fakeGoodNews().size() == 1 && fakeGoodNews()[0] == GoodNews::kBluetoothScaleConnected, "connected event: 2 short beeps (good news)");
     CHECK(fakeHeadsUps().size() == 1 && fakeHeadsUps()[0] == HeadsUpCode::kBluetoothScaleLost, "lost event: heads-up H1"); }

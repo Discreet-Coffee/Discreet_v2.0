@@ -6,6 +6,7 @@
 #include "control.h"
 #include "pump.h"
 #include "scale.h"
+#include "shot.h"
 #include "settings.h"
 #include "temperature.h"
 static int failures = 0;
@@ -27,6 +28,9 @@ int main() {
   Parameter p; Command c;
   CHECK(control::parseParameter("targetWeightG", &p) && p == Parameter::kTargetWeightG && !control::parseParameter("targetweight", &p), "standard names only (the version 1 names were removed with the old addresses)");
   CHECK(control::parseCommand("steamOn", &c) && c == Command::kSteamOn && !control::parseCommand("steam", &c), "standard command names");
+  CHECK(control::parseCommand("continueShot", &c) && c == Command::kContinueShot && control::parseCommand("flushOn", &c) && c == Command::kFlushOn && control::parseCommand("flushOff", &c) && c == Command::kFlushOff, "continueShot, flushOn and flushOff");
+  control::run(Command::kFlushOn); CHECK(shot::flushMode(), "flushOn turns flush mode on"); control::run(Command::kFlushOff); CHECK(!shot::flushMode(), "flushOff turns it off");
+  control::run(Command::kContinueShot); CHECK(!scale::waitingForContinue(), "continueShot with nothing waiting does nothing");
   CHECK(!control::parseParameter("nonsense", &p) && !control::parseParameter(nullptr, &p) && !control::parseCommand(nullptr, &c), "unknown names are refused");
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All control checks passed\n", failures); return failures ? 1 : 0;
 }

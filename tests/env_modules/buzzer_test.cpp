@@ -55,7 +55,7 @@ int main() {
       CHECK(shortsCount == n && longsCount == wantLong, "short and long counts for every code");
       if (k == 2) CHECK(p.front().durationMs == C::kBeepLongMs && p.back().durationMs == C::kBeepShortMs, "errors start long and end short");
       if (k == 1) CHECK(p.back().durationMs == C::kBeepLongMs, "heads-ups end with the long beep"); } }
-  { BeepStep st[kMaxBeepSteps]; CHECK(patternFor({BeepKind::kError, 0}, st, kMaxBeepSteps) == 0 && patternFor({BeepKind::kError, 10}, st, kMaxBeepSteps) == 0, "codes 0 and 10 are refused");
+  { BeepStep st[kMaxBeepSteps]; CHECK(patternFor({BeepKind::kError, 0}, st, kMaxBeepSteps) == 0 && patternFor({BeepKind::kError, 11}, st, kMaxBeepSteps) == 0 && patternFor({BeepKind::kError, 10}, st, kMaxBeepSteps) == 23, "codes 0 and 11 are refused; E10 is 2 long + 10 short (23 steps with the gaps)");
     CHECK(patternFor({BeepKind::kError, 9}, st, 5) == 0, "too small an array is refused");
     CHECK(pat(beepFor(FaultCode::kUpdateFailed)).size() == 21, "error 9 is 21 steps"); }
 

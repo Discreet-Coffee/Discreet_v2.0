@@ -42,6 +42,11 @@ uint32_t  shotSeconds();              // the shot timer. Stays at its last value
 // first half second of the shot clock, and the valve not yet released.
 bool pressureReadable();
 
+// Flush mode: the brew switch just runs the pump (no scale, profile, weight stop,
+// E1 or 90 s limit) until it is turned off. Not saved; a restart turns it off.
+void setFlushMode(bool on);
+bool flushMode();
+
 // While a shot follows a pressure profile (profile.h): which step is running
 // (1-based; 0 when there is no profile shot), how many steps there are, and the
 // target pressure right now (0 while the pump is off).

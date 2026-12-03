@@ -16,7 +16,7 @@ namespace buzzer {
 
 namespace {
 
-constexpr uint8_t kMaxCount = 9;       // the biggest code number
+constexpr uint8_t kMaxCount = kHighestFaultCode;   // the biggest code number (E10)
 
 // The beeps that are waiting. Errors are kept first, then heads-ups, then good
 // news. Shared with other tasks, so every change is made inside the lock.

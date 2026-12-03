@@ -70,6 +70,9 @@ The whole machine firmware has been rewritten: 43 source files (about 4,300 line
 | Old web addresses (2026-12-02) | Remove | After Skorch checked the updated touchscreen on the machine: `web_legacy.cpp` and the old file and theme routes are gone. Builders update the screen and SD card pages with the machine |
 | E2 only during a shot (2026-12-03) | Yes | Between shots the closed boiler reads up to 12 bar while heating (a quirk of the Gaggia Classic), which raised E2 again and again. E2 is now watched only while the pressure is read during a shot: still at the top of the scale 2 s in means the sensor is stuck or the brew solenoid did not dump the boiler pressure. Clears when the brew switch goes off |
 | Pressure profiles (2026-12-03) | Yes | JSON files in `profiles/` on the card, up to 20 steps: a pressure (jump or ramp) or pump off, a time, and an optional early end on pressure or weight. One temperature per profile (the +/- buttons still nudge it). Each profile chooses at the weight: dump the pressure or let it ramp down. "Classic" (no profile) is the old behaviour, unchanged. On the screen: the Controls tiles a profile overrides are greyed out; a profile editor with a graph and step cards, plus templates. No web editor for now |
+| Scale checks (2026-12-03) | Rewrite | All checks before the pump starts: zero, then within 1 g for 0.5 s and still 0.5 s later, two tries (about 1.5 s normally). If it fails, or a fitted scale stops answering: **E10**, the pump waits; the screen offers Continue with shot (no weight stop); brew switch off clears it. No zero checks once the pump runs. Weight climbing faster than 8 g/s or falling 5 g below its peak turns the weight stop off (H3), shot carries on. 5 s lockout kept. Same rules for the Bluetooth scale. A load cell counts as fitted once it has answered since start-up; if it never has, the scale is "DISABLED" and shots start at once. E8 now counts 90 s from pump start |
+| Flush mode (2026-12-03) | Yes | FLUSH on the screen's Brew page. While on, the brew switch just runs the pump (aims for 9 bar with the overpressure cut; E2 still stops it). No scale, profile, weight stop, E1 or 90 s limit. STOP FLUSH MODE turns it off; not saved, so a restart turns it off. Replaces trying to detect a flush |
+| Error beeps (2026-12-03) | Once | Errors beep once when raised and no longer repeat every 10 s. They stay on the screen while active |
 | E1 limit (2026-12-02) | Fix | A flush with no portafilter read 0.7 to 1.2 bar on the machine, so the old 0.5 bar limit never triggered. The limit is now 1.8 bar, or half the target for that part of the shot if lower (`kNoPressureBelowBar`, `kNoPressureTargetFraction`) |
 
 ## 5. Where behaviour differs from the prototype
@@ -77,11 +80,14 @@ The whole machine firmware has been rewritten: 43 source files (about 4,300 line
 These are the only intended differences. Everything else was compared against the prototype.
 
 1. **Heater limit:** the prototype forced the heater off above 160 °C silently. Now the heater runs up to 170 °C; above that is error E6 and the heater is locked out until power-off.
-2. **Load cell shots only:**
-   - The pump stays off for about 1 second while the scale is zeroed and checked. If it cannot confirm zero within 2.5 seconds, the pump starts anyway, the scale is ignored for that shot, and you get heads-up H2.
-   - The shot clock starts when the pump starts.
-   - No weight stop in the first 5 seconds of pumping; the weight must stay near zero for the first 3 seconds; a weight climbing faster than 3 g plus 10 g per second, or falling more than 5 g below its peak, is not believed (H3); 3 readings in a row at or over target are needed.
-   - The Bluetooth scale keeps the prototype's behaviour exactly.
+2. **Scale shots (rewritten 2026-12-03, Skorch approved; load cell and Bluetooth alike):**
+   - The pump stays off for about 1.5 seconds while the scale is zeroed and checked (within 1 g for 0.5 s, and still 0.5 s later; two tries). If it cannot, or the scale stops answering, error E10: the pump waits for "continue with shot" (no weight stop) or the brew switch going off.
+   - The shot clock, and the 90 s limit, start when the pump starts.
+   - No zero checks once the pump runs. No weight stop in the first 5 seconds of pumping; a weight climbing faster than 3 g plus 8 g per second, or falling more than 5 g below its peak, is not believed (H3, the shot carries on); 3 readings in a row at or over target are needed.
+   - No scale fitted (no Bluetooth scale, and the load cell has not answered since start-up): no hold and no weight stop.
+   - The Bluetooth scale used to keep the prototype's check (zero from 0.5 to 1.5 s, cut-off after 1.5 s). It now follows these rules, so `shot_vs_prototype` will show this difference for Bluetooth shots.
+   - Heads-up H2 (zero check failed) is no longer raised; E10 replaces it.
+12. **Flush mode and error beeps (2026-12-03):** see section 4. Errors beep once.
 3. **Faults:** pressure stuck at the top, no pressure, no temperature reading, heater not heating, 90 second shot limit (these end the shot or switch the heater off). E1 counts as "no pressure" under 1.8 bar, or half the target for that part of the shot if lower (changed from 0.5 bar on 2026-12-02, approved). The `shot_vs_prototype` comparison keeps its random pressures at 2 bar or more, so it compares the pump and valve logic and leaves E1 to `shot_new_features`. E2 is only watched during a shot (from 0.5 s in, while the pressure is shown) and clears when the shot ends (changed 2026-12-03: between shots the boiler normally reads up to 12 bar).
 4. **Beeps:** a new, non-blocking beep language. The old beeps no longer sound.
 5. **Settings:**
@@ -118,8 +124,11 @@ These are the only intended differences. Everything else was compared against th
 | E7 | Heater not heating | Heater locked off | Power cycle |
 | E8 | Maximum shot time (90 s) | Stops the shot and releases the valve | Brew switch off |
 | E9 | Update failed | Keeps running | Sounds once |
+| E10 | Problem with the scale (would not zero, or stopped answering) | Pump waits; the screen offers Continue with shot (no weight stop) | Brew switch off, or Continue |
 
-**Heads-ups** (N short, then one long): H1 Bluetooth scale lost, H2 scale failed the zero check, H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults. **Good news** (short only): 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready (numbers changed by Skorch 2026-12-02).
+Since 2026-12-03 every error beeps once when raised (no 10 s repeats).
+
+**Heads-ups** (N short, then one long): H1 Bluetooth scale lost, H2 scale failed the zero check (not used since 2026-12-03, replaced by E10), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults. **Good news** (short only): 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready (numbers changed by Skorch 2026-12-02).
 
 ## 7. Test results
 
@@ -187,7 +196,9 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
 **Machine**
 5. A firmware build stamp in `/api/status` and the web page footer, like the screen's "Built ..." line (asked 2026-12-03).
 6. ~~The prototype quirks~~: decided 2026-12-03 (section 5).
-7. H2 during group flushes: the load cell sits under the drip tray, so flush water fails its zero check. Known, left as it is for now.
+7. ~~H2 during group flushes~~: solved by flush mode (2026-12-03).
+7a. **Profile ramps after an early end (found 2026-12-03, not fixed, Skorch: list it).** When a step ends early on its "until" pressure or weight, the next ramp starts from that step's set pressure, not from where the pressure had got to. Example: a ramp 3 to 9 bar over 10 s ends at 5 s (about 6 bar); a following ramp starts from 9 bar, so the pump jumps first. Fix: start the next ramp from the target the cut-short step had reached (`stepEndBar` in `shot.cpp`). None of the profiles on the machine hit this today.
+7b. The `scale`, `shot` and `smoke` host tests were rewritten for the new scale rules on 2026-12-03 but not run (no WSL yet).
 
 **Screen** (Screen_Discreet repository)
 8. A load cell calibrate screen.

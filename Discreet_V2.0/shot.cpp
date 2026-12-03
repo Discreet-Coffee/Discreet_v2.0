@@ -50,6 +50,13 @@ double   s_stepFromBar = 0;              // where a ramp starts
 double   s_profileTargetBar = 0;         // the target pressure right now (0 when the pump is off)
 bool     s_stepPumpStarted = false;      // startAt() has run for this step
 
+// Flush mode (Skorch, 2026-12-03): the brew switch just runs the pump until it is
+// turned off. No scale, profile, weight stop, E1 or 90 s limit. The pump still
+// regulates to kFlushPressureBar with its overpressure cut, and E2 still stops it.
+// Not saved: a restart turns it off.
+bool s_flushMode = false;
+bool s_flushShot = false;                // this brew-switch-on is a flush
+
 bool switchIsOn() { return digitalRead(pins::kDimmerSync) == LOW; }
 
 // Pre-infusion is lengthened to 8 s if bloom is on and it was set shorter than 5 s.
@@ -100,6 +107,15 @@ void startShot(uint32_t nowMs) {
   s_profileTargetBar = 0;
   s_stepPumpStarted = false;
 
+  s_flushShot = s_flushMode;
+  if (s_flushShot) {
+    s_useProfile = false;
+    s_state = ShotState::kExtraction;
+    pump::startAt(config::kFlushPressureBar);
+    Serial.println("[shot] flush started");
+    return;
+  }
+
   scale::startShot(nowMs);
   if (scale::holding()) {
     s_state = ShotState::kHold;
@@ -128,6 +144,21 @@ void endShot() {
   s_step = 0;
   s_profileTargetBar = 0;
   s_stepPumpStarted = false;
+  s_flushShot = false;
+}
+
+// A flush: just the pump, until the brew switch goes off or flush mode is stopped.
+void runFlush(uint32_t nowMs) {
+  s_elapsedMs = nowMs - s_clockStartMs;
+  s_seconds = s_elapsedMs / 1000;
+  if (!s_flushMode) {                              // stopped from the screen mid-flush
+    s_aborted = true;
+    stopPumpAndEnd(ShotState::kIdle);
+  } else if (faults::isActive(FaultCode::kPressureSensor)) {
+    abortShot(FaultCode::kPressureSensor, nowMs);
+  } else {
+    pump::regulate(pressure::bar(), nowMs);
+  }
 }
 
 // E1: the pump has been at half power or more for a while and no pressure has built.
@@ -269,7 +300,9 @@ void update(uint32_t nowMs) {
   if (!s_brewOn && !settings::active().pidOnly && switchIsOn()) startShot(nowMs);
   if (!s_brewOn) return;
 
-  if (!s_weightReached && !s_aborted) {
+  if (s_flushShot) {
+    if (!s_aborted) runFlush(nowMs);
+  } else if (!s_weightReached && !s_aborted) {
     // The load cell hold has finished: the pump starts and the shot clock starts.
     if (s_state == ShotState::kHold && !scale::holding()) {
       s_state = ShotState::kPreinfusion;
@@ -282,7 +315,7 @@ void update(uint32_t nowMs) {
 
       if (faults::isActive(FaultCode::kPressureSensor)) {
         abortShot(FaultCode::kPressureSensor, nowMs);
-      } else if (nowMs - s_brewOnMs >= config::kMaxShotMs) {
+      } else if (s_elapsedMs >= config::kMaxShotMs) {        // 90 s of pumping (the scale wait does not count)
         abortShot(FaultCode::kMaxShotTime, nowMs);
       } else {
         if (s_useProfile) runProfile(nowMs);
@@ -320,6 +353,13 @@ void update(uint32_t nowMs) {
     endShot();
   }
 }
+
+void setFlushMode(bool on) {
+  if (on == s_flushMode) return;
+  s_flushMode = on;
+  Serial.printf("[shot] flush mode %s\n", on ? "on" : "off");
+}
+bool flushMode() { return s_flushMode; }
 
 bool     usingProfile()     { return s_brewOn && s_useProfile; }
 uint8_t  profileStep()      { return usingProfile() ? (s_step < s_shotProfile.stepCount ? s_step + 1 : s_shotProfile.stepCount) : 0; }

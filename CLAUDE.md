@@ -69,11 +69,11 @@ Expect `21 suites passed, 0 failed` (the `profiles` suite was added on 2026-12-0
 - (Changed 2026-12-03, Skorch's decisions: brew temperature buttons are ignored while
   steaming, the pump power shown is the real drive, and the screen's Pause button is gone.)
 - The brew switch off detection counts 100 loop passes (plus a 10 ms minimum).
-- The Bluetooth scale keeps the prototype's behaviour exactly; the new checks apply to the load cell only.
-- A group flush with no portafilter stops with E1 after 4 s (Skorch's decision).
+- The scale rules (2026-12-03) apply to both the load cell and the Bluetooth scale (HANDOVER section 5, item 2).
+- A group flush with no portafilter stops with E1 after 4 s, unless flush mode is on (the screen's FLUSH button, 2026-12-03).
 
 ## Error code reference
 
-Errors: two long beeps, then N short. E1 no pressure, E2 pressure sensor fault, E3 no temperature reading, E4 no Wi-Fi, E5 no SD card, E6 over-temperature, E7 heater not heating, E8 maximum shot time, E9 update failed.
-Heads-ups: N short, then one long. H1 Bluetooth scale lost, H2 scale failed the zero check, H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults.
+Errors: two long beeps, then N short. E1 no pressure, E2 pressure sensor fault, E3 no temperature reading, E4 no Wi-Fi, E5 no SD card, E6 over-temperature, E7 heater not heating, E8 maximum shot time, E9 update failed, E10 problem with the scale (pump waits; the screen offers Continue). Errors beep once (since 2026-12-03).
+Heads-ups: N short, then one long. H1 Bluetooth scale lost, H2 scale failed the zero check (unused since 2026-12-03), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults.
 Good news: short beeps only. 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready.

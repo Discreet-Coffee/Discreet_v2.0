@@ -23,22 +23,32 @@ ScaleTrust  s_trust = ScaleTrust::kIgnored;
 uint32_t    s_shotStartMs = 0;     // when the brew switch went on
 uint32_t    s_pumpStartMs = 0;     // when the pump was allowed to start
 bool        s_holding = false;
+bool        s_loadCellSeen = false; // the load cell has answered since start-up, so it is fitted
 
-// load cell hold
-uint32_t s_holdStartMs = 0;
+// readings from the chosen scale (the load cell counts its own; the Bluetooth
+// scale is read every kBleReadingMs)
+uint32_t s_readingMark = 0;
+uint32_t s_readingNo = 0;          // counts readings once the pump runs
+float    s_latestW = 0;
+
+// the hold before the pump starts
+uint32_t s_tryStartMs = 0;
 bool     s_tareSent = false;
-uint32_t s_tareSample = 0;
-uint32_t s_holdSeenSample = 0;
+uint32_t s_tareAtMs = 0;
+uint8_t  s_skipReadings = 0;
 uint32_t s_stableSinceMs = 0;
+uint8_t  s_holdTries = 0;
+bool     s_holdFailed = false;     // error E10: waiting for Continue or the brew switch
+float    s_lastHoldW = 0;
+char     s_checkNote[64] = "";     // what the last zero check did (shown in /api/status)
 
-// load cell checks after the pump starts
-uint32_t s_checkSample = 0;
+// checks after the pump starts
 uint8_t  s_implausibleRun = 0;
 float    s_peakG = 0;              // the highest weight seen in 3 readings in a row
 float    s_prevW1 = 0, s_prevW2 = 0;
 
 // weight cut-off counting
-uint32_t s_cutSample = 0;
+uint32_t s_cutSeen = 0;
 uint8_t  s_overRun = 0;
 
 // calibration
@@ -52,116 +62,136 @@ uint32_t         s_calLastCount = 0;
 uint32_t         s_calStartMs = 0;
 float            s_calFactor = 0;
 
-// The scale failed a check: ignore it for the rest of the shot.
+bool usingLoadCell() { return s_source == ScaleSource::kLoadCell; }
+bool answering()     { return usingLoadCell() ? load_cell::valid() : ble_scale::connected(); }
+
+void markReadings(uint32_t nowMs) { s_readingMark = usingLoadCell() ? load_cell::sampleCount() : nowMs; }
+
+// True (with the weight) when the chosen scale has a new reading.
+bool newReading(uint32_t nowMs, float* w) {
+  if (usingLoadCell()) {
+    const uint32_t c = load_cell::sampleCount();
+    if (c == s_readingMark) return false;
+    s_readingMark = c;
+    *w = load_cell::weightG();
+    return true;
+  }
+  if (nowMs - s_readingMark < config::kBleReadingMs) return false;
+  s_readingMark = nowMs;
+  *w = ble_scale::weightG();
+  return true;
+}
+
+// The scale did something odd once the pump was running: no weight stop for the
+// rest of the shot. The shot itself carries on.
 void ignore(HeadsUpCode why) {
   s_trust = ScaleTrust::kIgnored;
   if (why != HeadsUpCode::kNone) faults::headsUp(why);
 }
 
-void endHold(uint32_t nowMs, bool success, HeadsUpCode why) {
+void startPump(uint32_t nowMs, bool trusted) {
   s_holding = false;
   s_pumpStartMs = nowMs;
-  s_checkSample = load_cell::sampleCount();
-  s_cutSample = s_checkSample;
+  markReadings(nowMs);
+  s_readingNo = s_cutSeen = 0;
   s_implausibleRun = 0;
   s_overRun = 0;
   s_peakG = 0;
   s_prevW1 = s_prevW2 = 0;
   s_stableSinceMs = 0;
-  if (success) {
-    s_trust = ScaleTrust::kChecking;
-    Serial.println("[scale] load cell zero confirmed, pump released");
-  } else {
-    ignore(why);
-    Serial.printf("[scale] load cell hold failed (%s), starting without the scale\n", faults::name(why));
-  }
+  s_trust = trusted ? ScaleTrust::kTrusted : ScaleTrust::kIgnored;
 }
 
-// ---- load cell: the hold before the pump starts ----
-void updateHold(uint32_t nowMs) {
-  const uint32_t elapsed = nowMs - s_holdStartMs;
+// Error E10: the pump keeps waiting until Continue or the brew switch goes off.
+void failHold(const char* why) {
+  s_holdFailed = true;
+  snprintf(s_checkNote, sizeof(s_checkNote), "scale problem: %s (%.1f g)", why, static_cast<double>(s_lastHoldW));
+  Serial.printf("[scale] %s, pump waiting\n", s_checkNote);
+  faults::raise(FaultCode::kScaleProblem);
+}
 
-  if (!load_cell::valid()) {
-    endHold(nowMs, false, HeadsUpCode::kLoadCellNotResponding);
+// ---- the hold before the pump starts: zero, then steady at zero for 0.5 s and
+// still there 0.5 s later. Two tries, then error E10.
+void updateHold(uint32_t nowMs) {
+  if (s_holdFailed) return;
+  if (!answering()) {
+    failHold(usingLoadCell() ? "load cell not answering" : "Bluetooth scale not connected");
     return;
   }
+  const uint32_t elapsed = nowMs - s_tryStartMs;
   if (!s_tareSent && elapsed >= config::kHoldSettleMs) {
-    load_cell::requestTare();
+    if (usingLoadCell()) load_cell::requestTare(); else ble_scale::requestTare();
     s_tareSent = true;
-    s_tareSample = load_cell::sampleCount();
-    s_holdSeenSample = s_tareSample;
+    s_tareAtMs = nowMs;
+    s_skipReadings = usingLoadCell() ? 1 : 0;   // the load cell's next reading is the one that applies the tare
     s_stableSinceMs = 0;
+    markReadings(nowMs);
   }
-  if (s_tareSent && load_cell::sampleCount() != s_holdSeenSample) {
-    s_holdSeenSample = load_cell::sampleCount();
-    // The first reading after the request is the one that applies the tare. Judge the ones after it.
-    if (s_holdSeenSample != s_tareSample + 1) {
-      if (fabsf(load_cell::weightG()) <= config::kHoldToleranceG) {
+  float w;
+  if (s_tareSent && newReading(nowMs, &w)) {
+    if (s_skipReadings) {
+      s_skipReadings--;
+    } else if (!usingLoadCell() && nowMs - s_tareAtMs < config::kBleTareSettleMs) {
+      // the Bluetooth scale is still zeroing
+    } else {
+      s_lastHoldW = w;
+      if (fabsf(w) <= config::kHoldToleranceG) {
         if (s_stableSinceMs == 0) s_stableSinceMs = nowMs ? nowMs : 1;
       } else {
         s_stableSinceMs = 0;
       }
     }
   }
-  if (s_stableSinceMs != 0 && nowMs - s_stableSinceMs >= config::kHoldStableMs) {
-    endHold(nowMs, true, HeadsUpCode::kNone);
+  if (s_stableSinceMs != 0 && nowMs - s_stableSinceMs >= config::kHoldStableMs + config::kHoldRecheckMs) {
+    snprintf(s_checkNote, sizeof(s_checkNote), "zero confirmed after %lu ms (try %u)",
+             static_cast<unsigned long>(nowMs - s_shotStartMs), static_cast<unsigned>(s_holdTries + 1));
+    Serial.printf("[scale] %s, pump released\n", s_checkNote);
+    startPump(nowMs, true);
     return;
   }
-  if (elapsed >= config::kHoldTimeoutMs) endHold(nowMs, false, HeadsUpCode::kScaleFailedZeroCheck);
+  if (elapsed >= (usingLoadCell() ? config::kHoldTryMs : config::kBleHoldTryMs)) {
+    if (++s_holdTries >= config::kHoldTries) {
+      failHold("would not settle at zero");
+      return;
+    }
+    Serial.printf("[scale] not steady at zero (%.1f g), zeroing again\n", static_cast<double>(s_lastHoldW));
+    s_tryStartMs = nowMs - config::kHoldSettleMs;  // zero again straight away
+    s_tareSent = false;
+    s_stableSinceMs = 0;
+  }
 }
 
-// ---- load cell: checks once the pump is running ----
-void updateLoadCellChecks(uint32_t nowMs) {
+// ---- once the pump is running: only the "not believable" checks ----
+void updateRunning(uint32_t nowMs) {
   if (s_trust == ScaleTrust::kIgnored) return;
-  if (!load_cell::valid()) {
-    ignore(HeadsUpCode::kLoadCellNotResponding);
+  if (!answering()) {
+    // a lost Bluetooth scale was already announced (H1)
+    ignore(usingLoadCell() ? HeadsUpCode::kLoadCellNotResponding : HeadsUpCode::kNone);
     return;
   }
+  float w;
+  if (!newReading(nowMs, &w)) return;
+  s_readingNo++;
+  s_latestW = w;
   const uint32_t age = nowMs - s_pumpStartMs;
-  if (s_trust == ScaleTrust::kChecking && age >= config::kZeroWindowMs) s_trust = ScaleTrust::kTrusted;
-
-  const uint32_t count = load_cell::sampleCount();
-  if (count == s_checkSample) return;
-  s_checkSample = count;
-  const float w = load_cell::weightG();
   const float confirmed = fminf(w, fminf(s_prevW1, s_prevW2));   // a reading counts toward the peak only once it has been seen 3 times running
   s_prevW2 = s_prevW1;
   s_prevW1 = w;
 
-  if (age < config::kZeroWindowMs) {                       // zero window
-    if (fabsf(w) > config::kZeroWindowToleranceG) ignore(HeadsUpCode::kScaleFailedZeroCheck);
-    return;
-  }
-
-  // Is this reading believable?
   const float ceiling = config::kPlausibleBaseG + config::kMaxFlowGPerS * (static_cast<float>(age) / 1000.0f);
-  const bool tooHigh = w > ceiling;
-  const bool tooFarBelowPeak = (s_peakG - w) > config::kMaxDropBelowPeakG;
+  const bool tooHigh = w > ceiling;                              // climbing faster than coffee can
+  const bool tooFarBelowPeak = (s_peakG - w) > config::kMaxDropBelowPeakG;   // cup lifted or knocked
   if (tooHigh || tooFarBelowPeak) {
     if (s_implausibleRun < 255) s_implausibleRun++;
-    if (s_implausibleRun >= config::kImplausibleSamples) ignore(HeadsUpCode::kScaleNotBelievable);
+    if (s_implausibleRun >= config::kImplausibleSamples) {
+      snprintf(s_checkNote, sizeof(s_checkNote), "weight stop off: %.1f g %s, %lu ms after pump start",
+               static_cast<double>(w), tooHigh ? "too fast" : "dropped", static_cast<unsigned long>(age));
+      Serial.printf("[scale] %s\n", s_checkNote);
+      ignore(HeadsUpCode::kScaleNotBelievable);
+    }
   } else {
     s_implausibleRun = 0;
     if (confirmed > s_peakG) s_peakG = confirmed;
-  }
-}
-
-// ---- Bluetooth scale: the prototype's zero check ----
-void updateBluetoothChecks(uint32_t nowMs) {
-  if (s_trust == ScaleTrust::kIgnored) return;
-  if (!ble_scale::connected()) {
-    s_trust = ScaleTrust::kIgnored;                         // the loss was already announced as heads-up H1
-    return;
-  }
-  if (s_trust != ScaleTrust::kChecking) return;
-  const uint32_t elapsed = nowMs - s_shotStartMs;
-  if (elapsed < config::kBleZeroSettleMs) return;
-  if (fabsf(ble_scale::weightG()) > config::kBleZeroToleranceG) {
-    Serial.printf("[scale] Bluetooth zero check failed: %.1f g at %lu ms\n", ble_scale::weightG(), static_cast<unsigned long>(elapsed));
-    ignore(HeadsUpCode::kScaleFailedZeroCheck);
-  } else if (elapsed >= config::kBleZeroSettleMs + config::kBleZeroCheckMs) {
-    s_trust = ScaleTrust::kTrusted;
-    Serial.println("[scale] Bluetooth zero check passed");
   }
 }
 
@@ -217,16 +247,16 @@ void update(uint32_t nowMs) {
     case ble_scale::Event::kLost:      faults::headsUp(HeadsUpCode::kBluetoothScaleLost); break;
     case ble_scale::Event::kNone:      break;
   }
+  if (!s_loadCellSeen && load_cell::valid()) {
+    s_loadCellSeen = true;
+    Serial.println("[scale] load cell found");
+  }
 
   updateCalibration(nowMs);
 
-  if (!s_shotActive) return;
-  if (s_source == ScaleSource::kLoadCell) {
-    if (s_holding) updateHold(nowMs);
-    else updateLoadCellChecks(nowMs);
-  } else if (s_source == ScaleSource::kBluetooth) {
-    updateBluetoothChecks(nowMs);
-  }
+  if (!s_shotActive || s_source == ScaleSource::kNone) return;
+  if (s_holding) updateHold(nowMs);
+  else updateRunning(nowMs);
 }
 
 // ---------------------------------------------------------------------------
@@ -236,76 +266,77 @@ void startShot(uint32_t nowMs) {
   s_shotActive = true;
   s_shotStartMs = nowMs;
   s_pumpStartMs = nowMs;
-  s_holding = false;
   s_source = sourceNow();
-
-  ble_scale::requestTare();                                  // as in the prototype, both scales are zeroed
-  s_checkSample = s_cutSample = load_cell::sampleCount();
-  s_implausibleRun = s_overRun = 0;
-  s_peakG = 0;
-  s_prevW1 = s_prevW2 = 0;
-  s_stableSinceMs = 0;                                       // nothing left over from the last shot
-  s_tareSample = s_holdSeenSample = 0;
+  s_holdTries = 0;
+  s_holdFailed = false;
   s_tareSent = false;
+  s_stableSinceMs = 0;
+  s_lastHoldW = 0;
+  s_checkNote[0] = 0;
 
-  switch (s_source) {
-    case ScaleSource::kLoadCell:
-      s_holding = true;                                      // the pump waits for the scale
-      s_holdStartMs = nowMs;
-      s_tareSent = false;
-      s_trust = ScaleTrust::kChecking;
-      break;
-    case ScaleSource::kBluetooth:
-      load_cell::requestTare();
-      s_trust = ScaleTrust::kChecking;
-      break;
-    case ScaleSource::kNone:
-      load_cell::requestTare();
-      s_trust = ScaleTrust::kIgnored;                        // nothing to trust, no weight cut-off
-      break;
+  if (s_source == ScaleSource::kNone) {                      // no scale fitted: no hold, no weight stop
+    s_holding = false;
+    s_trust = ScaleTrust::kIgnored;
+    snprintf(s_checkNote, sizeof(s_checkNote), "no scale fitted");
+    return;
   }
+  s_holding = true;                                          // the pump waits for the scale
+  s_tryStartMs = nowMs;
+  s_trust = ScaleTrust::kChecking;
 }
 
 void endShot() {
   s_shotActive = false;
   s_holding = false;
+  if (s_holdFailed) faults::clear(FaultCode::kScaleProblem);  // brew switch off closes E10
+  s_holdFailed = false;
 }
+
+bool continueWithoutScale(uint32_t nowMs) {
+  if (!s_shotActive || !s_holding || !s_holdFailed) return false;
+  s_holdFailed = false;
+  faults::clear(FaultCode::kScaleProblem);
+  snprintf(s_checkNote, sizeof(s_checkNote), "continued without the scale");
+  Serial.println("[scale] continued without the scale: no weight stop for this shot");
+  startPump(nowMs, false);
+  return true;
+}
+
+bool waitingForContinue() { return s_shotActive && s_holding && s_holdFailed; }
 
 ScaleSource source() { return s_source; }
 
+// Bluetooth if connected; otherwise the load cell if it has answered since start-up
+// (so a load cell that stops answering is reported, not silently skipped);
+// otherwise none (no scale fitted).
 ScaleSource sourceNow() {
-  return ble_scale::connected() ? ScaleSource::kBluetooth
-                                : (load_cell::valid() ? ScaleSource::kLoadCell : ScaleSource::kNone);
+  if (ble_scale::connected()) return ScaleSource::kBluetooth;
+  if (s_loadCellSeen || load_cell::valid()) return ScaleSource::kLoadCell;
+  return ScaleSource::kNone;
 }
+void forgetLoadCell() { s_loadCellSeen = false; }
 ScaleTrust  trust()  { return s_trust; }
 bool        holding() { return s_holding; }
+const char* checkNote() { return s_checkNote; }
 
 bool cutOffReached(uint32_t nowMs, double targetG, double offsetG) {
-  if (!s_shotActive || s_trust != ScaleTrust::kTrusted) return false;
-
-  if (s_source == ScaleSource::kBluetooth) {
-    return (nowMs - s_shotStartMs) > config::kBleCutoffMinMs &&
-           static_cast<double>(ble_scale::weightG()) >= targetG - offsetG;
+  if (!s_shotActive || s_holding || s_trust != ScaleTrust::kTrusted) return false;
+  if (nowMs - s_pumpStartMs < config::kLockoutMs) {          // hard lock: too early to stop for weight
+    s_cutSeen = s_readingNo;
+    s_overRun = 0;
+    return false;
   }
-  if (s_source == ScaleSource::kLoadCell) {
-    const uint32_t count = load_cell::sampleCount();
-    if (nowMs - s_pumpStartMs < config::kLockoutMs) {        // hard lock: too early to stop for weight
-      s_cutSample = count;
+  if (s_readingNo != s_cutSeen) {
+    s_cutSeen = s_readingNo;
+    if (static_cast<double>(s_latestW) >= targetG - offsetG) {
+      if (s_overRun < 255) s_overRun++;
+    } else {
       s_overRun = 0;
-      return false;
     }
-    if (count != s_cutSample) {
-      s_cutSample = count;
-      if (static_cast<double>(load_cell::weightG()) >= targetG - offsetG) {
-        if (s_overRun < 255) s_overRun++;
-      } else {
-        s_overRun = 0;
-      }
-    }
-    return s_overRun >= config::kCutoffSamples;
   }
-  return false;
+  return s_overRun >= config::kCutoffSamples;
 }
+
 
 // ---------------------------------------------------------------------------
 bool  available() { return ble_scale::connected() || load_cell::valid(); }

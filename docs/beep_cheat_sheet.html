@@ -57,7 +57,7 @@
   </header>
 
   <div class="legend">
-    <div class="e"><b><span class="l"></span><span class="l"></span> then shorts = ERROR</b>Count the short beeps after the two long ones. Repeats every 10 s while the problem is there.</div>
+    <div class="e"><b><span class="l"></span><span class="l"></span> then shorts = ERROR</b>Count the short beeps after the two long ones. Sounds once; the screen keeps showing it while the problem is there.</div>
     <div class="h"><b>Shorts then <span class="l"></span> = HEADS-UP</b>Count the short beeps before the long one. Sounds once. The machine carries on.</div>
     <div class="g"><b>Shorts only = GOOD NEWS</b>Count the short beeps. Sounds once.</div>
   </div>
@@ -92,6 +92,9 @@
     <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E9</td>
       <td class="what"><b>Update failed</b><span>A Wi-Fi update did not finish. The old firmware keeps running. Sounds once.</span></td>
       <td>Try the update again, with the machine close to the router.</td></tr>
+    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E10</td>
+      <td class="what"><b>Problem with the scale</b><span>The scale would not settle at zero before the shot, or stopped answering. The pump waits.</span></td>
+      <td>Turn the brew switch off and check the scale (nothing touching it, cup still, wiring). Or tap Continue with shot on the screen: the shot runs with no weight stop.</td></tr>
   </table></div>
 
   <h2 class="h">Heads-ups</h2>
@@ -101,10 +104,10 @@
       <td class="what"><b>Bluetooth scale lost</b><span>No weight stop until it reconnects.</span></td>
       <td>Check the scale is on and charged. You hear good news 3 when it reconnects.</td></tr>
     <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H2</td>
-      <td class="what"><b>Scale failed the zero check</b><span>Load cell: weight not steady at zero at the start of the shot. No weight stop for this shot.</span></td>
+      <td class="what"><b>Scale failed the zero check</b><span>No longer used (since 3 Dec 2026 this is error E10).</span></td>
       <td>Keep hands and cup still at the start of the shot. Check nothing touches the scale.</td></tr>
     <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H3</td>
-      <td class="what"><b>Scale reading not believable</b><span>Load cell: weight jumped or dropped. No weight stop for the rest of this shot.</span></td>
+      <td class="what"><b>Brew by weight disabled</b><span>Unexpected weight on the scale: it climbed faster than 8 g a second, or dropped. No weight stop for the rest of this shot; the shot carries on.</span></td>
       <td>Check the cup is not being knocked and the load cell is not touching anything.</td></tr>
     <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H4</td>
       <td class="what"><b>Load cell not responding</b><span>No readings from the load cell board during a shot. No weight stop for this shot.</span></td>

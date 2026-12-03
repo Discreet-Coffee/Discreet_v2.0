@@ -59,7 +59,10 @@ enum class FaultCode : uint8_t {          // errors: two long beeps, then the nu
   kHeaterNotHeating = 7,   // E7
   kMaxShotTime      = 8,   // E8
   kUpdateFailed     = 9,   // E9
+  kScaleProblem     = 10,  // E10 (added 2026-12-03)
 };
+
+constexpr uint8_t kHighestFaultCode = 10;   // keep in step with the list above
 
 enum class HeadsUpCode : uint8_t {        // short beeps (the number), then one long beep
   kNone                 = 0,

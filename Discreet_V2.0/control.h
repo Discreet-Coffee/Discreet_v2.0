@@ -30,6 +30,9 @@ enum class Command : uint8_t {
   kPumpPause,
   kPumpResume,
   kTare,
+  kContinueShot,   // E10: start the pump without the scale (no weight stop)
+  kFlushOn,        // flush mode on (see shot.h)
+  kFlushOff,
 };
 
 void adjust(Parameter parameter, int delta);
