@@ -66,7 +66,7 @@ The whole machine firmware has been rewritten: 43 source files (about 4,300 line
 | Old settings key names (2026-12-02) | Keep | V2 still reads a version 1 `config.json` (`ssid`, `Kp`, `setpoint`...), so builders can upgrade without redoing it |
 | Alerts on the screen and web page (2026-12-02) | Yes | New address `/api/alerts`. Errors: pop-up with OK, then a red strip while still active. Heads-ups and good news: shown 3 s, no button. Dismissing only affects that display. Beeps unchanged |
 | Screen update scope (2026-12-02) | New addresses + alerts only | Calibrate screen and matched limits later. Then `web_legacy.cpp` is removed once the updated screen is checked on the machine |
-| Prototype quirks (2026-12-02) | Decide later | The five quirks in section 5 stay for now |
+| Prototype quirks (2026-12-02, decided 2026-12-03) | Fixed | Pause button replaced by Profiles; brew temp +/- ignored while steaming; pump power shown is the real drive (section 5) |
 | Old web addresses (2026-12-02) | Remove | After Skorch checked the updated touchscreen on the machine: `web_legacy.cpp` and the old file and theme routes are gone. Builders update the screen and SD card pages with the machine |
 | E2 only during a shot (2026-12-03) | Yes | Between shots the closed boiler reads up to 12 bar while heating (a quirk of the Gaggia Classic), which raised E2 again and again. E2 is now watched only while the pressure is read during a shot: still at the top of the scale 2 s in means the sensor is stuck or the brew solenoid did not dump the boiler pressure. Clears when the brew switch goes off |
 | Pressure profiles (2026-12-03) | Yes | JSON files in `profiles/` on the card, up to 20 steps: a pressure (jump or ramp) or pump off, a time, and an optional early end on pressure or weight. One temperature per profile (the +/- buttons still nudge it). Each profile chooses at the weight: dump the pressure or let it ramp down. "Classic" (no profile) is the old behaviour, unchanged. On the screen: the Controls tiles a profile overrides are greyed out; a profile editor with a graph and step cards, plus templates. No web editor for now |
@@ -100,7 +100,10 @@ These are the only intended differences. Everything else was compared against th
 10. **Version 1 web addresses removed (2026-12-02):** `/getValues`, `/adjust?var=`, `/getConfig`, `/saveConfig`, `/temp`, `/pressure` and the old file and theme routes are gone. The touchscreen and the pages use `/api/...`. A version 1 `config.json` is still read.
 11. **Pressure profiles (2026-12-03):** with a profile selected, its steps run instead of pre-infusion, bloom and extraction, and its own temperature and stop weight are used (`profile.cpp`, and `runProfile` in `shot.cpp`). With Classic selected nothing changes, which `shot_vs_prototype` still checks. Selecting, saving or deleting a profile is refused while a shot is running; a running shot works from its own copy of the profile.
 
-**Prototype quirks kept on purpose:** adjusting the brew temperature while steaming drops the target into the brew range; the pump power shown still follows the pre-infusion and extraction pressure buttons; the shown pump power stays at its last value between shots; Pause is overwritten by the control loop during a shot.
+**Prototype quirks (decided 2026-12-03):**
+- Pause was overwritten by the control loop during a shot, so it never worked. The screen's Pause Pump button is now a Profiles button. The machine still accepts `pumpPause`/`pumpResume` (the current web page uses them) until the web page is rebuilt.
+- The brew temperature +/- now does nothing while steaming (it used to drop the target into the brew range).
+- The pump power in `/api/status` is what the pump is actually driven at (`pump::appliedPower`): 0 between shots, when paused and during an overpressure cut. It no longer follows the pressure buttons or keeps its last value between shots.
 
 ## 6. Error codes (all errors are 2 long beeps, then N short)
 
@@ -183,7 +186,7 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
 
 **Machine**
 5. A firmware build stamp in `/api/status` and the web page footer, like the screen's "Built ..." line (asked 2026-12-03).
-6. The five prototype quirks (section 5): decide each one, starting with Pause being overridden during a shot.
+6. ~~The prototype quirks~~: decided 2026-12-03 (section 5).
 7. H2 during group flushes: the load cell sits under the drip tray, so flush water fails its zero check. Known, left as it is for now.
 
 **Screen** (Screen_Discreet repository)

@@ -106,6 +106,10 @@ int main() {
     CHECK(scale::calibrationState() == scale::CalibrationState::kFailed, "readings that do not agree (2 g spread): refused");
     settings::load(); CHECK(scale::startCalibration(100.0), "restarts"); feed(1.0f, 12); CHECK(scale::calibrationState() == scale::CalibrationState::kFailed, "no weight on the scale: refused");
     CHECK(scale::startCalibration(100.0), "restarts"); feed(-50.0f, 12); CHECK(scale::calibrationState() == scale::CalibrationState::kDone && scale::calibrationFactor() > 0, "a negative reading flips the factor's sign, which fixes a wrongly wired cell");
+    // the real order: the loop takes nowMs, then the web request starts calibration a few ms later
+    settings::load(); fakeLoadCellReset(); CHECK(scale::startCalibration(100.0), "restarts"); scale::update(fakeNow() - 5);
+    CHECK(scale::calibrationState() == scale::CalibrationState::kRunning, "a start time a few ms after this pass is not a timeout"); feed(50.0f, 12);
+    CHECK(scale::calibrationState() == scale::CalibrationState::kDone, "and it then completes");
     CHECK(!scale::startCalibration(2.0) && !scale::startCalibration(9000.0) && !scale::startCalibration(1500.0), "known weight outside 5 g to 1000 g refused (the load cell is 1 kg)");
     fakeLoadCellValid(false); CHECK(!scale::startCalibration(100.0), "refused when the load cell is not responding"); fakeLoadCellValid(true);
     CHECK(scale::startCalibration(100.0), "starts"); for (int i = 0; i < 80; i++) { fakeNow() += 100; scale::update(fakeNow()); } CHECK(scale::calibrationState() == scale::CalibrationState::kFailed, "no readings arriving: timed out");

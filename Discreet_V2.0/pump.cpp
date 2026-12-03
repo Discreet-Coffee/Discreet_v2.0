@@ -13,10 +13,14 @@ namespace {
 DimmableLight s_light(pins::kDimmerThyristor);
 int      s_power = 0;
 double   s_targetBar = 0;
+int      s_applied = 0;      // what the dimmer is actually set to now
 uint32_t s_lastUpdateMs = 0;
 uint8_t  s_trimCalls = 0;
 
-void apply(int power) { s_light.setBrightness(static_cast<uint8_t>(power)); }
+void apply(int power) {
+  s_applied = power;
+  s_light.setBrightness(static_cast<uint8_t>(power));
+}
 
 // Starting power for a pressure target (same table as the prototype).
 int basePowerFor(double bar) {
@@ -34,6 +38,7 @@ void begin() {
   s_power = 0;
   s_targetBar = 0;
   s_lastUpdateMs = 0;
+  s_applied = 0;
   s_trimCalls = 0;
 }
 
@@ -79,6 +84,7 @@ void pause()  { apply(0); }
 void resume() { apply(s_power); }
 
 uint8_t power() { return static_cast<uint8_t>(s_power); }
+uint8_t appliedPower() { return static_cast<uint8_t>(s_applied); }
 double  targetBar() { return s_targetBar; }
 
 }  // namespace pump

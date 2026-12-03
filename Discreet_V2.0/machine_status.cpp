@@ -21,7 +21,7 @@ void collect(MachineStatus& s) {
   s.steaming      = temperature::steamMode();
 
   s.pressureBar   = static_cast<float>(pressure::bar());
-  s.pumpPower     = pump::power();
+  s.pumpPower     = pump::appliedPower();   // the real drive, not the stored figure (2026-12-03)
 
   s.shotState     = shot::state();
   s.shotSeconds   = shot::shotSeconds();

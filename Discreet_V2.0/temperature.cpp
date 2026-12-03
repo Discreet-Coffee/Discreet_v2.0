@@ -168,6 +168,7 @@ bool   lockedOut() {
 }
 
 void adjustBrewTarget(int deltaC) {
+  if (s_steamMode) return;   // ignored while steaming (decided 2026-12-03; the prototype dropped the target into the brew range)
   // Same as the prototype: the target moves within 10..96 (as displayed), and
   // "Brew" will return to wherever it was left.
   const double lo = settings::kAdjustBrewTempMinC + offsetC();

@@ -174,7 +174,9 @@ void failCalibration(const char* message) {
 void updateCalibration(uint32_t nowMs) {
   if (s_calState != CalibrationState::kRunning) return;
   if (!load_cell::valid()) { failCalibration("Load cell stopped responding"); return; }
-  if (nowMs - s_calStartMs > config::kCalibrationTimeoutMs) { failCalibration("Timed out waiting for readings"); return; }
+  // signed: the start time comes from the web request, which runs after this pass took nowMs,
+  // so it can be a few ms "in the future" (unsigned, that wrapped round and timed out at once)
+  if (static_cast<int32_t>(nowMs - s_calStartMs) > static_cast<int32_t>(config::kCalibrationTimeoutMs)) { failCalibration("Timed out waiting for readings"); return; }
 
   const uint32_t count = load_cell::sampleCount();
   if (count == s_calLastCount) return;

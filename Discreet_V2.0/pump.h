@@ -31,7 +31,9 @@ void presetPowerFor(double targetBar);
 void pause();
 void resume();
 
-uint8_t power();            // the stored power (what the screen shows)
+uint8_t power();            // the stored power (the regulator works from this)
+uint8_t appliedPower();     // what the pump is actually being driven at now: 0 when stopped,
+                            // paused or cut for overpressure (what the screen shows)
 double  targetBar();
 
 }  // namespace pump

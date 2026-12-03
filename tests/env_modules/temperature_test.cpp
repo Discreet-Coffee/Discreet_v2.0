@@ -61,8 +61,10 @@ int main() {
   temperature::adjustBrewTarget(500); CHECK(temperature::targetDisplayC() == 96, "limited to 96");
   temperature::adjustBrewTarget(-500); CHECK(temperature::targetDisplayC() == 10, "limited to 10");
   temperature::adjustBrewTarget(83); temperature::steam(true); temperature::steam(false); CHECK(temperature::targetDisplayC() == 93, "Brew returns to the adjusted temperature");
-  // prototype quirk kept: adjusting while steaming clamps the steam target to the brew range and makes that the brew temperature
-  temperature::steam(true); temperature::adjustBrewTarget(1); CHECK(temperature::targetDisplayC() == 96 && temperature::steamMode(), "quirk kept: + while steaming drops the target into the brew range");
+  // the brew temperature buttons are ignored while steaming (the prototype dropped the target into the brew range)
+  { temperature::steam(true); const double steamTarget = temperature::targetDisplayC(); temperature::adjustBrewTarget(1);
+    CHECK(temperature::targetDisplayC() == steamTarget && temperature::steamMode(), "+ while steaming is ignored: the steam target stays");
+    temperature::steam(false); CHECK(temperature::targetDisplayC() == 93, "and Brew returns to the brew temperature as it was"); }
   // a save puts the target back to the saved brew temperature and refreshes steam
   Settings s = settings::active(); s.brewTempC = 88; s.steamTempC = 140; s.tempOffsetC = 9; settings::fakeSave(s);
   step(10, 100); CHECK(temperature::targetSensorC() == 97 && !temperature::steamMode(), "after a save: target = new brew temp + new offset, steam mode off");
