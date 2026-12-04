@@ -62,6 +62,10 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     check(lay(1366, 768).wide === true && Math.abs(lay(1366, 768).scale - 1.24) < 0.01, 'a laptop gets the screen layout, scaled to its height');
     check(lay(3840, 2000).scale === 2, 'a very big window never scales the screen layout above 2x');
     check(lay(1048, 624).wide === true && lay(1048, 624).scale === 1, 'a window just the screen size (plus margins) shows it at 1x');
+    // the live graph: the set temperature in the middle, the target weight at the top
+    check(L.tempToChart(93, 93) === 60 && L.tempToChart(30, 30) === 60 && L.tempToChart(135, 135) === 60, 'the set temperature is always in the middle of the graph (93, 30 or 135 C)');
+    check(L.tempToChart(88, 93) === 30 && L.tempToChart(103, 93) === 120 && L.tempToChart(20, 93) === 0, 'temperature: 10 degrees either side fills the graph, and beyond that it sits at the edge');
+    check(L.weightTop(36) === 36 && L.weightTop(18) === 18 && L.weightTop(0) === 60, 'weight: the target weight is the top of the graph (60 g with no weight stop)');
     calls.length = 0;
     await vm.runInContext('api.selectProfile("Lever")', ctx); await vm.runInContext('api.deleteProfile("My one")', ctx).catch(() => {}); await vm.runInContext('api.saveProfile({name:"x"})', ctx).catch(() => {});
     check(calls[0].method === 'POST' && calls[0].path === '/api/profiles/select' && calls[0].body.name === 'Lever', 'Use this posts {"name"} to /api/profiles/select');

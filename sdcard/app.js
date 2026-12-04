@@ -29,7 +29,7 @@ const discreet = (() => {
   const OFFLINE_AFTER_FAILS = 3;
   const SAMPLE_MS = 500;                       // the graph takes a reading every 0.5 s
   const GRAPH = { min: 15, max: 120, step: 5, start: 45, key: 'discreetGraphSecs' };
-  const TEMP_CHART = { min: 80, max: 100 };    // this window of degrees fills the graph height
+  const TEMP_CHART_HALF_C = 10;                // the graph: the set temperature in the middle, this many degrees above and below
   const NAME_CHARS = /[^A-Za-z0-9 _.\-]/g;
 
   // built-in limits: replaced by /api/limits once it is read
@@ -196,6 +196,12 @@ const discreet = (() => {
   const nameTaken = (names, name) => names.some((n) => n.toLowerCase() === name.toLowerCase());
   const cleanName = (t) => t.replace(NAME_CHARS, '').slice(0, limits.profile.nameMaxLength);
 
+  // The live graph (0 to 120 high). Temperature: the set temperature in the middle,
+  // TEMP_CHART_HALF_C degrees above and below. Weight: 0 at the bottom and the target
+  // weight at the top (60 g with no weight stop).
+  const tempToChart = (t, setC) => clamp(60 + (t - setC) / TEMP_CHART_HALF_C * 60, 0, 120);
+  const weightTop = (targetG) => (targetG > 0 ? targetG : 60);
+
   // Which layout for a window this size: the screen's (scaled to fit, never above
   // 2x) when the window is wider than tall and the screen's page would show at
   // 80% or more; otherwise the phone layout.
@@ -207,7 +213,8 @@ const discreet = (() => {
   }
 
   const logic = { limits, applyLimits, readStatus, weightLabel, infoLines, timerText, tempColour, profileFromJson,
-                  profileToJson, stepText, profileSummary, template, stepChange, nameTaken, cleanName, trim, clamp, layoutFor };
+                  profileToJson, stepText, profileSummary, template, stepChange, nameTaken, cleanName, trim, clamp, layoutFor,
+                  tempToChart, weightTop };
 
   // ----------------------------------------------------------------- page ----
   const $ = (id) => document.getElementById(id);
@@ -395,20 +402,20 @@ const discreet = (() => {
   function resetSeries() {
     const n = graphSecs * 1000 / SAMPLE_MS;
     const empty = () => new Array(n).fill(null);
-    series = { p: empty(), w: empty(), wt: empty(), t: empty(), tt: empty(), wmax: 60 };
+    series = { p: empty(), w: empty(), wt: empty(), t: empty(), tt: empty(), wmax: 60, centre: 93 };   // t and tt hold degrees
   }
   function push(arr, v) { arr.shift(); arr.push(v); }
-  const tempToChart = (t) => clamp((t - TEMP_CHART.min) / (TEMP_CHART.max - TEMP_CHART.min) * 120, 0, 120);
 
   function sample(shotActive) {
     if (shotActive) {
-      series.wmax = Math.max(60, Math.ceil(d.targetWeight * 1.4 / 10) * 10);
+      series.wmax = weightTop(d.targetWeight);
       push(series.p, d.pressure * 10);
       push(series.w, d.scaleOn ? d.weight : null);
       push(series.wt, d.scaleOn ? d.targetWeight : null);
     }
-    push(series.t, tempToChart(d.temp));                       // temperature always scrolls
-    push(series.tt, tempToChart(d.setpoint));
+    series.centre = d.setpoint;                                 // the lines are drawn around the set temperature
+    push(series.t, d.temp);                                     // temperature always scrolls
+    push(series.tt, d.setpoint);
     drawChart();
   }
   function clearShotLines() { ['p', 'w', 'wt'].forEach((k) => series[k].fill(null)); }
@@ -438,8 +445,9 @@ const discreet = (() => {
       });
       g.stroke();
     };
-    line(series.tt, 120, paint('temptarget'));
-    line(series.t, 120, paint('red'));
+    const temps = (arr) => arr.map((v) => (v === null ? null : tempToChart(v, series.centre)));
+    line(temps(series.tt), 120, paint('temptarget'));
+    line(temps(series.t), 120, paint('red'));
     line(series.wt, series.wmax, paint('ltgreen'));
     line(series.w, series.wmax, paint('green'));
     line(series.p, 120, paint('blue'));
