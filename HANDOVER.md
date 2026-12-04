@@ -4,7 +4,9 @@
 
 ## 1. Status in one paragraph
 
-The whole machine firmware has been rewritten: 43 source files (about 4,300 lines) plus the web pages for the SD card. **Every module was tested on a computer** against stand-ins for the hardware, and all 20 test suites pass (section 7). The shot logic, pump control and pressure reading give the same results as your prototype code on every one of 22.3 million simulated loop passes, and the old data feed (`/getValues`, `/temp`, `/pressure`) is identical to the prototype's for 4,000 random machine states. **Nothing has been run on real hardware**, and the Bluetooth, Wi-Fi update, web server and SD card code was only compiled against stand-ins. Treat the first real build as the start of testing, not the end.
+**Now (4 Dec 2026): firmware V2.1.2, screen V1.1.1.** V2.1.2 adds the memory watch (heads-up H7) and is on the machine (flashed over Wi-Fi 4 Dec, started cleanly with no H7). The shot, screen and web page results below were on V2.1.1. On the machine, a pressure profile shot at 93 C followed its ramps with no E2; the screen's footer, dark mode and graph (no resets, no gaps) look right; and the web page works on a phone, a laptop and a tablet (Skorch, 4 Dec). All 22 host-side test suites pass. Still to do: the rest of the bench checklist, and reading the memory line after shots with the Bluetooth scale (section 10).
+
+*Original status, when V2 was first written:* the whole machine firmware was rewritten into 43 source files (about 4,300 lines) plus the web pages for the SD card, every module tested on a computer against stand-ins for the hardware. The shot logic, pump control and pressure reading gave the same results as the prototype on every one of 22.3 million simulated loop passes.
 
 ## 2. What is in the repository (Discreet-Coffee/Discreet_v2.0)
 
@@ -74,6 +76,7 @@ The whole machine firmware has been rewritten: 43 source files (about 4,300 line
 | Flush mode (2026-12-03) | Yes | FLUSH on the screen's Brew page. While on, the brew switch just runs the pump (aims for 9 bar with the overpressure cut; E2 still stops it). No scale, profile, weight stop, E1 or 90 s limit. STOP FLUSH MODE turns it off; not saved, so a restart turns it off. Replaces trying to detect a flush |
 | Error beeps (2026-12-03) | Once | Errors beep once when raised and no longer repeat every 10 s. They stay on the screen while active |
 | E1 limit (2026-12-02) | Fix | A flush with no portafilter read 0.7 to 1.2 bar on the machine, so the old 0.5 bar limit never triggered. The limit is now 1.8 bar, or half the target for that part of the shot if lower (`kNoPressureBelowBar`, `kNoPressureTargetFraction`) |
+| Memory watch (2026-12-04) | H7, V2.1.2 | Instead of reading the memory line by hand, the machine watches itself: heads-up H7 "Memory low" once per power-on when the lowest free memory is under 20 KB or any task has under 0.5 KB spare stack. A heads-up, not an error, so a shot is never stopped by it |
 
 ## 5. Where behaviour differs from the prototype
 
@@ -128,7 +131,7 @@ These are the only intended differences. Everything else was compared against th
 
 Since 2026-12-03 every error beeps once when raised (no 10 s repeats).
 
-**Heads-ups** (N short, then one long): H1 Bluetooth scale lost, H2 scale failed the zero check (not used since 2026-12-03, replaced by E10), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults. **Good news** (short only): 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready (numbers changed by Skorch 2026-12-02).
+**Heads-ups** (N short, then one long): H1 Bluetooth scale lost, H2 scale failed the zero check (not used since 2026-12-03, replaced by E10), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (since V2.1.2: the machine carries on; send the developer a screenshot of the Defaults page footer). **Good news** (short only): 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready (numbers changed by Skorch 2026-12-02).
 
 ## 7. Test results
 
@@ -145,17 +148,18 @@ Run `tests/run_all.sh`. The tests use stand-ins for the Arduino libraries, so th
 | `scale` | Every load cell check and the Bluetooth behaviour, plus calibration |
 | `temperature`, `faults`, `buzzer`, `load_cell`, `control`, `web_files` | The rest of the modules |
 | `whole_firmware_scenario_1` to `_6` | The real `setup()` and `loop()` on fake hardware: normal boot, no card (E5), no Wi-Fi (E4), damaged settings (H5, H6), a whole load cell shot to the weight stop, and E3 |
+| `memory_watch` | H7 sounds once when the lowest free memory drops under 20 KB or any task's spare stack under 0.5 KB, never while memory is healthy, and only once per power-on (added 2026-12-04) |
 | `web_page_scripts` | The real page scripts run against the real JSON the firmware produces |
 
-Last run: **20 suites passed, 0 failed** (see `test_results.txt`).
+Last run: **22 suites passed, 0 failed** on 2026-12-04 (V2.1.2; `memory_watch` added) (see `test_results.txt`). The `profiles` suite was added on 2026-12-03, and `web_api` and `web_page_scripts` check the version number and memory readings since V2.1.1.
 
 Two problems the tests found and that are fixed: settings recovery wrote a truncated file (the JSON library was editing the text in place); and the hold state from one shot leaked into the next.
 
-Note: since that run, the tests were updated for the safety changes (section 5, item 9) and the good news renumbering, but they have not been run again (no Linux test machine yet).
+The tests run in WSL on Skorch's PC (command in CLAUDE.md).
 
 ### On the machine (`docs/machine_test_checklist.html`)
 
-Built with ESP32 core 2.0.17 and the prototype's libraries: flash 1,193,853 bytes (91% of the 1.2 MB app slot), globals 61,320 bytes (prototype: 1,172,605 and 61,072). Flashed by USB on 2026-12-01, updated over Wi-Fi on 2026-12-02.
+Built with ESP32 core 2.0.17 and the prototype's libraries. V2.1.2: flash 1,208,449 bytes (92% of the 1.2 MB app slot), globals 77,848 bytes (first V2 build: 1,193,853 and 61,320; prototype: 1,172,605 and 61,072). Flashed by USB on 2026-12-01, updated over Wi-Fi since.
 
 | Test | Date | Result | Notes |
 | --- | --- | --- | --- |
@@ -163,6 +167,11 @@ Built with ESP32 core 2.0.17 and the prototype's libraries: flash 1,193,853 byte
 | Two shots on the machine | 2026-12-02 | Pass | Reported by Skorch |
 | A1 to A5 Start-up, web page, touchscreen, holding temperature, Bluetooth scale | 2026-12-02 | Pass | |
 | B5 90 s shot limit (E8) | 2026-12-02 | Pass | Pump stopped and pressure released at 90 s |
+| Pressure profile shot at 93 C | 2026-12-04 | Pass | V2.1.1. Followed the ramps; no E2 (Skorch) |
+| Screen V1.1.1: footer, dark mode, live graph | 2026-12-04 | Pass | Two-line footer fits; dark mode right on every page; graph does not reset mid-shot, no gaps (Skorch) |
+| Web page on a laptop and a tablet | 2026-12-04 | Pass | "Works good, all of it" (Skorch) |
+| Memory readings, idle | 2026-12-04 | Reading | 68 KB free, lowest 66 KB; spare stack loop 4.8 KB, scale 4.9 KB, load cell 3.2 KB (no Bluetooth scale connected) |
+| V2.1.2 Wi-Fi update and start-up | 2026-12-04 | Pass | Memory watch running, no H7. espota needed `-I 192.168.1.5` (the PC's address) to get the machine's answer |
 | F1 Wi-Fi update | 2026-12-02 | Pass | First try blocked by Windows Firewall on the PC (E9 sounded, machine carried on). After the fix: 100%, restarted, settings kept. Temperature then settled around 93 C with the heater cycling |
 
 ## 8. Not verified, and where to look first
@@ -189,9 +198,9 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
 **Testing**
 1. ~~Run the host-side tests~~: all 21 suites passed on 2026-12-03 in WSL. The first run found one real bug (the profile list kept pointers to a reused name buffer; harmless on the device, whose ArduinoJson 7 copies, but now copied explicitly) and three out-of-date tests (steam ready is 4 beeps since the renumbering, a pump check I broke, and a missing include).
 2. Checklist (`docs/machine_test_checklist.html`, rewritten 2026-12-03): everything not marked done. A6 (build stamps), B1 to B4 and B6 to B9 (shots, pump power, E2, pop-ups), P1 to P9 (profile shots), S1 to S9 (screen pages and limits), C (steam, including +/- ignored while steaming), D1 to D6, E, G. D7 (calibration) passed 2026-12-03. The machine is kept at 30 C during development, so set it to 93 C for these.
-3. E2 on a real shot: no E2 while heating, and E2 if the pressure stays at 12 bar 2 s into a shot.
-4. Read the memory line (bottom of Defaults or Tuning, since V2.1.1) after a few real shots with the Bluetooth scale and the web page open, and decide whether any stack needs to be bigger.
-4a. A real shot with a pressure profile (the machine side is built and its addresses were checked on the machine on 2026-12-03, but no profile shot has been pulled yet). Watch how the pump follows ramps: it trims power in small steps, so a fast ramp may lag (tuning in `config.h`).
+3. E2 on a real shot: ~~no E2 during a profile shot~~ (passed 2026-12-04). Still to check: E2 if the pressure stays at 12 bar 2 s into a shot.
+4. ~~Read the memory line by hand~~: replaced 2026-12-04 by the memory watch (V2.1.2, Skorch's idea). The machine sounds heads-up H7 "Memory low" once per power-on when the lowest free memory is under 20 KB or any task has under 0.5 KB spare stack (limits in `config.h`, TUNE), and asks for a screenshot of the Defaults footer. Flashed 2026-12-04: started cleanly, no H7 (72 KB free, lowest 63 KB, spare stack loop 4.9 KB, scale 5.1 KB, load cell 3.3 KB). Skorch will report if H7 ever sounds.
+4a. ~~A real shot with a pressure profile~~: passed 2026-12-04 at 93 C, ramps followed, no E2. Original note: (the machine side is built and its addresses were checked on the machine on 2026-12-03, but no profile shot has been pulled yet). Watch how the pump follows ramps: it trims power in small steps, so a fast ramp may lag (tuning in `config.h`).
 
 **Machine**
 5. ~~A firmware build stamp in `/api/status` and the web page footer~~: `built` in `/api/status`, shown on the screen and at the bottom of the web page's Defaults and Tuning pages (2026-12-03).
@@ -203,11 +212,12 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
 7d. ~~Retire the `pumpPause` and `pumpResume` commands~~: removed 2026-12-03 (Skorch's go-ahead). `pump::pause()` stays: a Wi-Fi update uses it to stop the pump.
 
 **Screen** (Screen_Discreet repository)
-8. A load cell calibrate screen.
-9. Match the screen's limits to `/api/limits` (it allows Kp to 500, steam to 170, offset to -30 and weight offset to 20).
-10. Pressure profiles on the screen: the Profiles page (list, select, edit with a graph and step cards, templates), the Brew page line "Profile  <name>" (tap to open Profiles, step during a shot; this replaces the broken "Profile" line), and the Controls tiles a profile overrides greyed out.
+8. ~~A load cell calibrate screen~~: done (the Defaults page calibration card, 400 g).
+9. ~~Match the screen's limits to `/api/limits`~~: done (read from the machine, with built-in fallbacks). Original note: (it allows Kp to 500, steam to 170, offset to -30 and weight offset to 20).
+10. ~~Pressure profiles on the screen~~: done, and the screen was checked on the machine on 2026-12-04. Original note: the Profiles page (list, select, edit with a graph and step cards, templates), the Brew page line "Profile  <name>" (tap to open Profiles, step during a shot; this replaces the broken "Profile" line), and the Controls tiles a profile overrides greyed out.
 
 **Sharing**
 11. ~~A "V2 is here" link on the old Discreet repository's README.~~ Done 2026-12-04, with the website link.
-12. The `.bin` files as a GitHub Release.
+12. The `.bin` files as a GitHub Release (V2.1.1). Needs the GitHub command-line tool signed in on the PC (installed 2026-12-04; Skorch to run `gh auth login`).
+14. ~~Graph gaps mid-shot~~: none seen (2026-12-04). ~~Web page on a laptop and a tablet~~: works (2026-12-04).
 13. Zip both libraries folders for the Discord.

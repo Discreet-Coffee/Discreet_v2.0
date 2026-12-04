@@ -163,6 +163,7 @@ const char* name(HeadsUpCode code) {
     case HeadsUpCode::kLoadCellNotResponding: return "Load cell not responding";
     case HeadsUpCode::kSettingsBackupUsed:    return "Settings file damaged, backup used";
     case HeadsUpCode::kSettingsReset:         return "Settings reset to defaults";
+    case HeadsUpCode::kMemoryLow:             return "Memory low";
   }
   return "unknown";
 }
@@ -205,6 +206,7 @@ const char* advice(HeadsUpCode code) {
     case HeadsUpCode::kLoadCellNotResponding: return "No readings from the load cell board. No weight stop for this shot. Check its wiring.";
     case HeadsUpCode::kSettingsBackupUsed:    return "config.json could not be read, so the last good copy was used. Check your settings and save them once.";
     case HeadsUpCode::kSettingsReset:         return "No readable settings file on the card. Copy your config.json back, or enter your settings again.";
+    case HeadsUpCode::kMemoryLow:             return "The machine carries on. Please screenshot the bottom of the Defaults page and send it to the developer.";
   }
   return "";
 }

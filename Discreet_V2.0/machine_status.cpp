@@ -1,11 +1,9 @@
 #include "machine_status.h"
 
-#include <Arduino.h>
 #include <string.h>
 
-#include "ble_scale.h"
 #include "faults.h"
-#include "load_cell.h"
+#include "memory_watch.h"
 #include "pressure.h"
 #include "profile.h"
 #include "pump.h"
@@ -52,11 +50,12 @@ void collect(MachineStatus& s) {
   s.settings      = settings::active();
   s.live          = settings::live();
 
-  s.freeHeapBytes           = ESP.getFreeHeap();
-  s.lowestFreeHeapBytes     = ESP.getMinFreeHeap();
-  s.loopStackSpareBytes     = static_cast<int32_t>(uxTaskGetStackHighWaterMark(NULL));  // the main loop (this task)
-  s.scaleStackSpareBytes    = ble_scale::stackSpareBytes();
-  s.loadCellStackSpareBytes = load_cell::stackSpareBytes();
+  const memory_watch::Readings mem = memory_watch::read();
+  s.freeHeapBytes           = mem.freeHeapBytes;
+  s.lowestFreeHeapBytes     = mem.lowestFreeHeapBytes;
+  s.loopStackSpareBytes     = mem.loopStackSpareBytes;   // the main loop (status is built there)
+  s.scaleStackSpareBytes    = mem.scaleStackSpareBytes;
+  s.loadCellStackSpareBytes = mem.loadCellStackSpareBytes;
 }
 
 }  // namespace machine_status

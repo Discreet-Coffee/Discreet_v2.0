@@ -30,13 +30,13 @@ HANDOVER.md         decisions, differences from the prototype, test results, ris
 
 The libraries are not in this repository. They are shared as a zip on the Discord (versions in README.md).
 
-Module map (details in HANDOVER.md): constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`; `shot`, `profile`, `control`, `machine_status`; `network`, `web_server`, `web_api`, `web_files`.
+Module map (details in HANDOVER.md): constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`; `shot`, `profile`, `control`, `machine_status`; `network`, `web_server`, `web_api`, `web_files`; `memory_watch` (H7).
 
 ## Current status (be honest about this)
 
-- Builds for the ESP32 with core 2.0.17 and the prototype's library versions (README.md). Flash 91% of the 1.2 MB app slot.
+- Builds for the ESP32 with core 2.0.17 and the prototype's library versions (README.md). Flash 92% of the 1.2 MB app slot (V2.1.2).
 - Flashed to Skorch's machine on 2026-12-02: it started, pulled two shots and stopped a shot at 90 s with E8. Bench testing with `docs/machine_test_checklist.html` is in progress.
-- All 21 host-side test suites passed on 2026-12-03 (WSL on this PC; `tests/test_results.txt`). How to run them from Windows: `wsl bash -lc "cd /mnt/c/.../GIT/Discreet_V2.0 && ARDUINOJSON=$HOME/discreet_test_deps/ArduinoJson-6.21.5/src bash tests/run_all.sh"`.
+- All 22 host-side test suites passed on 2026-12-04 (WSL on this PC; `tests/test_results.txt`). How to run them from Windows: `wsl bash -lc "cd /mnt/c/.../GIT/Discreet_V2.0 && ARDUINOJSON=$HOME/discreet_test_deps/ArduinoJson-6.21.5/src bash tests/run_all.sh"`.
 - Do not say the firmware "works". Say what was tested and what was not.
 
 ## Rules for working here
@@ -58,7 +58,7 @@ Needs Linux (or WSL), g++, node, and ArduinoJson 6.21.5 (the version-6 calls are
 ARDUINOJSON=/path/to/ArduinoJson-6.21.5/src bash tests/run_all.sh
 ```
 
-Expect `21 suites passed, 0 failed` (the `profiles` suite was added on 2026-12-03). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
+Expect `22 suites passed, 0 failed` (`profiles` added 2026-12-03, `memory_watch` 2026-12-04). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
 
 ## Open items
 
@@ -75,5 +75,5 @@ Expect `21 suites passed, 0 failed` (the `profiles` suite was added on 2026-12-0
 ## Error code reference
 
 Errors: two long beeps, then N short. E1 no pressure, E2 pressure sensor fault, E3 no temperature reading, E4 no Wi-Fi, E5 no SD card, E6 over-temperature, E7 heater not heating, E8 maximum shot time, E9 update failed, E10 problem with the scale (pump waits; the screen offers Continue). Errors beep once (since 2026-12-03).
-Heads-ups: N short, then one long. H1 Bluetooth scale lost, H2 scale failed the zero check (unused since 2026-12-03), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults.
+Heads-ups: N short, then one long. H1 Bluetooth scale lost, H2 scale failed the zero check (unused since 2026-12-03), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (V2.1.2, `memory_watch`: once per power-on when the lowest free memory is under 20 KB or any task has under 0.5 KB spare stack; the machine carries on).
 Good news: short beeps only. 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready.

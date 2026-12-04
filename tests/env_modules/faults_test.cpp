@@ -46,7 +46,7 @@ int main() {
   CHECK(std::string(faults::name(FaultCode::kNoWifi)) == "No Wi-Fi" && std::string(faults::name(HeadsUpCode::kSettingsReset)) == "Settings reset to defaults", "names");
   CHECK(std::string(faults::name(GoodNews::kWifiConnected)) == "Wi-Fi connected" && std::string(faults::name(GoodNews::kSteamReady)) == "Steam ready", "good news names");
   { bool all = true; for (uint8_t n = 1; n <= 9; n++) all = all && std::string(faults::advice((FaultCode)n)).size() > 10;
-    for (uint8_t n = 1; n <= 6; n++) all = all && std::string(faults::advice((HeadsUpCode)n)).size() > 10;
+    for (uint8_t n = 1; n <= 7; n++) all = all && std::string(faults::advice((HeadsUpCode)n)).size() > 10;
     CHECK(all, "every error and heads-up has a line of advice"); }
 
   printf("Alert history (/api/alerts):\n");

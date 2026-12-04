@@ -43,8 +43,11 @@ typedef void* TaskHandle_t;
 inline void vTaskDelay(int) {}
 inline int xTaskCreate(void (*)(void*), const char*, uint32_t, void*, int, void*) { return 1; }
 inline int xTaskCreatePinnedToCore(void (*)(void*), const char*, uint32_t, void*, int, void*, int) { return 1; }
-inline unsigned uxTaskGetStackHighWaterMark(TaskHandle_t) { return 1500; }   // fake spare stack, bytes
-struct EspFake { uint32_t getFreeHeap() { return 150000; } uint32_t getMinFreeHeap() { return 120000; } };
+inline unsigned& fakeLoopStackSpare() { static unsigned v = 1500; return v; }   // fake spare stack, bytes (tests can change it)
+inline unsigned uxTaskGetStackHighWaterMark(TaskHandle_t) { return fakeLoopStackSpare(); }
+inline uint32_t& fakeFreeHeap() { static uint32_t v = 150000; return v; }
+inline uint32_t& fakeMinFreeHeap() { static uint32_t v = 120000; return v; }
+struct EspFake { uint32_t getFreeHeap() { return fakeFreeHeap(); } uint32_t getMinFreeHeap() { return fakeMinFreeHeap(); } };
 inline EspFake& espInstance() { static EspFake e; return e; }
 #define ESP espInstance()
 inline void delay(unsigned long) {}

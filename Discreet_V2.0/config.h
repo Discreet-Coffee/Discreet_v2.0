@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.1.1";
+constexpr const char* kFirmwareVersion = "V2.1.2";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -253,5 +253,14 @@ static_assert(kBeepShortMs < kBeepLongMs, "short beep must be shorter than long 
 static_assert(kOverTemperatureC > 160, "over-temperature limit is below the old 160 limit");
 static_assert(kCutoffSamples >= 1, "cut-off needs at least one sample");
 static_assert(kBrewSwitchOffPasses >= 1, "brew switch debounce needs at least one pass");
+
+// ---------------------------------------------------------------------------
+//  Memory watch (NEW 2026-12-04, Skorch's limits). Heads-up H7 "Memory low" sounds
+//  once per power-on when the lowest free memory since start-up, or the spare stack
+//  of the main loop or either scale task, drops below these. The machine carries on.
+// ---------------------------------------------------------------------------
+constexpr uint32_t kMemoryCheckIntervalMs = 1000;
+constexpr uint32_t kMemoryLowHeapBytes    = 20 * 1024;   // 20 KB. TUNE
+constexpr uint32_t kMemoryLowStackBytes   = 512;         // 0.5 KB. TUNE
 
 }  // namespace config

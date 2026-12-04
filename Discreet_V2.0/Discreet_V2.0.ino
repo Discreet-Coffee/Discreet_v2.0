@@ -11,6 +11,7 @@
 //    temperature pressure pump valve             the machine
 //    load_cell ble_scale scale                   weighing
 //    shot profile control machine_status         the shot, pressure profiles and the commands
+//    memory_watch                                 warns (H7) if memory runs low
 //    network web_server web_api web_files        Wi-Fi and the web pages
 //
 //  Arduino IDE: keep all of these files in this sketch folder.
@@ -20,6 +21,7 @@
 #include "buzzer.h"
 #include "config.h"
 #include "faults.h"
+#include "memory_watch.h"
 #include "network.h"
 #include "pressure.h"
 #include "profile.h"
@@ -105,6 +107,7 @@ void loop() {
   temperature::update(now);
   shot::update(now);
   faults::update(now);
+  memory_watch::update(now);
   buzzer::update();
 
   reportLoopRate(now);

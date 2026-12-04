@@ -72,6 +72,7 @@ enum class HeadsUpCode : uint8_t {        // short beeps (the number), then one 
   kLoadCellNotResponding = 4,  // H4
   kSettingsBackupUsed   = 5,   // H5
   kSettingsReset        = 6,   // H6
+  kMemoryLow            = 7,   // H7 (added 2026-12-04): the memory watch, once per power-on
 };
 
 enum class GoodNews : uint8_t {           // short beeps only. Numbers chosen by Skorch (2026-12-02)
