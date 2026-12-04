@@ -7,7 +7,7 @@ profiling, pre-infusion and bloom, a weight stop with a Bluetooth scale or a loa
 and a web interface served from an SD card. Designed on the Gaggia Classic Pro, and
 suits most single boiler machines.
 
-Join the Discord: discreetcoffee.co.uk
+Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discord: [discreetcoffee.co.uk/discord](https://discreetcoffee.co.uk/discord)
 
 > **Version 2** is a full rewrite of the firmware into separate modules, with fault
 > detection and beep codes. It has run on the author's machine and is being bench tested
