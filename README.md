@@ -1,6 +1,6 @@
 # Discreet ☕
 
-> **Pre-testing (4 Dec 2026):** the latest changes (the new web UI, pressure profiles, the new scale checks and error E10, flush mode) pass the automated tests and the web UI works on the machine, but they are still not fully tested. Use the tag `v2.0-first-good-shot` for the last version proven on a machine.
+> **Untested (4 Dec 2026):** the latest changes (the web UI with its screen layout for wide windows and dark mode, the live graph fixes, pressure profiles, the new scale checks and error E10, flush mode) pass the automated tests and are on the machine, but have not been tested on it yet. Use the tag `v2.0-first-good-shot` for the last version proven on a machine.
 
 An open-source ESP32 espresso machine controller: PID temperature control, pressure
 profiling, pre-infusion and bloom, a weight stop with a Bluetooth scale or a load cell,
