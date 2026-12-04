@@ -208,6 +208,6 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
 10. Pressure profiles on the screen: the Profiles page (list, select, edit with a graph and step cards, templates), the Brew page line "Profile  <name>" (tap to open Profiles, step during a shot; this replaces the broken "Profile" line), and the Controls tiles a profile overrides greyed out.
 
 **Sharing**
-11. A "V2 is here" link on the old Discreet repository's README.
+11. ~~A "V2 is here" link on the old Discreet repository's README.~~ Done 2026-12-04, with the website link.
 12. The `.bin` files as a GitHub Release.
 13. Zip both libraries folders for the Discord.
