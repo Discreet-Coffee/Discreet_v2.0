@@ -343,7 +343,7 @@ const discreet = (() => {
 
   // ============================================================= Brew page ====
   let weightRing, tempRing, dispP = 0, dispW = 0, dispT = 0;
-  let lastSeconds = 0, lastSecondsChange = 0, wasShot = false;
+  let wasShot = false;
 
   function updateBrew(shotActive) {
     dispP += (d.pressure - dispP) * 0.35;
@@ -993,11 +993,13 @@ const discreet = (() => {
     setText(banner, "Can't reach the coffee machine. Is it switched on?");
     if (!online || !d) return;
 
-    if (d.seconds !== lastSeconds) { lastSeconds = d.seconds; lastSecondsChange = Date.now(); }
-    const shotActive = d.seconds > 0 && Date.now() - lastSecondsChange < 2000;
+    // A shot runs while the machine says the brew switch is on; a new one starts only when
+    // the switch goes from off to on. (It used to be guessed from the timer, so a second or
+    // two without replies mid-shot wiped the graph.) Offline: nothing changes (returned above).
+    const shotActive = d.brewOn;
     updateBrew(shotActive);
     updateControls();
-    if (shotActive && !wasShot) clearShotLines();          // a new shot: empty pressure and weight lines
+    if (shotActive && !wasShot) clearShotLines();          // brew switch on: empty pressure and weight lines
     wasShot = shotActive;
     if (Date.now() - lastSample >= SAMPLE_MS) { lastSample = Date.now(); sample(shotActive); }
     flushTick();
