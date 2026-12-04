@@ -4,7 +4,7 @@
 //  The standard interface for the web page and the touchscreen (the version 1
 //  addresses were removed on 2026-12-02). Changes are POST requests with a JSON body.
 //
-//    GET  /api/status        everything the screen shows (also "firmware" and "built", the build date and time)
+//    GET  /api/status        everything the screen shows (also "firmware", the version from config.h, "built", and "memory", the free heap and spare stack)
 //    POST /api/adjust        {"parameter":"preinfusionS","delta":1}
 //    POST /api/command       {"command":"tare"}   (steamOn, steamOff, tare, continueShot, flushOn, flushOff)
 //    GET  /api/config        the saved settings

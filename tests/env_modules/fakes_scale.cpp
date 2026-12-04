@@ -10,7 +10,7 @@ struct BLE { static bool& connected() { static bool c = false; return c; } stati
 struct FD { static std::vector<HeadsUpCode>& heads() { static std::vector<HeadsUpCode> v; return v; } static std::vector<GoodNews>& good() { static std::vector<GoodNews> v; return v; } };
 namespace load_cell {
   void begin() {} float weightG() { return LC::w(); } bool valid() { return LC::valid(); } uint32_t sampleCount() { return LC::count(); }
-  void requestTare() { LC::pending() = true; LC::tares()++; } void step(uint32_t) {}
+  void requestTare() { LC::pending() = true; LC::tares()++; } void step(uint32_t) {} int32_t stackSpareBytes() { return 2000; }
 }
 void fakeLoadCellSample(float trueWeight) { LC::trueW() = trueWeight; if (LC::pending()) { LC::offset() = trueWeight; LC::pending() = false; } LC::w() = trueWeight - LC::offset(); LC::count()++; }
 void fakeLoadCellValid(bool v) { LC::valid() = v; }
@@ -18,7 +18,7 @@ int  fakeLoadCellTares() { return LC::tares(); }
 void fakeLoadCellReset() { LC::offset() = 0; LC::w() = 0; LC::valid() = true; LC::pending() = false; LC::tares() = 0; }
 namespace ble_scale {
   void begin() {} bool connected() { return BLE::connected(); } float weightG() { return BLE::w(); } void requestTare() { BLE::tares()++; }
-  Event takeEvent() { Event e = BLE::ev(); BLE::ev() = Event::kNone; return e; }
+  Event takeEvent() { Event e = BLE::ev(); BLE::ev() = Event::kNone; return e; } int32_t stackSpareBytes() { return 3000; }
 }
 void fakeBle(bool connected, float w) { BLE::connected() = connected; BLE::w() = w; }
 void fakeBleEvent(ble_scale::Event e) { BLE::ev() = e; }

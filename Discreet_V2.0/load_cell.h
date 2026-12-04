@@ -26,4 +26,6 @@ void requestTare();
 // One pass of the task's loop. Called by the task. Public so tests can drive it.
 void step(uint32_t nowMs);
 
+int32_t stackSpareBytes();  // least spare stack the task has had, bytes (-1 = not running)
+
 }  // namespace load_cell

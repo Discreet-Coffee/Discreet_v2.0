@@ -29,6 +29,11 @@ constexpr uint32_t kBootSettleMs          = 2000;   // wait after the serial por
 constexpr uint32_t kSdReleaseDelayMs      = 200;    // pause after SD and SPI are shut down
 constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine starts working
 
+// The firmware version, shown on the web page and the screen. Add 1 to the last
+// number for every build that is flashed. The middle number (a new feature) and the
+// first only change when Skorch decides.
+constexpr const char* kFirmwareVersion = "V2.1.1";
+
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
 // ---------------------------------------------------------------------------

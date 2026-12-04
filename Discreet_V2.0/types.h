@@ -191,6 +191,13 @@ struct MachineStatus {
   float   profileStopAtWeightG = 0;   // the selected profile's stop weight (0 = none, or Classic)
   float   profileTemperatureC  = 0;   // and its temperature (0 for Classic)
 
+  // Memory (bytes). "Lowest" and "spare" are the worst seen since start-up; -1 = not running.
+  uint32_t freeHeapBytes          = 0;
+  uint32_t lowestFreeHeapBytes    = 0;
+  int32_t  loopStackSpareBytes    = -1;
+  int32_t  scaleStackSpareBytes   = -1;
+  int32_t  loadCellStackSpareBytes = -1;
+
   // Settings in force
   Settings     settings;
   LiveSettings live;

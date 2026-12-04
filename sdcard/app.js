@@ -71,7 +71,7 @@ const discreet = (() => {
       source: j.scaleSource === 'bluetooth' ? 1 : j.scaleSource === 'loadCell' ? 2 : 0,
       brewOn, scaleWaiting: !!j.scaleWaiting, flushMode: !!j.flushMode,
       profileName: prof.name || '', profileStep: prof.step || 0, profileSteps: prof.steps || 0,
-      profileTargetBar: prof.targetBar || 0, built: j.built || '',
+      profileTargetBar: prof.targetBar || 0, firmware: j.firmware || '', memory: j.memory || null,
     };
     d.scaleHold = brewOn && j.shotState === 'hold';
     d.weightStopOff = brewOn && !d.scaleHold && d.source > 0 && j.scaleTrust === 'ignored';
@@ -86,6 +86,21 @@ const discreet = (() => {
     if (d.weightStopOff) return { text: 'NO WEIGHT STOP', colour: 'amber' };
     if (!d.scaleOn) return { text: 'DISABLED', colour: 'dim' };      // no scale fitted, or it stopped answering
     return { text: d.source === 1 ? 'BLE SCALE' : d.source === 2 ? 'LOAD CELL' : 'SCALE', colour: 'green' };
+  }
+
+  // the line at the bottom of Defaults and Tuning: the machine's version, then its memory
+  // readings (lowest and spare are the worst since the machine started)
+  function versionLine(d) {
+    let t = 'Machine' + (d && d.firmware ? ' ' + d.firmware : '');
+    const m = d && d.memory;
+    if (m) {
+      const kb = (b) => (b / 1024).toFixed(1);
+      const spare = (b) => (b >= 0 ? kb(b) + ' KB' : 'off');
+      t += '  ·  Memory ' + Math.round(m.freeBytes / 1024) + ' KB free, lowest ' + Math.round(m.lowestFreeBytes / 1024) + ' KB' +
+           '\nSpare stack: loop ' + spare(m.loopStackSpareBytes) + ', scale ' + spare(m.scaleStackSpareBytes) +
+           ', load cell ' + spare(m.loadCellStackSpareBytes);
+    }
+    return t;
   }
 
   // the four lines under the shot timer (the last one opens Profiles)
@@ -212,7 +227,7 @@ const discreet = (() => {
     return { wide, scale: wide ? Math.min(fit, LAYOUT.maxScale) : 1 };
   }
 
-  const logic = { limits, applyLimits, readStatus, weightLabel, infoLines, timerText, tempColour, profileFromJson,
+  const logic = { limits, applyLimits, readStatus, weightLabel, infoLines, versionLine, timerText, tempColour, profileFromJson,
                   profileToJson, stepText, profileSummary, template, stepChange, nameTaken, cleanName, trim, clamp, layoutFor,
                   tempToChart, weightTop };
 
@@ -690,7 +705,7 @@ const discreet = (() => {
     let t;
     if (!cfg.loaded) t = 'Loading configuration from the machine...';
     else if (cfg.dirty) t = 'Unsaved changes - press SAVE to write them to the machine.';
-    else t = 'Machine ' + location.host + (d && d.built ? '      Built: machine ' + d.built : '');
+    else t = versionLine(d);
     setText($('defInfo'), t);
     setText($('tunInfo'), t);
   }

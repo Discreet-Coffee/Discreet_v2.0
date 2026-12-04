@@ -13,6 +13,8 @@ namespace ble_scale {
 
 namespace {
 
+TaskHandle_t s_task = NULL;   // for the spare stack reading
+
 static NimBLEUUID kServiceUuid("0000FFB0-0000-1000-8000-00805F9B34FB");
 static NimBLEUUID kDataUuid("0000FFB2-0000-1000-8000-00805F9B34FB");
 static NimBLEUUID kWriteUuid("0000FFB1-0000-1000-8000-00805F9B34FB");
@@ -108,7 +110,7 @@ void begin() {
   scan->setInterval(config::kBleScanIntervalMs);
   scan->setWindow(config::kBleScanWindowMs);
   scan->setActiveScan(true);
-  xTaskCreate(task, "scale", config::kBleTaskStackBytes, NULL, 1, NULL);
+  xTaskCreate(task, "scale", config::kBleTaskStackBytes, NULL, 1, &s_task);
 }
 
 bool  connected()  { return s_connected; }
@@ -120,5 +122,8 @@ Event takeEvent() {
   s_event = static_cast<uint8_t>(Event::kNone);
   return static_cast<Event>(e);
 }
+
+// The least stack the task has had spare since it started, in bytes (-1 if not running).
+int32_t stackSpareBytes() { return s_task ? static_cast<int32_t>(uxTaskGetStackHighWaterMark(s_task)) : -1; }
 
 }  // namespace ble_scale

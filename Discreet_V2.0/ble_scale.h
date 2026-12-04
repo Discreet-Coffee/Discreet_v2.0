@@ -21,6 +21,8 @@ float weightG();            // zero when not connected
 
 void requestTare();         // sent to the scale within half a second
 
+int32_t stackSpareBytes();  // least spare stack the task has had, bytes (-1 = not running)
+
 enum class Event : uint8_t { kNone = 0, kConnected = 1, kLost = 2 };
 
 // Returns the oldest event the main loop has not seen yet, and forgets it.

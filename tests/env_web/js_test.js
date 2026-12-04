@@ -53,6 +53,10 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     s.untilWeightG = 1; L.stepChange(s, 'spUG', -1); check(s.untilWeightG === 0, 'end early on weight goes off below 1 g');
     check(L.nameTaken(['Lever', 'Turbo'], 'lever') && !L.nameTaken(['Lever'], 'Lever 2'), 'names are compared without capitals (the SD card ignores them)');
     check(L.cleanName('My/shot*1') === 'Myshot1' && L.cleanName('x'.repeat(60)).length === 40, 'names keep only the allowed characters and length');
+    // the version line: the firmware version from the status (status.json comes from the real firmware build)
+    check(/^Machine V2\.\d+\.\d+  ·  Memory 146 KB free, lowest 117 KB\nSpare stack: loop 1\.5 KB, scale 2\.9 KB, load cell 2\.0 KB$/.test(L.versionLine(d)), 'footer: version and memory: ' + L.versionLine(d));
+    check(L.versionLine(st({ memory: Object.assign({}, status.memory, { scaleStackSpareBytes: -1 }) })).includes('scale off'), 'a task that is not running shows off');
+    check(L.versionLine(st({ firmware: undefined, memory: undefined })) === 'Machine', 'an older machine without the readings: just Machine');
     // the layout: the screen's on a computer or a tablet held sideways, the phone's otherwise
     const lay = (w, h) => L.layoutFor(w, h);
     check(lay(390, 844).wide === false && lay(390, 844).scale === 1, 'a phone held upright gets the phone layout');

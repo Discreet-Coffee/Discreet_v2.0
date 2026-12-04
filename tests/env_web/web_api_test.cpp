@@ -35,10 +35,12 @@ int main() {
     a = server.request(HTTP_POST, "/api/adjust", {}, "{\"parameter\":\"preinfusionS\",\"delta\":2}"); CHECK(a.code == 200 && settings::live().preinfusionS == 10, "/api/adjust preinfusionS +2 -> 10"); }
 
   printf("Standard interface:\n");
-  { auto r = server.request(HTTP_GET, "/api/status"); DynamicJsonDocument d(2048);
+  { auto r = server.request(HTTP_GET, "/api/status"); DynamicJsonDocument d(3072);
     CHECK(r.code == 200 && !deserializeJson(d, r.body), "status is valid JSON");
     const char* keys[] = {"temperatureC", "targetTempC", "heaterOn", "steaming", "pressureBar", "pumpPower", "shotState", "shotSeconds", "brewSwitchOn", "valveReleased", "scaleOn", "scaleSource", "scaleTrust", "weightG", "settings", "live"};
     for (auto k : keys) CHECK(d.containsKey(k), k);
+    CHECK(d["firmware"] == config::kFirmwareVersion && strncmp(d["firmware"].as<const char*>(), "V2.", 3) == 0, "firmware version from config.h");
+    CHECK(d["memory"]["freeBytes"] == 150000 && d["memory"]["lowestFreeBytes"] == 120000 && d["memory"]["loopStackSpareBytes"] == 1500 && d["memory"]["scaleStackSpareBytes"] == 3000 && d["memory"]["loadCellStackSpareBytes"] == 2000, "memory readings: free, lowest, and the spare stack of the loop and both scale tasks");
     CHECK(!d.containsKey("fault") && !d.containsKey("faultName"), "fault codes are not in the data feed (decision on item 11)");
     CHECK(d["shotState"] == "idle" && d["settings"]["targetWeightG"] == 30 && d["live"]["preinfusionS"] == 10, "values come through under the standard names");
     auto a = server.request(HTTP_POST, "/api/adjust", {}, "{\"parameter\":\"weightOffsetG\",\"delta\":2}"); CHECK(a.code == 200 && a.body == "{\"ok\":true}" && settings::active().weightOffsetG == 3, "POST /api/adjust");

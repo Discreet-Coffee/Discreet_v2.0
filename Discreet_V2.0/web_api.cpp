@@ -251,7 +251,7 @@ String statusJson() {
   MachineStatus s;
   machine_status::collect(s);
 
-  DynamicJsonDocument doc(1280);
+  DynamicJsonDocument doc(1536);
   doc["temperatureC"]  = s.temperatureC;
   doc["targetTempC"]   = s.targetTempC;
   doc["heaterOn"]      = s.heaterOn;
@@ -288,8 +288,15 @@ String statusJson() {
   live["extractionPressureBar"]  = s.live.extractionPressureBar;
   live["preinfusionPressureBar"] = s.live.preinfusionPressureBar;
 
-  doc["firmware"] = "V2";
+  doc["firmware"] = config::kFirmwareVersion;
   doc["built"]    = __DATE__ " " __TIME__;      // when this firmware was compiled (the build is always a full one)
+
+  JsonObject mem = doc.createNestedObject("memory");   // bytes; lowest and spare are the worst since start-up
+  mem["freeBytes"]               = s.freeHeapBytes;
+  mem["lowestFreeBytes"]         = s.lowestFreeHeapBytes;
+  mem["loopStackSpareBytes"]     = s.loopStackSpareBytes;
+  mem["scaleStackSpareBytes"]    = s.scaleStackSpareBytes;
+  mem["loadCellStackSpareBytes"] = s.loadCellStackSpareBytes;
 
   JsonObject prof = doc.createNestedObject("profile");
   prof["name"]      = s.profileName;          // "" = Classic

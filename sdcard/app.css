@@ -121,7 +121,7 @@ canvas.chart { display: block; width: 100%; max-width: 100%; height: 190px; marg
 .switch input:checked + span { background: var(--blue); }
 .switch input:checked + span::before { transform: translateX(46px); }
 .steps-list { font-size: 13px; line-height: 1.7; margin: 0; padding-left: 0; list-style: none; }
-.footer-line { color: var(--dim); font-size: 12px; text-align: center; padding: 4px 8px; word-break: break-word; }
+.footer-line { color: var(--dim); font-size: 12px; text-align: center; padding: 4px 8px; word-break: break-word; white-space: pre-line; }
 a.link-btn { text-decoration: none; }
 
 /* ---- Profiles ---- */
@@ -274,6 +274,7 @@ body.wide .ctitle { font-size: 15px; font-weight: 500; }
 body.wide .card { padding: 12px 16px; }
 body.wide .btn { font-size: 18px; font-weight: 600; }
 body.wide .footer-line { position: absolute; left: 16px; top: 506px; width: 500px; text-align: left; font-size: 14px; padding: 0; }
+body.wide #tunInfo { top: 497px; }   /* the tuning page sits 9px lower; keeps both lines on the page */
 
 /* ---- Brew: three dials on top; graph, timer and buttons below ---- */
 body.wide #page-brew .grid2 { display: block; }

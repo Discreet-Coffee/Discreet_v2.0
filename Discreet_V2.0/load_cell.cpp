@@ -12,6 +12,8 @@ namespace load_cell {
 
 namespace {
 
+TaskHandle_t s_task = NULL;   // for the spare stack reading
+
 HX711 s_hx;
 
 volatile float    s_weightG = 0;
@@ -55,7 +57,7 @@ void task(void*) {
 void begin() {
   s_hx.begin(pins::kLoadCellData, pins::kLoadCellClock);
   followCalibration();
-  xTaskCreatePinnedToCore(task, "loadcell", config::kLoadCellTaskStackBytes, NULL, 1, NULL,
+  xTaskCreatePinnedToCore(task, "loadcell", config::kLoadCellTaskStackBytes, NULL, 1, &s_task,
                           config::kLoadCellTaskCore);
 }
 
@@ -86,5 +88,8 @@ float    weightG()     { return s_weightG; }
 bool     valid()       { return s_valid; }
 uint32_t sampleCount() { return s_sampleCount; }
 void     requestTare() { s_tareRequested = true; }
+
+// The least stack the task has had spare since it started, in bytes (-1 if not running).
+int32_t stackSpareBytes() { return s_task ? static_cast<int32_t>(uxTaskGetStackHighWaterMark(s_task)) : -1; }
 
 }  // namespace load_cell

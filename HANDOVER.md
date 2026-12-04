@@ -168,7 +168,7 @@ Built with ESP32 core 2.0.17 and the prototype's libraries: flash 1,193,853 byte
 ## 8. Not verified, and where to look first
 
 - **Compiling for the board.** The Bluetooth (NimBLE), update (ArduinoOTA), web server upload and streaming, mDNS and HX711 code was checked only against stand-ins. Expect to fix small compile differences.
-- **Memory.** Task stack sizes and heap use are unchanged from the prototype but unmeasured with the new code.
+- **Memory.** Task stack sizes are unchanged from the prototype. Since V2.1.1 the status reports the free heap, the lowest it has been, and the spare stack of the main loop and both tasks (shown at the bottom of Defaults and Tuning). First reading, idle with no Bluetooth scale: 71 KB free, lowest 42 KB; spare stack loop 4.8 KB, scale 5.0 KB, load cell 3.2 KB. Still to read after real shots with the Bluetooth scale connected.
 - **Loop speed.** The brew-off debounce counts loop passes. Check the serial line `Loop: N passes/s` (every 10 s) against the prototype. If the new loop is much faster, raise `kBrewSwitchOffPasses`.
 - **E1 and group flushes.** Running the pump with no portafilter stops the flush with E1 after 4 seconds (on purpose). With no portafilter the shower screen still reads about 1 bar, so the limit is 1.8 bar, or half the target if lower. Check a real shot is never stopped by it.
 - **The 170 °C limit** sits above the 165 °C steam thermostat. The thermostat acts first. A steam target of 150 plus an offset of 15 is 165.
@@ -190,7 +190,7 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
 1. ~~Run the host-side tests~~: all 21 suites passed on 2026-12-03 in WSL. The first run found one real bug (the profile list kept pointers to a reused name buffer; harmless on the device, whose ArduinoJson 7 copies, but now copied explicitly) and three out-of-date tests (steam ready is 4 beeps since the renumbering, a pump check I broke, and a missing include).
 2. Checklist (`docs/machine_test_checklist.html`, rewritten 2026-12-03): everything not marked done. A6 (build stamps), B1 to B4 and B6 to B9 (shots, pump power, E2, pop-ups), P1 to P9 (profile shots), S1 to S9 (screen pages and limits), C (steam, including +/- ignored while steaming), D1 to D6, E, G. D7 (calibration) passed 2026-12-03. The machine is kept at 30 C during development, so set it to 93 C for these.
 3. E2 on a real shot: no E2 while heating, and E2 if the pressure stays at 12 bar 2 s into a shot.
-4. Measure the stack use of the two tasks (`ble_scale` 6144 bytes, `load_cell` 4096 bytes) and the free heap on the device.
+4. Read the memory line (bottom of Defaults or Tuning, since V2.1.1) after a few real shots with the Bluetooth scale and the web page open, and decide whether any stack needs to be bigger.
 4a. A real shot with a pressure profile (the machine side is built and its addresses were checked on the machine on 2026-12-03, but no profile shot has been pulled yet). Watch how the pump follows ramps: it trims power in small steps, so a fast ramp may lag (tuning in `config.h`).
 
 **Machine**
