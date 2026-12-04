@@ -406,3 +406,4 @@ body.wide #spOv .sheet > :nth-child(10) { grid-row: 6; grid-column: 2; }
 body.wide #spOv .sheet > :nth-child(11) { grid-row: 7; grid-column: 1; margin-top: 22px !important; }
 body.wide #spOv .sheet > :nth-child(12) { grid-row: 7; grid-column: 2; margin-top: 22px !important; }
 body.wide #tplOv .sheet { width: 500px; }
+body.wide #spOv .pmv .btn { font-size: 30px; font-weight: 500; }

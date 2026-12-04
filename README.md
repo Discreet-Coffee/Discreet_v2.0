@@ -68,6 +68,26 @@ scaled to fit the window (never above twice the screen's size). Dark mode is a s
 Defaults page and is kept by each browser. The Wi-Fi settings and the SD card files are under
 Defaults. Add it to your phone's home screen to use it like an app.
 
+### What it looks like
+
+The web page on a computer, near the end of a blooming shot (pre-infusion, bloom, a ramp to
+9 bar, a decline towards 6 bar, the weight stop at 36 g, then the pressure ramping down).
+The touchscreen looks the same.
+
+![Brew page](docs/images/brew.png)
+
+| Dark mode | On a phone |
+| --- | --- |
+| ![Brew page in dark mode](docs/images/brew_dark.png) | <img src="docs/images/phone_brew.png" alt="Brew page on a phone" width="260"> |
+
+| Controls | Defaults | Tuning |
+| --- | --- | --- |
+| ![Controls](docs/images/controls.png) | ![Defaults](docs/images/defaults.png) | ![Tuning](docs/images/tuning.png) |
+
+| Profiles | Building a profile | Editing a step |
+| --- | --- | --- |
+| ![Profiles](docs/images/profiles.png) | ![Profile editor](docs/images/editor.png) | ![Step panel](docs/images/step.png) |
+
 Later updates can go over Wi-Fi with `builds/Discreet_V2_app.bin`: hostname `Discreet`,
 password `discreet`. The heater and pump switch off while an update runs.
 
