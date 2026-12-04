@@ -62,7 +62,10 @@ Join the Discord: discreetcoffee.co.uk
    monitor (115200 baud).
 
 **The web page** has the same pages as the touchscreen (Brew, Controls, Defaults and
-Profiles), laid out for a phone. The Wi-Fi settings and the SD card files are under
+Profiles). On a phone, or any narrow or upright window, it is laid out for a phone. On a
+computer, or a tablet held sideways, it switches by itself to the touchscreen's own layout,
+scaled to fit the window (never above twice the screen's size). Dark mode is a switch on the
+Defaults page and is kept by each browser. The Wi-Fi settings and the SD card files are under
 Defaults. Add it to your phone's home screen to use it like an app.
 
 Later updates can go over Wi-Fi with `builds/Discreet_V2_app.bin`: hostname `Discreet`,

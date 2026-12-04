@@ -1,5 +1,10 @@
 // ============================================================================
-// app.js  -  the main web page: the touchscreen's pages, for a phone.
+// app.js  -  the main web page: the touchscreen's pages.
+//
+// Two layouts, chosen by the window's shape (fitLayout): a phone layout for
+// narrow or upright windows, and the touchscreen's own 1024 x 600 layout,
+// scaled to fit, for wide landscape windows (computers, tablets held sideways).
+// Light or dark colours, chosen on the Defaults page and kept by this browser.
 //
 //   Brew      pressure gauge, weight, temperature, shot timer, live graph, and
 //             PROFILES / BREW / STEAM / TARE / FLUSH
@@ -191,15 +196,28 @@ const discreet = (() => {
   const nameTaken = (names, name) => names.some((n) => n.toLowerCase() === name.toLowerCase());
   const cleanName = (t) => t.replace(NAME_CHARS, '').slice(0, limits.profile.nameMaxLength);
 
+  // Which layout for a window this size: the screen's (scaled to fit, never above
+  // 2x) when the window is wider than tall and the screen's page would show at
+  // 80% or more; otherwise the phone layout.
+  const LAYOUT = { w: 1024, h: 600, minScale: 0.8, maxScale: 2, margin: 12 };
+  function layoutFor(vw, vh) {
+    const fit = Math.min((vw - 2 * LAYOUT.margin) / LAYOUT.w, (vh - 2 * LAYOUT.margin) / LAYOUT.h);
+    const wide = vw > vh && fit >= LAYOUT.minScale;
+    return { wide, scale: wide ? Math.min(fit, LAYOUT.maxScale) : 1 };
+  }
+
   const logic = { limits, applyLimits, readStatus, weightLabel, infoLines, timerText, tempColour, profileFromJson,
-                  profileToJson, stepText, profileSummary, template, stepChange, nameTaken, cleanName, trim, clamp };
+                  profileToJson, stepText, profileSummary, template, stepChange, nameTaken, cleanName, trim, clamp, layoutFor };
 
   // ----------------------------------------------------------------- page ----
   const $ = (id) => document.getElementById(id);
   const css = (name) => 'var(--' + name + ')';
   const SVGNS = 'http://www.w3.org/2000/svg';
-  const COLOURS = { blue: '#3AA7F5', red: '#E8462F', green: '#43A047', teal: '#00AEAE', amber: '#F2A33A', ltgreen: '#A5D6A7',
-                    text: '#1F2933', dim: '#7B8794', track: '#E3E7EC', grey: '#B8C0CA', temptarget: '#F3A99D' };
+  // the colours come from app.css, so they follow light or dark mode
+  const COLOURS = {};
+  ['blue', 'red', 'green', 'teal', 'amber', 'ltgreen', 'text', 'dim', 'track', 'grey', 'temptarget'].forEach((k) => { COLOURS[k] = css(k); });
+  const paint = (name) => getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();   // for the canvas
+  const DARK_KEY = 'discreetDark';
 
   let d = null;                     // the latest status
   let online = false, fails = 0, everOnline = false;
@@ -207,7 +225,8 @@ const discreet = (() => {
 
   function svg(tag, attrs, parent) {
     const n = document.createElementNS(SVGNS, tag);
-    Object.keys(attrs).forEach((k) => n.setAttribute(k, attrs[k]));
+    // colours go in the style, where var(--name) works
+    Object.keys(attrs).forEach((k) => { if (k === 'stroke' || k === 'fill') n.style[k] = attrs[k]; else n.setAttribute(k, attrs[k]); });
     if (parent) parent.appendChild(n);
     return n;
   }
@@ -239,7 +258,7 @@ const discreet = (() => {
   function setRing(ring, frac, colour) {
     frac = clamp(frac, 0, 1);
     if (Math.abs(frac - ring.frac) > 0.001) { ring.frac = frac; ring.ind.setAttribute('d', arcPath(50, 50, ring.r, 135, 135 + 270 * frac)); }
-    if (colour !== ring.colour) { ring.colour = colour; ring.ind.setAttribute('stroke', COLOURS[colour]); }
+    if (colour !== ring.colour) { ring.colour = colour; ring.ind.style.stroke = COLOURS[colour]; }
   }
   function setMarker(ring, frac) {
     const a = 135 + 270 * clamp(frac, 0.01, 0.99);
@@ -296,6 +315,30 @@ const discreet = (() => {
     if ((p === 'defaults' || p === 'tuning') && !cfg.dirty) loadConfig();
     if (p === 'profiles') profilesOnShow();
     if (p === 'brew') drawChart();
+  }
+
+  // ---- the layout: the screen's (scaled to fit) in a wide landscape window, else the phone's ----
+  let stageScale = 1, wideLayout = null;
+  function fitLayout() {
+    const { wide, scale } = layoutFor(window.innerWidth, window.innerHeight);
+    stageScale = scale;
+    document.body.classList.toggle('wide', wide);
+    $('stage').style.setProperty('--s', String(stageScale));
+    if (wide !== wideLayout) {
+      wideLayout = wide;
+      $('eGraph').setAttribute('viewBox', wide ? '0 0 974 214' : '0 0 560 230');   // the editor's graph fills its card
+      if (page === 'editor' && edit) refreshEditor();
+    }
+    drawChart();
+  }
+
+  // ---- dark mode: kept by this browser (the head of index.html applies it before the page shows) ----
+  function setDark(on) {
+    document.documentElement.classList.toggle('dark', on);
+    try { localStorage.setItem(DARK_KEY, on ? '1' : '0'); } catch (e) { /* not kept */ }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', paint('card'));
+    drawChart();
   }
 
   // ============================================================= Brew page ====
@@ -373,13 +416,13 @@ const discreet = (() => {
   function drawChart() {
     const c = $('chart');
     if (!c || page !== 'brew' || !series) return;
-    const dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+    const dpr = (window.devicePixelRatio || 1) * stageScale, W = c.clientWidth, H = c.clientHeight;
     if (!W) return;
     if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
     const g = c.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
-    g.strokeStyle = COLOURS.track;
+    g.strokeStyle = paint('track');
     g.lineWidth = 1;
     for (let i = 1; i <= 4; i++) { const y = Math.round(H * i / 5) + 0.5; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
     for (let i = 1; i <= 6; i++) { const x = Math.round(W * i / 7) + 0.5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
@@ -395,11 +438,11 @@ const discreet = (() => {
       });
       g.stroke();
     };
-    line(series.tt, 120, COLOURS.temptarget);
-    line(series.t, 120, COLOURS.red);
-    line(series.wt, series.wmax, COLOURS.ltgreen);
-    line(series.w, series.wmax, COLOURS.green);
-    line(series.p, 120, COLOURS.blue);
+    line(series.tt, 120, paint('temptarget'));
+    line(series.t, 120, paint('red'));
+    line(series.wt, series.wmax, paint('ltgreen'));
+    line(series.w, series.wmax, paint('green'));
+    line(series.p, 120, paint('blue'));
   }
 
   // ---- flush mode: a full-screen card; the brew switch just runs the pump ----
@@ -534,7 +577,7 @@ const discreet = (() => {
   }
 
   function saveCard(grid) {
-    const c = el('div', 'card wide stack', grid);
+    const c = el('div', 'card wide stack save-card', grid);
     el('div', 'ctitle', c, 'MACHINE CONFIG');
     const save = el('button', 'btn green big-btn', c, 'SAVE'); save.type = 'button';
     const revert = el('button', 'btn', c, 'REVERT'); revert.type = 'button';
@@ -553,6 +596,15 @@ const discreet = (() => {
     el('div', 'ctitle', tc, 'TUNING');
     el('div', 'sub center', tc, 'PID, offsets, graph time').style.margin = '22px 0';
     const ob = el('button', 'btn blue big-btn', tc, 'OPEN TUNING'); ob.type = 'button'; ob.dataset.go = 'tuning';
+    // dark mode: this browser only (the machine and the touchscreen are not changed)
+    const dk = el('div', 'card tile dark-tile', dg);
+    el('div', 'ctitle', dk, 'DARK MODE');
+    el('div', 'sub center dark-sub', dk, 'this browser only');
+    const dl = el('label', 'switch', dk);
+    const dsw = el('input', '', dl); dsw.type = 'checkbox'; dsw.id = 'darkSwitch';
+    el('span', '', dl);
+    dsw.checked = document.documentElement.classList.contains('dark');
+    dsw.addEventListener('change', () => setDark(dsw.checked));
     saveCard(dg);
 
     ['pidKp', 'pidKi', 'pidKd'].forEach((k) => { fieldTiles[k] = dialTile(tg, FIELDS[k].title, FIELDS[k].colour, (dir) => fieldStep(k, dir), 120); });
@@ -564,7 +616,7 @@ const discreet = (() => {
     el('span', '', lab);
     pidSwitch.addEventListener('change', () => { if (!cfg.loaded) { pidSwitch.checked = !!cfg.v.pidOnly; return; } cfg.v.pidOnly = pidSwitch.checked; markDirty(); });
     ['tempOffsetC', 'weightOffsetG'].forEach((k) => { fieldTiles[k] = dialTile(tg, FIELDS[k].title, FIELDS[k].colour, (dir) => fieldStep(k, dir), 120); });
-    graphTile = dialTile(tg, 'GRAPH TIME sec (this phone)', 'teal', (dir) => {
+    graphTile = dialTile(tg, 'GRAPH TIME sec', 'teal', (dir) => {
       graphSecs = clamp(graphSecs + dir * GRAPH.step, GRAPH.min, GRAPH.max);
       try { localStorage.setItem(GRAPH.key, String(graphSecs)); } catch (e) { /* not kept */ }
       resetSeries();
@@ -766,7 +818,7 @@ const discreet = (() => {
   // ---- the profile graph: target pressure over time, the steps shaded ----
   function drawProfile(s, p, sel) {
     s.textContent = '';
-    const VW = 560, VH = 230, X = 30, Y = 10, W = VW - X - 10, H = VH - Y - 30;
+    const vb = s.viewBox.baseVal, VW = vb.width || 560, VH = vb.height || 230, X = 30, Y = 10, W = VW - X - 10, H = VH - Y - 30;
     const shades = ['teal', 'blue', 'green', 'amber'];
     const total = p.steps.reduce((a, st) => a + st.seconds, 0);
     const hold = Math.max(4, Math.floor(total / 5));
@@ -1016,7 +1068,8 @@ const discreet = (() => {
     $('tplOv').addEventListener('click', (e) => { if (e.target === $('tplOv')) $('tplOv').classList.add('hidden'); });
 
     window.addEventListener('popstate', () => showPage(location.hash.slice(1) || 'brew', true));
-    window.addEventListener('resize', drawChart);
+    window.addEventListener('resize', fitLayout);
+    fitLayout();
     api.limits().then((j) => { applyLimits(j); $('eName').maxLength = limits.profile.nameMaxLength; }).catch(() => { /* built-in values */ });
     const first = location.hash.slice(1);
     history.replaceState(null, '', '#' + (first && first !== 'editor' ? first : 'brew'));

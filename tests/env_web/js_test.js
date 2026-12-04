@@ -53,6 +53,15 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     s.untilWeightG = 1; L.stepChange(s, 'spUG', -1); check(s.untilWeightG === 0, 'end early on weight goes off below 1 g');
     check(L.nameTaken(['Lever', 'Turbo'], 'lever') && !L.nameTaken(['Lever'], 'Lever 2'), 'names are compared without capitals (the SD card ignores them)');
     check(L.cleanName('My/shot*1') === 'Myshot1' && L.cleanName('x'.repeat(60)).length === 40, 'names keep only the allowed characters and length');
+    // the layout: the screen's on a computer or a tablet held sideways, the phone's otherwise
+    const lay = (w, h) => L.layoutFor(w, h);
+    check(lay(390, 844).wide === false && lay(390, 844).scale === 1, 'a phone held upright gets the phone layout');
+    check(lay(844, 390).wide === false, 'a phone held sideways gets the phone layout (the screen layout would be too small)');
+    check(lay(820, 1180).wide === false, 'a tablet held upright gets the phone layout');
+    check(lay(1180, 820).wide === true && Math.abs(lay(1180, 820).scale - 1.129) < 0.01, 'a tablet held sideways gets the screen layout, scaled to its width');
+    check(lay(1366, 768).wide === true && Math.abs(lay(1366, 768).scale - 1.24) < 0.01, 'a laptop gets the screen layout, scaled to its height');
+    check(lay(3840, 2000).scale === 2, 'a very big window never scales the screen layout above 2x');
+    check(lay(1048, 624).wide === true && lay(1048, 624).scale === 1, 'a window just the screen size (plus margins) shows it at 1x');
     calls.length = 0;
     await vm.runInContext('api.selectProfile("Lever")', ctx); await vm.runInContext('api.deleteProfile("My one")', ctx).catch(() => {}); await vm.runInContext('api.saveProfile({name:"x"})', ctx).catch(() => {});
     check(calls[0].method === 'POST' && calls[0].path === '/api/profiles/select' && calls[0].body.name === 'Lever', 'Use this posts {"name"} to /api/profiles/select');

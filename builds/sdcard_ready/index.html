@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <!-- The main web page: the same pages as the touchscreen (Brew, Controls,
-       Defaults, Profiles), laid out for a phone held upright. Code in app.js,
+       Defaults, Profiles): a phone layout, or the screen's own layout in a wide
+       window (app.js fitLayout), light or dark. Code in app.js,
        look in app.css, alerts in alerts.js. -->
   <title>Discreet Coffee</title>
   <meta charset="UTF-8">
@@ -10,13 +11,16 @@
   <meta name="theme-color" content="#FFFFFF">
   <link rel="shortcut icon" sizes="152x152" href="/wall.png">
   <link rel="stylesheet" href="app.css">
+  <!-- dark mode before anything is drawn (the switch is on the Defaults page) -->
+  <script>try { if (localStorage.getItem('discreetDark') === '1') document.documentElement.classList.add('dark'); } catch (e) {}</script>
   <script src="api.js" defer></script>
   <script src="alerts.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
+<div id="stage">
   <header class="topbar">
-    <div class="brand">Discreet Coffee</div>
+    <div class="brand"><img class="logo" src="logo.png" alt="">Discreet Coffee</div>
     <div class="conn"><span id="dot" class="dot"></span><span id="connText">Connecting...</span></div>
   </header>
   <div id="alertStrip" class="alert-strip hidden"></div>
@@ -26,20 +30,20 @@
     <!-- ======================= BREW ======================= -->
     <section id="page-brew" class="page">
       <div class="grid2">
-        <div class="card">
+        <div class="card b-press">
           <div class="ctitle">PRESSURE</div>
           <div class="ring gauge" id="gauge"></div>
           <div class="gauge-val"><span class="big" id="pressVal">0.0</span> <span class="sub">bar</span></div>
         </div>
-        <div class="card">
+        <div class="card b-weight">
           <div class="ctitle-row"><div class="ctitle">BREW WEIGHT</div><div class="src" id="weightSrc">DISABLED</div></div>
           <div class="ring" id="weightRing"><div class="ring-mid"><div class="big" id="weightVal">--</div><div class="sub" id="weightSub">target --</div></div></div>
         </div>
-        <div class="card">
+        <div class="card b-temp">
           <div class="ctitle">TEMPERATURE</div>
           <div class="ring" id="tempRing"><div class="ring-mid"><div class="big" id="tempVal">--</div><div class="sub" id="tempSub">target --</div></div></div>
         </div>
-        <div class="card">
+        <div class="card b-timer">
           <div class="ctitle">SHOT TIMER</div>
           <div class="timer" id="timerVal">0:00</div>
           <div class="sub center small" id="pumpVal">Pump power 0</div>
@@ -48,14 +52,14 @@
           <div class="info-line" id="info2">-</div>
           <div class="info-line info-link" id="info3" data-go="profiles">-</div>
         </div>
-        <div class="card wide">
+        <div class="card wide b-chart">
           <div class="ctitle-row">
             <div class="ctitle">LIVE SHOT (light = target)</div>
             <div class="legend"><span style="color:var(--blue)">Pressure</span><span style="color:var(--green)">Weight</span><span style="color:var(--red)">Temp</span></div>
           </div>
           <canvas class="chart" id="chart"></canvas>
         </div>
-        <div class="card wide stack">
+        <div class="card wide stack b-btns">
           <button class="btn blue big-btn" id="btnProfiles" data-go="profiles" type="button">PROFILES</button>
           <div class="btns2">
             <button class="btn green" id="btnBrew" data-command="steamOff" type="button">BREW</button>
@@ -77,7 +81,7 @@
     <!-- ======================= DEFAULTS ======================= -->
     <section id="page-defaults" class="page hidden">
       <div class="grid2" id="defGrid"></div>
-      <div class="card stack">
+      <div class="card stack d-cal">
         <div class="ctitle">SCALE CALIBRATION (load cell)</div>
         <div class="info-line">1&nbsp;&nbsp; Empty the scale, then tap TARE<br>2&nbsp;&nbsp; Put exactly 400 g on it (a mug of water)<br>3&nbsp;&nbsp; Wait 3 seconds, then tap CALIBRATE</div>
         <div class="small" id="calStatus"></div>
@@ -86,7 +90,7 @@
           <button class="btn green" id="calGo" type="button">CALIBRATE</button>
         </div>
       </div>
-      <div class="card stack">
+      <div class="card stack d-wifi">
         <div class="ctitle">WI-FI AND FILES</div>
         <div class="sub small">The Wi-Fi name and password, and the files on the SD card.</div>
         <div class="btns2">
@@ -99,14 +103,14 @@
 
     <!-- ======================= TUNING (no tab: opened from Defaults) ======================= -->
     <section id="page-tuning" class="page hidden">
-      <button class="btn plain" data-go="defaults" type="button">&lsaquo; DEFAULTS</button>
+      <button class="btn plain back-btn" data-go="defaults" type="button">&lsaquo; DEFAULTS</button>
       <div class="grid2" id="tunGrid"></div>
       <div class="footer-line" id="tunInfo"></div>
     </section>
 
     <!-- ======================= PROFILES ======================= -->
     <section id="page-profiles" class="page hidden">
-      <div class="card">
+      <div class="card p-list">
         <div class="ctitle">PROFILES</div>
         <div class="plist" id="plist"></div>
         <div class="btns2">
@@ -114,7 +118,7 @@
           <button class="btn" id="pTpl" type="button">FROM TEMPLATE</button>
         </div>
       </div>
-      <div class="card" id="pDetail">
+      <div class="card p-detail" id="pDetail">
         <div class="dname" id="pName"></div>
         <div class="sub small" id="pInfo"></div>
         <div class="msg" id="pMsg"></div>
@@ -131,7 +135,7 @@
 
     <!-- ======================= EDITOR (no tab: opened from Profiles) ======================= -->
     <section id="page-editor" class="page hidden">
-      <div class="card">
+      <div class="card e-head">
         <div class="ctitle">NAME</div>
         <input class="name-input" id="eName" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Name the profile">
         <div class="ed-row">
@@ -146,11 +150,11 @@
           <button class="btn" id="eRamp" type="button">Ramp down</button>
         </div>
       </div>
-      <div class="card">
+      <div class="card e-graph">
         <div class="msg" id="eMsg"></div>
         <svg class="pgraph" id="eGraph" viewBox="0 0 560 230"></svg>
       </div>
-      <div class="card">
+      <div class="card e-steps">
         <div class="ctitle">STEPS (tap one to change it, swipe for more)</div>
         <div class="cards-row" id="eCards"></div>
       </div>
@@ -217,5 +221,6 @@
     <div class="state" id="flushState"></div>
     <button class="btn red" id="flushStop" type="button">STOP FLUSH MODE</button>
   </div>
+</div>
 </body>
 </html>
