@@ -1,6 +1,6 @@
 # Discreet ☕
 
-> **First tested release: V2.1.2 (5 Dec 2026).** Tested on the developer's Gaggia Classic Pro: pressure profile shots, the touchscreen (V1.1.1), the web page on a phone, laptop and tablet, Wi-Fi updates, and the 90 s shot limit (E8). The full bench checklist is still in progress. Download it from [Releases](https://github.com/Discreet-Coffee/Discreet_v2.0/releases/tag/v2.1.2).
+> **Stable release: V2.1.2 (5 Dec 2026).** Tested over many shots on the developer's Gaggia Classic Pro: pressure profiles, the touchscreen (V1.1.1), the web page on a phone, laptop and tablet, and Wi-Fi updates. Edge cases may still turn up, so please try it and report anything odd on the [Discord](https://discreetcoffee.co.uk/discord). Download: [Releases](https://github.com/Discreet-Coffee/Discreet_v2.0/releases/tag/v2.1.2).
 
 An open-source ESP32 espresso machine controller: PID temperature control, pressure
 profiling, pre-infusion and bloom, a weight stop with a Bluetooth scale or a load cell,

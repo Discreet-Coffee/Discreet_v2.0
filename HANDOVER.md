@@ -4,7 +4,7 @@
 
 ## 1. Status in one paragraph
 
-**Now (5 Dec 2026): firmware V2.1.2, screen V1.1.1. V2.1.2 is the first tested release** (GitHub Release, 5 Dec, Skorch's call). V2.1.2 adds the memory watch (heads-up H7) and is on the machine (flashed over Wi-Fi 4 Dec, started cleanly with no H7). The shot, screen and web page results below were on V2.1.1. On the machine, a pressure profile shot at 93 C followed its ramps with no E2; the screen's footer, dark mode and graph (no resets, no gaps) look right; and the web page works on a phone, a laptop and a tablet (Skorch, 4 Dec). All 22 host-side test suites pass. Still to do: the rest of the bench checklist, the E2 stuck-high check, and checking the pressure sensor against a gauge (section 10).
+**Now (5 Dec 2026): firmware V2.1.2, screen V1.1.1. V2.1.2 is the stable release** (GitHub Release, 5 Dec). Skorch has pulled many shots on it and it works well; it is released so other people can test it too. Edge cases may still turn up. V2.1.2 adds the memory watch (heads-up H7) and is on the machine (flashed over Wi-Fi 4 Dec, started cleanly with no H7). The shot, screen and web page results below were on V2.1.1. On the machine, a pressure profile shot at 93 C followed its ramps with no E2; the screen's footer, dark mode and graph (no resets, no gaps) look right; and the web page works on a phone, a laptop and a tablet (Skorch, 4 Dec). All 22 host-side test suites pass. Still to do: the rest of the bench checklist, the E2 stuck-high check, and checking the pressure sensor against a gauge (section 10).
 
 *Original status, when V2 was first written:* the whole machine firmware was rewritten into 43 source files (about 4,300 lines) plus the web pages for the SD card, every module tested on a computer against stand-ins for the hardware. The shot logic, pump control and pressure reading gave the same results as the prototype on every one of 22.3 million simulated loop passes.
 
@@ -221,6 +221,6 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
 
 **Sharing**
 11. ~~A "V2 is here" link on the old Discreet repository's README.~~ Done 2026-12-04, with the website link.
-12. ~~The `.bin` files as a GitHub Release~~: V2.1.2 published 2026-12-05 (full flash, app and SD card zip), first as a pre-release, then the same day as the **first tested release** (Skorch). The README's "Untested" note was replaced to match. The website box on the three repos (not v1) is set to discreetcoffee.co.uk. Future releases: `gh release create` (the GitHub tool is signed in on the PC).
+12. ~~The `.bin` files as a GitHub Release~~: V2.1.2 published 2026-12-05 (full flash, app and SD card zip), first as a pre-release, then the same day as the **stable release** (Skorch: "draw a line in the sand"). The README, the screen's README and Release V1.1.1, and the website's Install page all say so. The website box on the three repos (not v1) is set to discreetcoffee.co.uk. Future releases: `gh release create` (the GitHub tool is signed in on the PC).
 14. ~~Graph gaps mid-shot~~: none seen (2026-12-04). ~~Web page on a laptop and a tablet~~: works (2026-12-04).
 13. Zip both libraries folders for the Discord.
