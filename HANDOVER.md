@@ -219,6 +219,9 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
 **Pressure sensor** (talked through 2026-12-05, nothing built)
 15. Check the sensor against a portafilter pressure gauge (0 to 16 bar): 0.0 bar when depressurised, then about 3, 6, 9 and 11 bar (not 12: the reading tops out there, and the ESP32 input is least accurate near the top). Set the OPV to about 11 to 11.5 bar with the same gauge, so a blind-basket run shows the OPV as a flat line the sensor can see. Find the sensor's rated range: if it goes above 12 bar, the cap is the wiring or `kPressureFullScaleBar`, not the sensor.
 
+**Fresh install from the website** (added 2026-12-05)
+16. On Skorch's spare ESP32 DevKit, follow only the Install page (discreetcoffee.co.uk/install): flash `Discreet_V2.1.2_full_flash_at_0x0.bin` at 0x0 with esptool-js in Chrome or Edge, unzip the SD card files, start it. Expect 2 short beeps then 1 (or E codes for missing sensors: a bare board raises E3, and E4 or E5 without Wi-Fi or a card). Note any step that is unclear and fix the page. The downloaded file was checked byte-for-byte against the build on 2026-12-05.
+
 **Sharing**
 11. ~~A "V2 is here" link on the old Discreet repository's README.~~ Done 2026-12-04, with the website link.
 12. ~~The `.bin` files as a GitHub Release~~: V2.1.2 published 2026-12-05 (full flash, app and SD card zip), first as a pre-release, then the same day as the **stable release** (Skorch: "draw a line in the sand"). The README, the screen's README and Release V1.1.1, and the website's Install page all say so. The website box on the three repos (not v1) is set to discreetcoffee.co.uk. Future releases: `gh release create` (the GitHub tool is signed in on the PC).
