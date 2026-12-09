@@ -47,9 +47,12 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
    Use the file with **full_flash_at_0x0** in its name, **not** the `_app.bin`: that one
    is only for updates over Wi-Fi and will not start on a new ESP32.
    1. Plug the ESP32 in by USB and open <https://espressif.github.io/esptool-js/>.
-   2. Under **Program**, set **Baudrate** to **115200**. Press and **hold the BOOT button**
-      on the ESP32, click **Connect**, pick the port (often "USB-SERIAL CH340"), and keep
-      holding BOOT until it says "Connected to device: ESP32...". Then let go.
+   2. Under **Program**, set **Baudrate** to **115200**, click **Connect** and pick the
+      port (often "USB-SERIAL CH340"). It should say "Connected to device: ESP32...".
+      **If it says "Failed to connect":** unplug the USB, press and **hold the BOOT
+      button** on the ESP32, plug the USB back in, let go of BOOT, then click **Connect**
+      again. (The ESP32 only checks BOOT as it starts up, so this puts it into flashing
+      mode and it waits there.)
 
       ![esptool-js: Baudrate 115200, then Connect](docs/images/flash_1_connect.png)
    3. Set **Flash Address** to **`0x0`** (it starts as 0x1000: change it), click
@@ -57,12 +60,19 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
       Flash Size on **keep**, tick **Erase all**, and click **Program**.
 
       ![esptool-js: address 0x0, the full flash file, keep, keep, keep, Erase all, Program](docs/images/flash_2_program.png)
-   4. When it reaches 100%, click **Disconnect**, then press the **EN** (or RST) button, or
-      unplug the USB and plug it back in, so it starts the new firmware. Don't hold BOOT.
-   5. To check it started (optional): in the **Console** section of the same page, set
-      115200, click **Start**, pick the port and press EN. It should show
-      "Discreet V2, built ...". With no SD card yet it beeps error E5 (2 long, 5 short):
-      that's expected.
+   4. When it reaches 100%, it should reboot and you will hear beeping, provided it is
+      plugged in to the Discreet PCB. If it doesn't, press the **EN** (or RST) button.
+   5. To check it started (optional): click **Disconnect** at the top, then in the
+      **Console** section of the same page set **Baudrate** to 115200, click **Start** and
+      pick the port.
+
+      ![esptool-js Console: Baudrate 115200, then Start](docs/images/flash_3_console_start.png)
+
+      Click **Reset** (or press EN). It should show "Discreet V2, built ...". With no SD
+      card in yet it also shows "SD card initialization failed!" and beeps error E5
+      (2 long, 5 short): that's expected.
+
+      ![Console output: the ESP32 start-up lines, then "Discreet V2, built ..." and "SD card initialization failed!"](docs/images/flash_4_console_output.png)
 2. **Prepare the SD card** (FAT32, 32 GB or smaller). Copy everything in
    [`builds/sdcard_ready/`](builds/sdcard_ready) to the root of the card. You don't
    need to edit anything: the Wi-Fi name and password in `config.json` are left empty.
