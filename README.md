@@ -46,20 +46,21 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
    [`builds/Discreet_V2_full_flash_at_0x0.bin`](builds/Discreet_V2_full_flash_at_0x0.bin)
    and click **Program**.
 2. **Prepare the SD card** (FAT32, 32 GB or smaller). Copy everything in
-   [`builds/sdcard_ready/`](builds/sdcard_ready) to the root of the card. Then open
-   `config.json` on the card in a text editor and replace the placeholders with your
-   Wi-Fi name and password:
-   ```json
-   "wifiSsid": "YOUR_WIFI_NAME",
-   "wifiPassword": "YOUR_WIFI_PASSWORD",
-   ```
+   [`builds/sdcard_ready/`](builds/sdcard_ready) to the root of the card. You don't
+   need to edit anything: the Wi-Fi name and password in `config.json` are left empty.
+   (You can type them in there if you like: `"wifiSsid": "MyWifi"`, `"wifiPassword": "..."`.)
    The other values are the built-in defaults; change them later from the Config page.
    A version 1 `config.json` also works as it is (use it in place of this one).
    **When you update the web pages later, do not copy `config.json` again**: it would
-   replace your Wi-Fi details with the placeholders.
-3. **Start the machine.** A normal start sounds 2 short beeps (Wi-Fi), then 1 short
-   (SD card). Open `http://discreet.local`, or the IP address shown on the serial
-   monitor (115200 baud).
+   wipe your Wi-Fi details and settings.
+3. **Start the machine.** With no Wi-Fi set, it runs its own network **Discreet Coffee**
+   (password `discreetcoffee`). The touchscreen joins it by itself; set the machine's
+   Wi-Fi on the screen under **Defaults, WI-FI, MACHINE WI-FI** and both move to your
+   network. Or join Discreet Coffee on a phone, open `http://192.168.4.1` and use the
+   Config page. On your Wi-Fi a normal start sounds 2 short beeps (Wi-Fi), then 1 short
+   (SD card); open `http://discreet.local`, or the IP address shown on the serial
+   monitor (115200 baud). If it can't join your Wi-Fi it starts Discreet Coffee and
+   sounds heads-up H8, and keeps trying yours.
 
 **The web page** has the same pages as the touchscreen (Brew, Controls, Defaults and
 Profiles). On a phone, or any narrow or upright window, it is laid out for a phone. On a

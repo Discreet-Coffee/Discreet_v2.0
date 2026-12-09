@@ -1,6 +1,6 @@
 {
-  "wifiSsid": "YOUR_WIFI_NAME",
-  "wifiPassword": "YOUR_WIFI_PASSWORD",
+  "wifiSsid": "",
+  "wifiPassword": "",
   "pidKp": 75,
   "pidKi": 3,
   "pidKd": 40,
