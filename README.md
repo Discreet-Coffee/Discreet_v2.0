@@ -39,12 +39,30 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
 
 ## Quick install (no Arduino IDE needed)
 
-1. **Flash the firmware.** Plug the ESP32 in by USB. In Chrome or Edge, open
-   <https://espressif.github.io/esptool-js/>, set the baud rate to 921600, click
-   **Connect** and pick the port (hold the BOOT button if it fails to connect). Set the
-   flash address to **0x0**, choose
-   [`builds/Discreet_V2_full_flash_at_0x0.bin`](builds/Discreet_V2_full_flash_at_0x0.bin)
-   and click **Program**.
+1. **Flash the firmware.** You need Chrome or Edge, and the file
+   **`Discreet_V2.x.y_full_flash_at_0x0.bin`** from the
+   [latest release](https://github.com/Discreet-Coffee/Discreet_v2.0/releases/latest)
+   (the same file is in this repo as
+   [`builds/Discreet_V2_full_flash_at_0x0.bin`](builds/Discreet_V2_full_flash_at_0x0.bin)).
+   Use the file with **full_flash_at_0x0** in its name, **not** the `_app.bin`: that one
+   is only for updates over Wi-Fi and will not start on a new ESP32.
+   1. Plug the ESP32 in by USB and open <https://espressif.github.io/esptool-js/>.
+   2. Under **Program**, set **Baudrate** to **115200**. Press and **hold the BOOT button**
+      on the ESP32, click **Connect**, pick the port (often "USB-SERIAL CH340"), and keep
+      holding BOOT until it says "Connected to device: ESP32...". Then let go.
+
+      ![esptool-js: Baudrate 115200, then Connect](docs/images/flash_1_connect.png)
+   3. Set **Flash Address** to **`0x0`** (it starts as 0x1000: change it), click
+      **Choose file** and pick the full flash file. Leave Flash Mode, Flash Frequency and
+      Flash Size on **keep**, tick **Erase all**, and click **Program**.
+
+      ![esptool-js: address 0x0, the full flash file, keep, keep, keep, Erase all, Program](docs/images/flash_2_program.png)
+   4. When it reaches 100%, click **Disconnect**, then press the **EN** (or RST) button, or
+      unplug the USB and plug it back in, so it starts the new firmware. Don't hold BOOT.
+   5. To check it started (optional): in the **Console** section of the same page, set
+      115200, click **Start**, pick the port and press EN. It should show
+      "Discreet V2, built ...". With no SD card yet it beeps error E5 (2 long, 5 short):
+      that's expected.
 2. **Prepare the SD card** (FAT32, 32 GB or smaller). Copy everything in
    [`builds/sdcard_ready/`](builds/sdcard_ready) to the root of the card. You don't
    need to edit anything: the Wi-Fi name and password in `config.json` are left empty.
