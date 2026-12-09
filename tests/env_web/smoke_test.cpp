@@ -12,6 +12,9 @@
 #include "load_cell.h"
 #include "pins.h"
 #include "settings.h"
+#include "control.h"
+#include "web_api.h"
+#include "wifi_mode.h"
 static int failures = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s  (line %d)\n", msg, __LINE__); failures++; } } while (0)
 static void put(const char* path, const String& s) { FILE* f = fopen((fakeState().root + path).c_str(), "w"); if (f) { fwrite(s.data(), 1, s.size(), f); fclose(f); } }
@@ -25,7 +28,7 @@ static String decode(size_t from) {
     else if (on) { out += (e.t - t0 >= 500) ? 'l' : 's'; on = false; lastOff = e.t; } }
   return out; }
 static void runLoop(uint32_t ms, double temp = 93.0) { uint32_t end = fakeNow() + ms; while (fakeNow() < end) { fakeNow() += 1; ThermoFake::value() = temp; if (fakeNow() % 100 == 0) load_cell::step(fakeNow()); loop(); } }
-static void bootScenario() { edges().clear(); pinLevels().clear(); pinInputs().clear(); pinInputs()[pins::kDimmerSync] = 1; fakeNow() = 100000; fakeState().mountOk = true; wifiUp() = true; HxFake::ready() = true; HxFake::units() = 0; ThermoFake::value() = 93; PidFake::forced() = 0; }
+static void bootScenario() { wifiApOn() = false; edges().clear(); pinLevels().clear(); pinInputs().clear(); pinInputs()[pins::kDimmerSync] = 1; fakeNow() = 100000; fakeState().mountOk = true; wifiUp() = true; HxFake::ready() = true; HxFake::units() = 0; ThermoFake::value() = 93; PidFake::forced() = 0; }
 
 int main(int argc, char** argv) {
   const int only = argc > 1 ? atoi(argv[1]) : 0; int idx = 0;
@@ -54,9 +57,22 @@ int main(int argc, char** argv) {
     CHECK(beeps.find("lsssss ssss") == String::npos && beeps.find("s sssss") == String::npos, "no extra heads-up for the missing card"); }
   }
   idx++; if (only == 0 || only == idx) {
-  printf("Boot with no Wi-Fi:\n");
+  printf("Boot when it can't join your Wi-Fi (V2.2.0: its own network):\n");
   { wipe(); put("/config.json", legacy); bootScenario(); wifiUp() = false; setup(); runLoop(10000);
-    CHECK(faults::isActive(FaultCode::kNoWifi), "E4 raised"); CHECK(decode(0).find("ll ssss") != String::npos, "E4 sounds: two long, four short"); }
+    CHECK(!faults::isActive(FaultCode::kNoWifi) && decode(0).find("ll ssss") == String::npos, "no E4 any more");
+    CHECK(wifiApOn() && wifi_mode::mode() == wifi_mode::Mode::kOwn && wifi_mode::ownReason() == wifi_mode::OwnReason::kCantJoin, "its own network Discreet Coffee is on");
+    CHECK(decode(0).find("ssssssssl") != String::npos, "heads-up H8: eight short then a long");
+    const int b0 = wifiBegins(); runLoop(61000); CHECK(wifiBegins() == b0 + 1, "tries your Wi-Fi again after a minute");
+    wifiUp() = true; runLoop(2000);
+    CHECK(wifiApOn() && wifi_mode::homeBack() && web_api::statusJson().find("\"homeBack\":true") != String::npos, "your Wi-Fi back: own network still on, and /api/status asks");
+    control::Command c; CHECK(control::parseCommand("wifiUseHome", &c), "wifiUseHome is a command"); control::run(c); runLoop(100);
+    CHECK(!wifiApOn() && wifi_mode::mode() == wifi_mode::Mode::kHome && web_api::statusJson().find("\"mode\":\"home\"") != String::npos, "SWITCH BACK: own network closed, on your Wi-Fi");
+    wifiUp() = false; runLoop(11000); CHECK(wifiApOn() && wifi_mode::ownReason() == wifi_mode::OwnReason::kDropped, "your Wi-Fi drops for 10 s: own network on again");
+    // new details from the screen (V2.2.1): saved, tried at once, own network closes once joined
+    const char* nw = "{\"wifiSsid\":\"NewNet\",\"wifiPassword\":\"newpass123\"}"; settings::saveFromJson(nw, strlen(nw)); const int b1 = wifiBegins();
+    wifi_mode::tryNew(); runLoop(500); CHECK(wifiBegins() == b1 + 1 && wifiApOn(), "the new Wi-Fi is tried straight away, own network still on");
+    wifiUp() = true; runLoop(3000); CHECK(wifi_mode::tryState() == wifi_mode::TryState::kJoined && wifiApOn(), "joined; own network kept a little longer for the screen");
+    runLoop(16000); CHECK(!wifiApOn() && wifi_mode::mode() == wifi_mode::Mode::kHome && std::string(settings::active().wifiSsid) == "NewNet", "then closed: on the new Wi-Fi, saved in the settings"); }
   }
   idx++; if (only == 0 || only == idx) {
   printf("Boot with a damaged settings file:\n");
@@ -64,7 +80,8 @@ int main(int argc, char** argv) {
     CHECK(settings::active().pidKp == 80 && has("/config.json"), "settings recovered from the backup, config.json rebuilt");
     CHECK(decode(0).find("sssssl") != String::npos, "heads-up H5: five short then a long"); }
   { wipe(); put("/config.json", "garbage"); bootScenario(); setup(); runLoop(15000);
-    CHECK(settings::active().pidKp == 75 && decode(0).find("ssssssl") != String::npos, "nothing readable: defaults, and heads-up H6 (six short then a long)"); }
+    CHECK(settings::active().pidKp == 75 && decode(0).find("ssssssl") != String::npos, "nothing readable: defaults, and heads-up H6 (six short then a long)");
+    CHECK(wifiApOn() && wifi_mode::ownReason() == wifi_mode::OwnReason::kNotSet && decode(0).find("ssssssssl") == String::npos, "no Wi-Fi set: its own network, with no H8"); }
   }
   idx++; if (only == 0 || only == idx) {
   printf("A whole shot with the load cell:\n");

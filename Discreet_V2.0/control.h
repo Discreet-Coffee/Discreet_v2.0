@@ -31,6 +31,8 @@ enum class Command : uint8_t {
   kContinueShot,   // E10: start the pump without the scale (no weight stop)
   kFlushOn,        // flush mode on (see shot.h)
   kFlushOff,
+  kWifiUseHome,    // your Wi-Fi is back: yes, close its own network (wifi_mode.h)
+  kWifiStayOwn,    // no, stay on its own network
 };
 
 void adjust(Parameter parameter, int delta);

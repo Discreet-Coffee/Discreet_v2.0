@@ -70,7 +70,7 @@ void setup() {
   const bool cardWasThere = storage::isMounted();
   storage::end();
 
-  // 2. Wi-Fi (error E4 if it cannot connect)
+  // 2. Wi-Fi (its own network "Discreet Coffee" if none is set or it cannot join: wifi_mode.h)
   network::begin(settings::active().wifiSsid, settings::active().wifiPassword);
 
   // 3. The card again, for good

@@ -1,5 +1,3 @@
-Host-side test run, 2026-12-04, WSL Ubuntu, g++ 15, ArduinoJson 6.21.5
-
 == building and running ==
 PASS  buzzer: All buzzer checks passed
 PASS  faults: All faults checks passed
@@ -14,13 +12,14 @@ PASS  storage_power_cut: All storage checks passed
 PASS  settings: All settings checks passed
 PASS  web_files: All web file checks passed
 PASS  memory_watch: memory watch: H7 once when memory runs low, silent otherwise
+PASS  wifi_mode: wifi mode: own network when needed, asks before going back
 PASS  profiles: All profile checks passed
 PASS  web_api: All web API checks passed
 PASS  whole_firmware_scenario_1:   [debug] beeps='ss s' fault=0 edges=7
 PASS  whole_firmware_scenario_2: Boot without a card:
-PASS  whole_firmware_scenario_3: Boot with no Wi-Fi:
+PASS  whole_firmware_scenario_3: Boot when it can't join your Wi-Fi (V2.2.0: its own network):
 PASS  whole_firmware_scenario_4: Boot with a damaged settings file:
 PASS  whole_firmware_scenario_5:   [debug] sawHold=1 pre=1 ext=1 stopMs=28699 state=5 trust=1 source=2 holding=0 fault=0 weight=36.5 lcvalid=1
 PASS  whole_firmware_scenario_6: All whole-firmware checks passed
 PASS  web_page_scripts: All page script checks passed
-== 22 suites passed, 0 failed ==
+== 23 suites passed, 0 failed ==

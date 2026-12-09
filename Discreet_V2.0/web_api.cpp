@@ -13,6 +13,7 @@
 #include "shot.h"
 #include "temperature.h"
 #include "types.h"
+#include "wifi_mode.h"
 
 namespace web_api {
 
@@ -161,6 +162,30 @@ void handleSaveConfig(WebServer& server) {
   server.send(code, "application/json", out);
 }
 
+// POST /api/wifi {"ssid":"...","password":"..."} (V2.2.1): new Wi-Fi details from the screen.
+// Saved in config.json like the Config page, then tried at once (wifi_mode.h). The reply has
+// "tryId"; /api/status "wifi" then says "trying", "joined" or "failed" for that try.
+void handleWifi(WebServer& server) {
+  StaticJsonDocument<256> doc;
+  if (!readBody(server, doc)) return;
+  const char* ssid = doc["ssid"] | "";
+  const char* password = doc["password"] | "";
+  const size_t ns = strlen(ssid), np = strlen(password);
+  if (ns == 0 || ns > kWifiSsidMaxLen) { sendError(server, 400, "the Wi-Fi name must be 1 to 32 characters"); return; }
+  if (np > kWifiPasswordMaxLen || (np > 0 && np < 8)) { sendError(server, 400, "the password must be 8 to 63 characters (or none)"); return; }
+  StaticJsonDocument<256> save;
+  save["wifiSsid"] = ssid;
+  save["wifiPassword"] = password;
+  char text[200];
+  const size_t n = serializeJson(save, text, sizeof(text));
+  if (settings::saveFromJson(text, n) == SaveResult::kInvalidJson) { sendError(server, 400, "could not save"); return; }
+  StaticJsonDocument<64> reply;
+  reply["tryId"] = wifi_mode::tryNew();     // a card that could not be written still has them in force until power-off
+  String out;
+  serializeJson(reply, out);
+  server.send(200, "application/json", out);
+}
+
 void handleCalibrate(WebServer& server) {
   StaticJsonDocument<256> doc;
   if (!readBody(server, doc)) return;
@@ -251,7 +276,7 @@ String statusJson() {
   MachineStatus s;
   machine_status::collect(s);
 
-  DynamicJsonDocument doc(1536);
+  DynamicJsonDocument doc(2048);   // 1536 until V2.2.0 added "wifi" (only the tests' ArduinoJson 6 enforces it)
   doc["temperatureC"]  = s.temperatureC;
   doc["targetTempC"]   = s.targetTempC;
   doc["heaterOn"]      = s.heaterOn;
@@ -287,6 +312,17 @@ String statusJson() {
   live["bloomS"]                 = s.live.bloomS;
   live["extractionPressureBar"]  = s.live.extractionPressureBar;
   live["preinfusionPressureBar"] = s.live.preinfusionPressureBar;
+
+  // Which Wi-Fi (wifi_mode.h): "home" (your Wi-Fi), "own" (its own network "Discreet Coffee"),
+  // or "starting". ownReason: notSet, cantJoin or dropped. homeBack: your Wi-Fi is back, so ask
+  // whether to switch (commands wifiUseHome and wifiStayOwn).
+  JsonObject wifi = doc.createNestedObject("wifi");
+  wifi["mode"]      = wifi_mode::modeName(wifi_mode::mode());
+  wifi["ownReason"] = wifi_mode::reasonName(wifi_mode::ownReason());
+  wifi["homeBack"]  = wifi_mode::homeBack();
+  wifi["ownName"]   = config::kOwnWifiName;
+  wifi["tryId"]     = wifi_mode::tryId();      // new details from the screen (POST /api/wifi): which try,
+  wifi["tryState"]  = wifi_mode::tryStateName(wifi_mode::tryState());   // and "trying", "joined" or "failed"
 
   doc["firmware"] = config::kFirmwareVersion;
   doc["built"]    = __DATE__ " " __TIME__;      // when this firmware was compiled (the build is always a full one)
@@ -423,6 +459,7 @@ void registerRoutes(WebServer& server) {
   server.on("/api/command", HTTP_POST, [&server]() { handleCommand(server); });
   server.on("/api/config", HTTP_GET, [&server]() { handleGetConfig(server); });
   server.on("/api/config", HTTP_POST, [&server]() { handleSaveConfig(server); });
+  server.on("/api/wifi", HTTP_POST, [&server]() { handleWifi(server); });
   server.on("/api/calibrate", HTTP_POST, [&server]() { handleCalibrate(server); });
   server.on("/api/calibration", HTTP_GET, [&server]() { server.send(200, "application/json", calibrationJson()); });
   server.on("/api/limits", HTTP_GET, [&server]() { server.send(200, "application/json", limitsJson()); });

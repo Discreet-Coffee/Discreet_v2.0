@@ -164,6 +164,7 @@ const char* name(HeadsUpCode code) {
     case HeadsUpCode::kSettingsBackupUsed:    return "Settings file damaged, backup used";
     case HeadsUpCode::kSettingsReset:         return "Settings reset to defaults";
     case HeadsUpCode::kMemoryLow:             return "Memory low";
+    case HeadsUpCode::kOwnWifi:               return "Running its own Wi-Fi";
   }
   return "unknown";
 }
@@ -207,6 +208,7 @@ const char* advice(HeadsUpCode code) {
     case HeadsUpCode::kSettingsBackupUsed:    return "config.json could not be read, so the last good copy was used. Check your settings and save them once.";
     case HeadsUpCode::kSettingsReset:         return "No readable settings file on the card. Copy your config.json back, or enter your settings again.";
     case HeadsUpCode::kMemoryLow:             return "The machine carries on. Please screenshot the bottom of the Defaults page and send it to the developer.";
+    case HeadsUpCode::kOwnWifi:               return "It could not join your Wi-Fi, so it started its own: Discreet Coffee (password discreetcoffee). Everything still works. It keeps trying your Wi-Fi.";
   }
   return "";
 }

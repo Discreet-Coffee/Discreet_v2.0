@@ -18,6 +18,7 @@
 #include "shot.h"
 #include "temperature.h"
 #include "web_api.h"
+#include "wifi_mode.h"
 namespace settings { Settings& fakeActive(); LiveSettings& fakeLive(); }
 void fakeLoadCellSample(float); void fakeLoadCellValid(bool); void fakeLoadCellReset(); void fakeBle(bool, float);
 std::vector<AlertEvent>& fakeAlertEvents();
@@ -53,6 +54,11 @@ int main() {
     a = server.request(HTTP_POST, "/api/command", {}, "{\"command\":\"explode\"}"); CHECK(a.code == 400, "unknown command refused");
     CHECK(!server.hasRoute("/api/adjust", HTTP_GET), "changes need POST: GET /api/adjust has no route");
     a = server.request(HTTP_GET, "/api/config"); CHECK(a.code == 500 || a.code == 200, "config route answers");
+    a = server.request(HTTP_POST, "/api/wifi", {}, "{\"ssid\":\"MyNet\",\"password\":\"secret123\"}");
+    CHECK(a.code == 200 && a.body.find("\"tryId\":1") != String::npos && wifi_mode::tryState() == wifi_mode::TryState::kTrying, "POST /api/wifi saves and starts a try (tryId 1)");
+    CHECK(server.request(HTTP_POST, "/api/wifi", {}, "{\"ssid\":\"\",\"password\":\"secret123\"}").code == 400, "/api/wifi: an empty name is refused");
+    CHECK(server.request(HTTP_POST, "/api/wifi", {}, "{\"ssid\":\"MyNet\",\"password\":\"short\"}").code == 400, "/api/wifi: a password under 8 characters is refused");
+    CHECK(server.request(HTTP_POST, "/api/wifi", {}, "{\"ssid\":\"OpenNet\",\"password\":\"\"}").code == 200, "/api/wifi: no password (an open network) is allowed");
     a = server.request(HTTP_POST, "/api/calibrate", {}, "{\"knownWeightG\":100}"); fakeLoadCellValid(true); CHECK(a.code == 202 || a.code == 409, "calibrate answers 202 started or 409 with a reason");
     a = server.request(HTTP_POST, "/api/calibrate", {}, "{\"knownWeightG\":\"heavy\"}"); CHECK(a.code == 400, "calibrate needs a number");
     a = server.request(HTTP_GET, "/api/limits"); DynamicJsonDocument lim(6144); CHECK(a.code == 200 && !deserializeJson(lim, a.body) && lim["settings"].size() == 10 && lim["live"].size() == 4, "limits: 10 saved and 4 live settings");

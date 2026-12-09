@@ -17,15 +17,16 @@ b scale -I$M -I$D $M/scale_test.cpp $D/scale.cpp $M/fakes_scale.cpp $M/settings_
 b load_cell -I$M -I$D $M/load_cell_test.cpp $D/load_cell.cpp $M/settings_fake.cpp && suite load_cell "$OUT/load_cell"
 b shot_diff -I$M -I$D $M/shot_diff_test.cpp $D/shot.cpp $D/scale.cpp $D/pump.cpp $D/pressure.cpp $D/valve.cpp $M/fakes_scale.cpp $M/settings_fake.cpp $M/profile_fake.cpp && suite shot_vs_prototype "$OUT/shot_diff"
 b shot -I$M -I$D $M/shot_test.cpp $D/shot.cpp $D/scale.cpp $D/pump.cpp $D/pressure.cpp $D/valve.cpp $M/fakes_scale.cpp $M/settings_fake.cpp $M/profile_fake.cpp && suite shot_new_features "$OUT/shot"
-b control -I$M -I$D $M/control_test.cpp $D/control.cpp $D/pump.cpp $D/temperature.cpp $D/scale.cpp $D/shot.cpp $D/valve.cpp $D/pressure.cpp $M/fakes_scale.cpp $M/settings_fake.cpp $M/profile_fake.cpp && suite control "$OUT/control"
+b control -I$M -I$D $M/control_test.cpp $D/control.cpp $D/wifi_mode.cpp $D/pump.cpp $D/temperature.cpp $D/scale.cpp $D/shot.cpp $D/valve.cpp $D/pressure.cpp $M/fakes_scale.cpp $M/settings_fake.cpp $M/profile_fake.cpp && suite control "$OUT/control"
 b storage -I$S -I$D $S/storage_test.cpp $D/storage.cpp && suite storage_power_cut "$OUT/storage"
 b settings -I$S -I$AJ -I$D $S/settings_test.cpp $D/settings.cpp $D/storage.cpp && suite settings "$OUT/settings"
 b web_files -I$W -I$AJ -I$D $W/web_files_test.cpp $D/web_files.cpp $D/storage.cpp && suite web_files "$OUT/web_files"
 b memory_watch -I$M -I$D $M/memory_watch_test.cpp $D/memory_watch.cpp $M/fakes_scale.cpp $M/settings_fake.cpp && suite memory_watch "$OUT/memory_watch"
+b wifi_mode -I$M -I$D $M/wifi_mode_test.cpp $D/wifi_mode.cpp && suite wifi_mode "$OUT/wifi_mode"
 b profile -I$W -I$AJ -I$D $W/profile_test.cpp $D/profile.cpp $D/storage.cpp $D/settings.cpp && suite profiles "$OUT/profile"
-b web_api -I$W -I$M -I$AJ -I$D $W/web_api_test.cpp $D/web_api.cpp $D/profile.cpp $D/storage.cpp $D/control.cpp $D/machine_status.cpp $D/memory_watch.cpp $D/temperature.cpp $D/pressure.cpp $D/pump.cpp $D/shot.cpp $D/valve.cpp $D/scale.cpp $M/fakes_scale.cpp $M/settings_fake.cpp && suite web_api "$OUT/web_api"
-b smoke -I$W -I$M -I$AJ -I$D $W/smoke_test.cpp $D/buzzer.cpp $D/faults.cpp $D/load_cell.cpp $D/ble_scale.cpp $D/network.cpp $D/pressure.cpp $D/pump.cpp $D/scale.cpp $D/settings.cpp $D/shot.cpp $D/storage.cpp $D/temperature.cpp $D/valve.cpp $D/web_server.cpp $D/web_api.cpp $D/web_files.cpp $D/control.cpp $D/machine_status.cpp $D/memory_watch.cpp $D/profile.cpp
+b web_api -I$W -I$M -I$AJ -I$D $W/web_api_test.cpp $D/web_api.cpp $D/profile.cpp $D/storage.cpp $D/control.cpp $D/wifi_mode.cpp $D/machine_status.cpp $D/memory_watch.cpp $D/temperature.cpp $D/pressure.cpp $D/pump.cpp $D/shot.cpp $D/valve.cpp $D/scale.cpp $M/fakes_scale.cpp $M/settings_fake.cpp && suite web_api "$OUT/web_api"
+b smoke -I$W -I$M -I$AJ -I$D $W/smoke_test.cpp $D/buzzer.cpp $D/faults.cpp $D/load_cell.cpp $D/ble_scale.cpp $D/network.cpp $D/pressure.cpp $D/pump.cpp $D/scale.cpp $D/settings.cpp $D/shot.cpp $D/storage.cpp $D/temperature.cpp $D/valve.cpp $D/web_server.cpp $D/web_api.cpp $D/web_files.cpp $D/control.cpp $D/wifi_mode.cpp $D/machine_status.cpp $D/memory_watch.cpp $D/profile.cpp
 for n in 1 2 3 4 5 6; do suite "whole_firmware_scenario_$n" "$OUT/smoke" $n; done
-b dump_json -I$W -I$M -I$AJ -I$D $W/dump_json.cpp $D/web_api.cpp $D/profile.cpp $D/storage.cpp $D/control.cpp $D/machine_status.cpp $D/memory_watch.cpp $D/temperature.cpp $D/pressure.cpp $D/pump.cpp $D/shot.cpp $D/valve.cpp $D/scale.cpp $M/fakes_scale.cpp $M/settings_fake.cpp && (cd "$OUT" && ./dump_json && cp status.json limits.json "$W/")
+b dump_json -I$W -I$M -I$AJ -I$D $W/dump_json.cpp $D/web_api.cpp $D/profile.cpp $D/storage.cpp $D/control.cpp $D/wifi_mode.cpp $D/machine_status.cpp $D/memory_watch.cpp $D/temperature.cpp $D/pressure.cpp $D/pump.cpp $D/shot.cpp $D/valve.cpp $D/scale.cpp $M/fakes_scale.cpp $M/settings_fake.cpp && (cd "$OUT" && ./dump_json && cp status.json limits.json "$W/")
 suite web_page_scripts bash -c "cd '$W' && node js_test.js"
 echo "== $pass suites passed, $fail failed =="; [ $fail -eq 0 ]

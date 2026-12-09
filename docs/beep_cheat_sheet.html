@@ -75,11 +75,11 @@
       <td class="what"><b>No temperature reading</b><span>Thermocouple not reading. Heater off.</span></td>
       <td>Check the thermocouple and its board. Clears after 5 s of good readings.</td></tr>
     <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E4</td>
-      <td class="what"><b>No Wi-Fi</b><span>Could not connect at start-up (20 s). Machine works, no web page. Sounds once.</span></td>
-      <td>Check the Wi-Fi name and password in config.json, and the router. Restart the machine.</td></tr>
+      <td class="what"><b>No Wi-Fi</b><span>Not used since V2.2.0: the machine starts its own Wi-Fi instead (H8).</span></td>
+      <td>-</td></tr>
     <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E5</td>
       <td class="what"><b>No SD card</b><span>Built-in settings used. Sounds once.</span></td>
-      <td>Reseat the card (FAT32). Usually comes with E4, because the Wi-Fi details are on the card.</td></tr>
+      <td>Reseat the card (FAT32). The Wi-Fi details are on the card, so the machine also runs its own Wi-Fi, Discreet Coffee.</td></tr>
     <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E6</td>
       <td class="what"><b>Over-temperature</b><span>Above 170 &deg;C. Heater locked off until the machine is switched off.</span></td>
       <td><b>Switch off and let it cool.</b> Check for a stuck-on heater relay (SSR) or a loose thermocouple before using again.</td></tr>
@@ -121,6 +121,9 @@
     <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H7</td>
       <td class="what"><b>Memory low</b><span>The machine is running short of memory. It carries on as normal; this is an early warning.</span></td>
       <td>Screenshot the bottom of the Defaults page and send it to the developer.</td></tr>
+    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H8</td>
+      <td class="what"><b>Running its own Wi-Fi</b><span>Could not join your Wi-Fi (10 s), or lost it, so it started its own network, Discreet Coffee (password discreetcoffee). Everything still works.</span></td>
+      <td>A phone can join Discreet Coffee and open 192.168.4.1. Check the Wi-Fi details in config.json and the router. It keeps trying and asks before switching back.</td></tr>
   </table></div>
 
   <h2 class="g">Good news</h2>

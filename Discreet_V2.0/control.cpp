@@ -8,6 +8,7 @@
 #include "shot.h"
 #include "settings.h"
 #include "temperature.h"
+#include "wifi_mode.h"
 
 namespace control {
 
@@ -48,6 +49,8 @@ void run(Command command) {
     case Command::kContinueShot: scale::continueWithoutScale(millis()); break;
     case Command::kFlushOn:    shot::setFlushMode(true); break;
     case Command::kFlushOff:   shot::setFlushMode(false); break;
+    case Command::kWifiUseHome: wifi_mode::useHome(); break;
+    case Command::kWifiStayOwn: wifi_mode::stayOwn(); break;
   }
 }
 
@@ -71,6 +74,8 @@ const CommandName kCommands[] = {
     {"continueShot", Command::kContinueShot},
     {"flushOn", Command::kFlushOn},
     {"flushOff", Command::kFlushOff},
+    {"wifiUseHome", Command::kWifiUseHome},
+    {"wifiStayOwn", Command::kWifiStayOwn},
 };
 }  // namespace
 

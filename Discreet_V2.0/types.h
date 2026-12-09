@@ -53,7 +53,7 @@ enum class FaultCode : uint8_t {          // errors: two long beeps, then the nu
   kNoPressure       = 1,   // E1
   kPressureSensor   = 2,   // E2
   kNoTemperature    = 3,   // E3
-  kNoWifi           = 4,   // E4
+  kNoWifi           = 4,   // E4 (unused since V2.2.0: the machine starts its own network instead, H8)
   kNoSdCard         = 5,   // E5
   kOverTemperature  = 6,   // E6
   kHeaterNotHeating = 7,   // E7
@@ -73,6 +73,7 @@ enum class HeadsUpCode : uint8_t {        // short beeps (the number), then one 
   kSettingsBackupUsed   = 5,   // H5
   kSettingsReset        = 6,   // H6
   kMemoryLow            = 7,   // H7 (added 2026-12-04): the memory watch, once per power-on
+  kOwnWifi              = 8,   // H8 (V2.2.0): couldn't join your Wi-Fi, so it runs its own network
 };
 
 enum class GoodNews : uint8_t {           // short beeps only. Numbers chosen by Skorch (2026-12-02)

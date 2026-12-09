@@ -85,7 +85,7 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     check(html.includes('id="alertStrip"') && /<script src="alerts\.js"/.test(html) && /<script src="api\.js"/.test(html), 'the page loads api.js and alerts.js'); }
   // ---- alerts (alerts.js): E10 has CONTINUE WITH SHOT, and closes by itself ----
   { const all = [];
-    const node = (tag) => { const n = { tag, children: [], className: '', textContent: '', l: {}, attrs: {},
+    const node = (tag) => { const n = { tag, children: [], className: '', textContent: '', l: {}, attrs: {}, style: {}, append(...cs) { cs.forEach((c) => this.children.push(c)); },
         classList: { add: (c) => { if (!n.className.split(' ').includes(c)) n.className = (n.className + ' ' + c).trim(); }, remove: (c) => { n.className = n.className.split(' ').filter((x) => x !== c).join(' '); },
           toggle: (c, on) => (on ? n.classList.add(c) : n.classList.remove(c)), contains: (c) => n.className.split(' ').includes(c) },
         appendChild(c) { this.children.push(c); return c; }, prepend(c) { this.children.unshift(c); }, setAttribute(k, v) { this.attrs[k] = v; },
@@ -108,7 +108,22 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     check(pop.classList.contains('hidden'), 'E10 closes by itself once it is over (brew switch off)');
     const e1 = { id: 7, kind: 'error', code: 'E1', title: 'No pressure', advice: 'x', latched: false, agoS: 0 };
     ctx.__d = { lastId: 7, active: [e1], events: [e1] }; vm.runInContext('alertsView.handle(__d)', ctx);
-    check(!pop.classList.contains('hidden') && go.classList.contains('hidden'), 'other errors have no Continue button'); }
+    check(!pop.classList.contains('hidden') && go.classList.contains('hidden'), 'other errors have no Continue button');
+    // ---- the machine's own Wi-Fi (alerts.js wifiView, V2.2.0) ----
+    vm.runInContext('wifiView.start()', ctx);
+    const wbox = all.filter((n) => n.className.startsWith('alert-popup-backdrop')).pop();
+    const wbtn = (t) => all.find((n) => n.tag === 'button' && n.textContent === t && wbox.children[0].children.includes(n));
+    ctx.__s = { wifi: { mode: 'home', ownReason: '', homeBack: false } }; vm.runInContext('wifiView.handle(__s)', ctx);
+    check(wbox.classList.contains('hidden'), 'on your Wi-Fi: no Wi-Fi box');
+    ctx.__s = { wifi: { mode: 'own', ownReason: 'cantJoin', homeBack: false } }; vm.runInContext('wifiView.handle(__s)', ctx);
+    check(!wbox.classList.contains('hidden') && wbtn('OK').style.display === '' && wbtn('SWITCH BACK').style.display === 'none', "couldn't join: amber box with OK");
+    ctx.__s = { wifi: { mode: 'own', ownReason: 'cantJoin', homeBack: true } }; vm.runInContext('wifiView.handle(__s)', ctx);
+    check(!wbox.classList.contains('hidden') && wbtn('OK').style.display === 'none' && wbtn('SWITCH BACK').style.display === '' && wbtn('STAY').style.display === '', 'your Wi-Fi back: asks, with SWITCH BACK and STAY');
+    calls.length = 0; wbtn('SWITCH BACK').l.click(); await new Promise((r) => setTimeout(r, 20));
+    check(calls.length === 1 && calls[0].path === '/api/command' && calls[0].body.command === 'wifiUseHome' && wbox.classList.contains('hidden'), 'SWITCH BACK sends wifiUseHome');
+    ctx.__s = { wifi: { mode: 'own', ownReason: 'dropped', homeBack: true } }; vm.runInContext('wifiView.handle(__s)', ctx);
+    calls.length = 0; wbtn('STAY').l.click(); await new Promise((r) => setTimeout(r, 20));
+    check(calls.length === 1 && calls[0].body.command === 'wifiStayOwn', 'STAY sends wifiStayOwn'); }
   // ---- config page ----
   { const ids = ['wifiSsid', 'wifiPassword', 'pidKp', 'pidKi', 'pidKd', 'brewTempC', 'tempOffsetC', 'steamTempC', 'targetWeightG', 'weightOffsetG', 'pidOnly', 'saveMessage', 'saveButton', 'knownWeight', 'calibrationMessage', 'tareButton', 'calibrateButton']; const nodes = makePage(ids);
     ['pidKp', 'pidKi', 'pidKd', 'brewTempC', 'tempOffsetC', 'steamTempC', 'targetWeightG', 'weightOffsetG', 'knownWeight'].forEach((k) => nodes[k].type = 'number'); nodes.knownWeight.value = '100';

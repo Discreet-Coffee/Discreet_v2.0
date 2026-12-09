@@ -171,3 +171,97 @@ const alertsView = (() => {
 })();
 
 window.addEventListener('load', () => alertsView.start());
+
+// ============================================================================
+// wifiView  -  the machine's own Wi-Fi network (V2.2.0, wifi_mode.h on the machine).
+//
+// Reads GET /api/status every 3 seconds (not while the page is hidden):
+//   - on its own network "Discreet Coffee" (no Wi-Fi set, couldn't join yours, or yours
+//     dropped): an amber box says so, with OK. OK is remembered on this browser until
+//     the machine is back on your Wi-Fi
+//   - your Wi-Fi is back: an amber box asks whether to switch back. SWITCH BACK closes
+//     "Discreet Coffee" (command wifiUseHome); STAY keeps it (wifiStayOwn)
+// ============================================================================
+const wifiView = (() => {
+  const POLL_MS = 3000;
+  const STORE_KEY = 'discreetWifiOk';
+  const TEXT = {
+    notSet: ['Running its own Wi-Fi', 'No Wi-Fi is set up on the machine, so it runs its own network, Discreet Coffee (password discreetcoffee). Everything works on it. To use your home Wi-Fi, put its name and password on the Config page, save, and restart the machine.'],
+    cantJoin: ['Could not join your Wi-Fi', 'The machine could not join your Wi-Fi, so it started its own network, Discreet Coffee (password discreetcoffee). Everything works on it. It keeps trying your Wi-Fi. If it never joins, check the name and password on the Config page.'],
+    dropped: ['Your Wi-Fi dropped', 'The machine lost your Wi-Fi, so it started its own network, Discreet Coffee (password discreetcoffee). Everything works on it. It keeps trying your Wi-Fi and will ask before switching back.'],
+  };
+  let box, title, advice, ok, yes, no, shown = '';
+
+  function button(text, colour, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'alert-popup-ok';
+    b.textContent = text;
+    b.style.background = colour;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function build() {
+    box = document.createElement('div');
+    box.className = 'alert-popup-backdrop hidden';
+    const inner = document.createElement('div');
+    inner.className = 'alert-popup';
+    inner.style.borderColor = 'var(--amber, #F2A33A)';
+    inner.setAttribute('role', 'alertdialog');
+    const code = document.createElement('div');
+    code.className = 'alert-popup-code';
+    code.style.color = 'var(--amber, #F2A33A)';
+    code.textContent = 'Wi-Fi';
+    title = document.createElement('div'); title.className = 'alert-popup-title';
+    advice = document.createElement('div'); advice.className = 'alert-popup-advice';
+    ok = button('OK', 'var(--amber, #F2A33A)', () => { remember(shown); hide(); });
+    yes = button('SWITCH BACK', 'var(--blue, #3AA7F5)', () => { api.command('wifiUseHome').catch(() => {}); hide(); });
+    no = button('STAY', 'var(--amber, #F2A33A)', () => { api.command('wifiStayOwn').catch(() => {}); hide(); });
+    inner.append(code, title, advice, ok, yes, no);
+    box.appendChild(inner);
+    document.body.appendChild(box);
+  }
+
+  function remembered() { try { return localStorage.getItem(STORE_KEY) || ''; } catch (e) { return ''; } }
+  function remember(v) { try { if (v) localStorage.setItem(STORE_KEY, v); else localStorage.removeItem(STORE_KEY); } catch (e) { /* not kept */ } }
+  function hide() { box.classList.add('hidden'); shown = ''; }
+
+  function show(key, t, a, question) {
+    if (shown === key) return;
+    shown = key;
+    title.textContent = t;
+    advice.textContent = a;
+    ok.style.display = question ? 'none' : '';
+    yes.style.display = question ? '' : 'none';
+    no.style.display = question ? '' : 'none';
+    box.classList.remove('hidden');
+  }
+
+  function handle(status) {
+    const w = status && status.wifi;
+    if (!w) return;
+    if (w.mode !== 'own') { remember(''); if (shown) hide(); return; }
+    if (w.homeBack) {
+      show('homeBack', 'Your Wi-Fi is back',
+        'Switch the machine back to your Wi-Fi? This closes its own network, Discreet Coffee. ' +
+        'If this phone or computer is on Discreet Coffee, join your Wi-Fi again and open discreet.local.', true);
+      return;
+    }
+    if (shown === 'homeBack') hide();          // answered somewhere else (the screen)
+    const t = TEXT[w.ownReason];
+    if (t && remembered() !== w.ownReason) show(w.ownReason, t[0], t[1], false);
+  }
+
+  async function poll() {
+    if (!document.hidden) {
+      try { handle(await api.status()); } catch (error) { /* machine not reachable */ }
+    }
+    setTimeout(poll, POLL_MS);
+  }
+
+  function start() { build(); poll(); }
+  return { start, handle };
+})();
+
+window.addEventListener('load', () => wifiView.start());

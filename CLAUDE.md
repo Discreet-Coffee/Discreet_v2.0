@@ -30,10 +30,12 @@ HANDOVER.md         decisions, differences from the prototype, test results, ris
 
 The libraries are not in this repository. They are shared as a zip on the Discord (versions in README.md).
 
-Module map (details in HANDOVER.md): constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`; `shot`, `profile`, `control`, `machine_status`; `network`, `web_server`, `web_api`, `web_files`; `memory_watch` (H7).
+Module map (details in HANDOVER.md): constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`; `shot`, `profile`, `control`, `machine_status`; `network`, `wifi_mode` (its own Wi-Fi, V2.2.0), `web_server`, `web_api`, `web_files`; `memory_watch` (H7).
 
 ## Current status (be honest about this)
 
+- **V2.2.1 (2026-12-09, built, not yet flashed):** MACHINE WI-FI from the screen (`POST /api/wifi`, HANDOVER to-do 18).
+- **V2.2.0 (2026-12-09, on Skorch's machine for testing, not released):** the machine's own Wi-Fi "Discreet Coffee" when it has none or can't join yours (`wifi_mode.h`; HANDOVER section 4 and to-do 17). Flash 92%.
 - Builds for the ESP32 with core 2.0.17 and the prototype's library versions (README.md). Flash 92% of the 1.2 MB app slot (V2.1.2).
 - **V2.1.2 is the stable release (2026-12-05, Skorch's call after many shots on his machine).** Released for other people to test. The bench checklist (`docs/machine_test_checklist.html`) is not finished; carry on with it, and treat reports from other builders as the next source of bugs.
 - All 22 host-side test suites passed on 2026-12-04 (WSL on this PC; `tests/test_results.txt`). How to run them from Windows: `wsl bash -lc "cd /mnt/c/.../GIT/Discreet_V2.0 && ARDUINOJSON=$HOME/discreet_test_deps/ArduinoJson-6.21.5/src bash tests/run_all.sh"`.
@@ -58,7 +60,7 @@ Needs Linux (or WSL), g++, node, and ArduinoJson 6.21.5 (the version-6 calls are
 ARDUINOJSON=/path/to/ArduinoJson-6.21.5/src bash tests/run_all.sh
 ```
 
-Expect `22 suites passed, 0 failed` (`profiles` added 2026-12-03, `memory_watch` 2026-12-04). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
+Expect `23 suites passed, 0 failed` (`profiles` added 2026-12-03, `memory_watch` 2026-12-04, `wifi_mode` 2026-12-09). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
 
 ## Open items
 
@@ -74,6 +76,6 @@ Expect `22 suites passed, 0 failed` (`profiles` added 2026-12-03, `memory_watch`
 
 ## Error code reference
 
-Errors: two long beeps, then N short. E1 no pressure, E2 pressure sensor fault, E3 no temperature reading, E4 no Wi-Fi, E5 no SD card, E6 over-temperature, E7 heater not heating, E8 maximum shot time, E9 update failed, E10 problem with the scale (pump waits; the screen offers Continue). Errors beep once (since 2026-12-03).
-Heads-ups: N short, then one long. H1 Bluetooth scale lost, H2 scale failed the zero check (unused since 2026-12-03), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (V2.1.2, `memory_watch`: once per power-on when the lowest free memory is under 20 KB or any task has under 0.5 KB spare stack; the machine carries on).
+Errors: two long beeps, then N short. E1 no pressure, E2 pressure sensor fault, E3 no temperature reading, E4 no Wi-Fi (unused since V2.2.0: own network and H8 instead), E5 no SD card, E6 over-temperature, E7 heater not heating, E8 maximum shot time, E9 update failed, E10 problem with the scale (pump waits; the screen offers Continue). Errors beep once (since 2026-12-03).
+Heads-ups: N short, then one long. H1 Bluetooth scale lost, H2 scale failed the zero check (unused since 2026-12-03), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (V2.1.2, `memory_watch`: once per power-on when the lowest free memory is under 20 KB or any task has under 0.5 KB spare stack; the machine carries on), H8 running its own Wi-Fi "Discreet Coffee" (V2.2.0: couldn't join your Wi-Fi at start-up or lost it for 10 s; no beep when no Wi-Fi is set at all).
 Good news: short beeps only. 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready.

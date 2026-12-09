@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.1.2";
+constexpr const char* kFirmwareVersion = "V2.2.1";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -226,11 +226,23 @@ constexpr float    kProfileLowTargetBar   = 4.0f;   // at or below: boost like a
 //  12. Network
 // ---------------------------------------------------------------------------
 constexpr uint16_t kHttpPort              = 80;
-constexpr uint32_t kWifiConnectTimeoutMs  = 20000;
+constexpr uint32_t kWifiConnectTimeoutMs  = 10000;   // start-up: then its own network (was 20 s; 10 s from V2.2.0, Skorch)
 constexpr uint32_t kWifiPollMs            = 500;
 constexpr const char* kMdnsName           = "discreet";   // reachable as discreet.local
 constexpr const char* kOtaHostname        = "Discreet";
 constexpr const char* kOtaPassword        = "discreet";   // TUNE: change for release
+
+// The machine's own network, when it has no Wi-Fi or can't join yours (wifi_mode.h, V2.2.0).
+// The screen looks for this name, so change both together. The password is public (at least
+// 8 characters, a Wi-Fi rule). Phones and the screen reach the machine at 192.168.4.1.
+constexpr const char* kOwnWifiName        = "Discreet Coffee";
+constexpr const char* kOwnWifiPassword    = "discreetcoffee";
+constexpr uint8_t  kOwnWifiMaxClients     = 4;
+constexpr uint32_t kWifiLostBeforeOwnMs   = 10000;   // your Wi-Fi gone this long while running: own network on. TUNE
+constexpr uint32_t kHomeWifiRetryMs       = 60000;   // on its own network: try your Wi-Fi again this often. TUNE
+constexpr uint32_t kNewWifiTryMs          = 20000;   // new details from the screen: this long to join (V2.2.1). TUNE
+constexpr uint32_t kNewWifiSettleMs       = 2000;    // ignore "joined" this soon after starting (still the old link)
+constexpr uint32_t kNewWifiHandoverMs     = 15000;   // joined from its own network: keep that on this long for the screen. TUNE
 
 // ---------------------------------------------------------------------------
 //  13. Storage

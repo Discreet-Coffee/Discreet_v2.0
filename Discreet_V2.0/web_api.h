@@ -6,7 +6,9 @@
 //
 //    GET  /api/status        everything the screen shows (also "firmware", the version from config.h, "built", and "memory", the free heap and spare stack)
 //    POST /api/adjust        {"parameter":"preinfusionS","delta":1}
-//    POST /api/command       {"command":"tare"}   (steamOn, steamOff, tare, continueShot, flushOn, flushOff)
+//    POST /api/command       {"command":"tare"}   (steamOn, steamOff, tare, continueShot, flushOn, flushOff,
+//                                                 wifiUseHome, wifiStayOwn)
+//    POST /api/wifi          {"ssid":"MyNet","password":"..."}  new Wi-Fi details: saved, then tried at once (V2.2.1)
 //    GET  /api/config        the saved settings
 //    POST /api/config        save settings (any or all of them)
 //    POST /api/calibrate     {"knownWeightG":100}  start load cell calibration
