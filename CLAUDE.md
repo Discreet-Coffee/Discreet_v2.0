@@ -34,7 +34,7 @@ Module map (details in HANDOVER.md): constants (`pins.h`, `config.h`, `settings_
 
 ## Current status (be honest about this)
 
-- **V2.2.1 (2026-12-09, built, not yet flashed):** MACHINE WI-FI from the screen (`POST /api/wifi`, HANDOVER to-do 18).
+- **V2.2.1 (2026-12-09, released and on Skorch's machine; MACHINE WI-FI not yet tested on hardware):** MACHINE WI-FI from the screen (`POST /api/wifi`, HANDOVER to-do 18).
 - **V2.2.0 (2026-12-09, on Skorch's machine for testing, not released):** the machine's own Wi-Fi "Discreet Coffee" when it has none or can't join yours (`wifi_mode.h`; HANDOVER section 4 and to-do 17). Flash 92%.
 - Builds for the ESP32 with core 2.0.17 and the prototype's library versions (README.md). Flash 92% of the 1.2 MB app slot (V2.1.2).
 - **V2.1.2 is the stable release (2026-12-05, Skorch's call after many shots on his machine).** Released for other people to test. The bench checklist (`docs/machine_test_checklist.html`) is not finished; carry on with it, and treat reports from other builders as the next source of bugs.
