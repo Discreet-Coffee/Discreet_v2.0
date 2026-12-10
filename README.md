@@ -138,7 +138,9 @@ folder and the `.ino` share a name, so it opens straight from a GitHub download)
 | NimBLE-Arduino | 2.6.0 |
 | HX711 Arduino Library (Bogdan Necula) | 0.7.5 |
 
-The exact library set is shared as a zip on the Discord.
+You will need to install these libraries manually: in the Arduino IDE, open the Library
+Manager (Sketch, Include Library, Manage Libraries), search for each one and choose the
+version above.
 
 The host-side tests are in `tests/` (`run_all.sh`, needs Linux, g++, node
 and ArduinoJson 6.21.5). They run the firmware logic against stand-ins for the hardware.

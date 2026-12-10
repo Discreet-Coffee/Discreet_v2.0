@@ -28,7 +28,7 @@ docs/               printable beep cheat sheet and machine test checklist
 HANDOVER.md         decisions, differences from the prototype, test results, risks, next steps
 ```
 
-The libraries are not in this repository. They are shared as a zip on the Discord (versions in README.md).
+The libraries are not in this repository, and are not shared as a zip (Skorch can't, 2026-12-10): builders install them manually (versions in README.md).
 
 Module map (details in HANDOVER.md): constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`; `shot`, `profile`, `control`, `machine_status`; `network`, `wifi_mode` (its own Wi-Fi, V2.2.0), `web_server`, `web_api`, `web_files`; `memory_watch` (H7).
 
