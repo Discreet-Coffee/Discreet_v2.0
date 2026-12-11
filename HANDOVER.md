@@ -236,4 +236,4 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
 11. ~~A "V2 is here" link on the old Discreet repository's README.~~ Done 2026-12-04, with the website link.
 12. ~~The `.bin` files as a GitHub Release~~: V2.1.2 published 2026-12-05 (full flash, app and SD card zip), first as a pre-release, then the same day as the **stable release** (Skorch: "draw a line in the sand"). The README, the screen's README and Release V1.1.1, and the website's Install page all say so. The website box on the three repos (not v1) is set to discreetcoffee.co.uk. Future releases: `gh release create` (the GitHub tool is signed in on the PC).
 14. ~~Graph gaps mid-shot~~: none seen (2026-12-04). ~~Web page on a laptop and a tablet~~: works (2026-12-04).
-13. ~~Zip both libraries folders for the Discord.~~ Dropped 2026-12-10 (Skorch can't share them there): the READMEs and the website now say to install the libraries manually.
+13. Dropped 2026-12-10: builders install the libraries manually (the READMEs and the website say so).
