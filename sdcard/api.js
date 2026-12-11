@@ -30,6 +30,8 @@ const api = (() => {
     getConfig: () => request('GET', '/api/config'),
     saveConfig: (config) => request('POST', '/api/config', config),
     limits: () => request('GET', '/api/limits'),
+    predictCup: (cupG) => request('POST', '/api/predict', { cupG }),
+    predictSkip: () => request('POST', '/api/predict', { skip: true }),
     calibrate: (knownWeightG) => request('POST', '/api/calibrate', { knownWeightG }),
     calibration: () => request('GET', '/api/calibration'),
     alerts: () => request('GET', '/api/alerts'),

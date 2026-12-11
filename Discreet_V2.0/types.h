@@ -22,6 +22,7 @@ enum class ScaleSource : uint8_t {
   kNone      = 0,
   kBluetooth = 1,
   kLoadCell  = 2,
+  kPredict   = 3,   // NEW (2026-12-11): no scale, the weight is predicted from the pump (predict.h)
 };
 
 // What the checks have decided about the chosen scale during the current shot.
@@ -123,6 +124,9 @@ struct Settings {
   float weightOffsetG  = 0;
   bool  pidOnly        = false;
   float loadCellFactor = 0;
+  bool  weightOn       = true;    // NEW (2026-12-11): false = no weighing at all (no zeroing, no weight stop)
+  float predictTrimG   = 0;       // NEW (2026-12-11): grams added to the predicted weight, learnt from the user's answers
+  bool  predictTune    = false;   // NEW (2026-12-11): after each predicted shot, ask what the cup weighed
   char  wifiSsid[kWifiSsidMaxLen + 1]         = {0};
   char  wifiPassword[kWifiPasswordMaxLen + 1] = {0};
   char  profile[kProfileNameMaxLen + 1]       = {0};   // the selected profile; empty = Classic
@@ -179,7 +183,10 @@ struct MachineStatus {
   bool        scaleOn      = false;              // some scale is providing a weight
   ScaleSource scaleSource  = ScaleSource::kNone; // the one chosen for this shot
   ScaleTrust  scaleTrust   = ScaleTrust::kChecking;
-  float       weightG      = 0;
+  float       weightG      = 0;              // the weight to show: the scale's, or the predicted weight
+  float       predictedG   = 0;              // the predicted weight (this or the last shot), whatever the source
+  float       pumpedG      = 0;              // the water the pump pushed in that shot
+  bool        predictReady = false;          // predicted weight may stop a shot (config.h kPredictReady)
 
   // Faults
   FaultCode   activeFault  = FaultCode::kNone;

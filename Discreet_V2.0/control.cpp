@@ -51,6 +51,10 @@ void run(Command command) {
     case Command::kFlushOff:   shot::setFlushMode(false); break;
     case Command::kWifiUseHome: wifi_mode::useHome(); break;
     case Command::kWifiStayOwn: wifi_mode::stayOwn(); break;
+    case Command::kWeightOn:
+    case Command::kWeightOff:
+      if (!shot::brewSwitchOn()) settings::setWeightOn(command == Command::kWeightOn);   // a shot keeps what it started with
+      break;
   }
 }
 
@@ -76,6 +80,8 @@ const CommandName kCommands[] = {
     {"flushOff", Command::kFlushOff},
     {"wifiUseHome", Command::kWifiUseHome},
     {"wifiStayOwn", Command::kWifiStayOwn},
+    {"weightOn", Command::kWeightOn},
+    {"weightOff", Command::kWeightOff},
 };
 }  // namespace
 

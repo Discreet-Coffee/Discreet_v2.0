@@ -81,6 +81,14 @@ SaveResult saveFromJson(const char* json, size_t length);
 // could not be written (the factor then stays in force until power-off).
 bool setLoadCellFactor(float factor);
 
+// Weighing on or off (the switch on the weight tile, 2026-12-11). Saved at once. False if
+// the card could not be written (the choice then stays in force until power-off).
+bool setWeightOn(bool on);
+
+// Predicted weight tuning: the new trim from the user's answer after a shot. Saved at once.
+// False if outside the limits (-20 to 20 g) or the card could not be written.
+bool setPredictTrimG(float g);
+
 // The saved settings as JSON text. legacyKeys = true uses the prototype's key
 // names (and leaves out settings the prototype did not have). Returns the
 // length written, or 0 if the buffer is too small.

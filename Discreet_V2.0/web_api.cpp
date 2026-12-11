@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include <math.h>
 
 #include "config.h"
 #include "control.h"
@@ -37,6 +38,7 @@ const char* scaleSourceName(ScaleSource s) {
     case ScaleSource::kNone:      return "none";
     case ScaleSource::kBluetooth: return "bluetooth";
     case ScaleSource::kLoadCell:  return "loadCell";
+    case ScaleSource::kPredict:   return "predict";
   }
   return "none";
 }
@@ -200,6 +202,40 @@ void handleCalibrate(WebServer& server) {
   server.send(202, "application/json", calibrationJson());
 }
 
+// POST /api/predict {"cupG":41.0} or {"skip":true} (2026-12-11): the answer to "what did the cup
+// weigh?" after a shot that stopped on predicted weight with tuning on. Half the difference
+// from the weight it aimed for goes into the trim: 5 g over makes the prediction 2.5 g heavier,
+// so the next shot stops a little sooner.
+void handlePredict(WebServer& server) {
+  StaticJsonDocument<256> doc;
+  if (!readBody(server, doc)) return;
+  if (!shot::tuneAskPending()) { sendError(server, 409, "No predicted shot is waiting for its weight"); return; }
+  if (doc["skip"] | false) { shot::clearTuneAsk(); sendOk(server); return; }
+  if (!doc["cupG"].is<float>()) { sendError(server, 400, "cupG must be a number"); return; }
+  const double cupG = doc["cupG"].as<double>();
+  const double errorG = cupG - shot::tuneAskTargetG();
+  if (!(cupG > 0 && cupG <= config::kProfileMaxWeightG * 2) || fabs(errorG) > config::kPredictTuneMaxErrorG) {
+    sendError(server, 400, "That is more than 30 g from the target: was it the right cup? Not used");
+    return;
+  }
+  const double oldTrim = settings::active().predictTrimG;
+  double newTrim = oldTrim + errorG * config::kPredictTuneShare;
+  const settings::Spec& sp = settings::spec(settings::Id::kPredictTrimG);
+  if (newTrim < sp.minValue) newTrim = sp.minValue;
+  if (newTrim > sp.maxValue) newTrim = sp.maxValue;
+  newTrim = round(newTrim * 10.0) / 10.0;
+  const bool saved = settings::setPredictTrimG(static_cast<float>(newTrim));
+  shot::clearTuneAsk();
+  Serial.printf("[predict] cup %.1f g for %.1f g: trim %.1f -> %.1f g\n", cupG, shot::tuneAskTargetG(), oldTrim, newTrim);
+  StaticJsonDocument<128> reply;
+  reply["trimG"] = newTrim;
+  reply["changeG"] = newTrim - oldTrim;
+  reply["saved"] = saved;
+  String out;
+  serializeJson(reply, out);
+  server.send(200, "application/json", out);
+}
+
 // ---- pressure profiles ----
 char s_profileText[config::kProfileJsonBytes];
 profile::Profile s_profileRead;
@@ -294,6 +330,13 @@ String statusJson() {
   doc["scaleWaiting"]  = scale::waitingForContinue();   // E10: the pump waits for "continueShot"
   doc["flushMode"]     = shot::flushMode();
   doc["weightG"]       = s.weightG;
+  doc["weightOn"]      = s.settings.weightOn;        // the weight tile's switch (2026-12-11)
+  doc["predictedG"]    = s.predictedG;               // predicted weight (predict.h), whatever the source
+  doc["pumpedG"]       = s.pumpedG;
+  doc["predictReady"]  = s.predictReady;
+  JsonObject ask = doc.createNestedObject("predictAsk");   // tuning: ask what the cup weighed (POST /api/predict)
+  ask["pending"] = shot::tuneAskPending();
+  ask["targetG"] = shot::tuneAskTargetG();
 
   JsonObject set = doc.createNestedObject("settings");
   set["pidKp"]          = s.settings.pidKp;
@@ -306,6 +349,9 @@ String statusJson() {
   set["weightOffsetG"]  = s.settings.weightOffsetG;
   set["pidOnly"]        = s.settings.pidOnly;
   set["loadCellFactor"] = s.settings.loadCellFactor;
+  set["weightOn"]       = s.settings.weightOn;
+  set["predictTrimG"]   = s.settings.predictTrimG;
+  set["predictTune"]    = s.settings.predictTune;
 
   JsonObject live = doc.createNestedObject("live");
   live["preinfusionS"]           = s.live.preinfusionS;
@@ -460,6 +506,7 @@ void registerRoutes(WebServer& server) {
   server.on("/api/config", HTTP_GET, [&server]() { handleGetConfig(server); });
   server.on("/api/config", HTTP_POST, [&server]() { handleSaveConfig(server); });
   server.on("/api/wifi", HTTP_POST, [&server]() { handleWifi(server); });
+  server.on("/api/predict", HTTP_POST, [&server]() { handlePredict(server); });
   server.on("/api/calibrate", HTTP_POST, [&server]() { handleCalibrate(server); });
   server.on("/api/calibration", HTTP_GET, [&server]() { server.send(200, "application/json", calibrationJson()); });
   server.on("/api/limits", HTTP_GET, [&server]() { server.send(200, "application/json", limitsJson()); });

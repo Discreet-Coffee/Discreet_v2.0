@@ -13,6 +13,7 @@
 
 #define FILE_READ "r"
 #define FILE_WRITE "w"
+#define FILE_APPEND "a"
 
 inline uint32_t& fakeNow() { static uint32_t t = 0; return t; }
 inline void delay(unsigned long ms) { fakeNow() += (uint32_t)ms; }
@@ -57,7 +58,7 @@ struct SDClass {
   File open(const char* p, const char* mode = FILE_READ) {
     std::string fp = fullPath(p);
     if (strcmp(p, "/") == 0) return File::dir(fakeState().root);
-    if (mode[0] == 'w') { tick(); FILE* f = fopen(fp.c_str(), "w"); return f ? File(std::shared_ptr<FILE>(f, [](FILE* x) { fclose(x); }), fp) : File(); }
+    if (mode[0] == 'w' || mode[0] == 'a') { tick(); FILE* f = fopen(fp.c_str(), mode[0] == 'a' ? "a" : "w"); return f ? File(std::shared_ptr<FILE>(f, [](FILE* x) { fclose(x); }), fp) : File(); }
     struct stat st; if (stat(fp.c_str(), &st) != 0) return File();
     if (S_ISDIR(st.st_mode)) return File::dir(fp);
     FILE* f = fopen(fp.c_str(), "r"); return f ? File(std::shared_ptr<FILE>(f, [](FILE* x) { fclose(x); }), fp) : File(); }

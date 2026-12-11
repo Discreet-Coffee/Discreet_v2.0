@@ -44,6 +44,9 @@ enum class Id : uint8_t {
   kWeightOffsetG,
   kPidOnly,
   kLoadCellFactor,
+  kWeightOn,
+  kPredictTrimG,
+  kPredictTune,
   kCount
 };
 
@@ -69,6 +72,9 @@ constexpr Spec kSpecs[] = {
     /* kWeightOffsetG  */ {"weightOffsetG",  "weightOffset",    1.0f,     0.0f,    10.0f, true,  "g"},
     /* kPidOnly        */ {"pidOnly",        "PIDonly",         0.0f,     0.0f,     1.0f, true,  ""},
     /* kLoadCellFactor */ {"loadCellFactor", nullptr,        -642.9802f, -100000.0f, 100000.0f, false, ""},
+    /* kWeightOn       */ {"weightOn",       nullptr,          1.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-11: weighing on or off
+    /* kPredictTrimG   */ {"predictTrimG",   nullptr,          0.0f,   -20.0f,    20.0f, true,  "g"},  // NEW 2026-12-11: added to the predicted weight (user tuning)
+    /* kPredictTune    */ {"predictTune",    nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-11: ask how each predicted shot landed
 };
 
 constexpr uint8_t kSpecCount = static_cast<uint8_t>(Id::kCount);

@@ -33,6 +33,8 @@ enum class Command : uint8_t {
   kFlushOff,
   kWifiUseHome,    // your Wi-Fi is back: yes, close its own network (wifi_mode.h)
   kWifiStayOwn,    // no, stay on its own network
+  kWeightOn,       // weighing on: scale, or predicted weight (the weight tile switch, 2026-12-11). Saved.
+  kWeightOff,      // weighing off: no zeroing and no weight stop. Ignored while the brew switch is on
 };
 
 void adjust(Parameter parameter, int delta);

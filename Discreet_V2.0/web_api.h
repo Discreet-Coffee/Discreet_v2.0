@@ -7,10 +7,13 @@
 //    GET  /api/status        everything the screen shows (also "firmware", the version from config.h, "built", and "memory", the free heap and spare stack)
 //    POST /api/adjust        {"parameter":"preinfusionS","delta":1}
 //    POST /api/command       {"command":"tare"}   (steamOn, steamOff, tare, continueShot, flushOn, flushOff,
-//                                                 wifiUseHome, wifiStayOwn)
+//                                                 wifiUseHome, wifiStayOwn,
+//                                                 weightOn, weightOff)
 //    POST /api/wifi          {"ssid":"MyNet","password":"..."}  new Wi-Fi details: saved, then tried at once (V2.2.1)
 //    GET  /api/config        the saved settings
 //    POST /api/config        save settings (any or all of them)
+//    POST /api/predict       {"cupG":41.0} or {"skip":true}  after a predicted shot with tuning on: what the cup weighed
+//                            (/api/status predictAsk.pending). Half the difference goes into predictTrimG
 //    POST /api/calibrate     {"knownWeightG":100}  start load cell calibration
 //    GET  /api/calibration   how that is going
 //    GET  /api/limits        the default, minimum and maximum of every setting (from settings_table.h)

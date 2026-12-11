@@ -65,7 +65,13 @@ int main() {
     CHECK(revision() > rev && saveCount() == cnt + 1, "counters move");
     std::string f = get("/config.json");
     CHECK(contains(f, "\"pidKp\":99") && contains(f, "\"brewTempC\":90") && contains(f, "\"loadCellFactor\":-642.98") && contains(f, "\"pidOnly\":false"), "file holds every setting under standard names");
-    CHECK(!contains(f, "\"Kp\""), "file has no prototype key names"); }
+    CHECK(!contains(f, "\"Kp\""), "file has no prototype key names");
+    CHECK(contains(f, "\"weightOn\":true") && saved().weightOn, "weighing is on by default and saved as true/false (2026-12-11)"); }
+  { wipe(); load();
+    CHECK(setWeightOn(false) && !saved().weightOn && !active().weightOn && contains(get("/config.json"), "\"weightOn\":false"), "the weight tile switch saves weighing off at once");
+    load(); CHECK(!active().weightOn, "and it is still off after a restart");
+    const char* j = "{\"weightOn\":true}"; CHECK(saveFromJson(j, strlen(j)) == SaveResult::kSaved && active().weightOn, "a settings save can turn it on");
+    j = "{\"weightOn\":7}"; CHECK(saveFromJson(j, strlen(j)) == SaveResult::kSavedWithDefaults && active().weightOn, "out of range: back to the default (on)"); }
   { wipe(); load(); const char* j = "{\"Kp\":1000,\"Ki\":2,\"offset\":3}";
     SaveResult r = saveFromJson(j, strlen(j));
     CHECK(r == SaveResult::kSavedWithDefaults, "out of range value reported");

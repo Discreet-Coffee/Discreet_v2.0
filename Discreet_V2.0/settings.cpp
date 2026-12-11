@@ -36,6 +36,9 @@ float getValue(const Settings& s, Id id) {
     case Id::kWeightOffsetG:  return s.weightOffsetG;
     case Id::kPidOnly:        return s.pidOnly ? 1.0f : 0.0f;
     case Id::kLoadCellFactor: return s.loadCellFactor;
+    case Id::kWeightOn:       return s.weightOn ? 1.0f : 0.0f;
+    case Id::kPredictTrimG:   return s.predictTrimG;
+    case Id::kPredictTune:    return s.predictTune ? 1.0f : 0.0f;
     case Id::kCount:          break;
   }
   return 0.0f;
@@ -53,11 +56,17 @@ void setValue(Settings& s, Id id, float v) {
     case Id::kWeightOffsetG:  s.weightOffsetG = v; break;
     case Id::kPidOnly:        s.pidOnly = (v != 0.0f); break;
     case Id::kLoadCellFactor: s.loadCellFactor = v; break;
+    case Id::kWeightOn:       s.weightOn = (v != 0.0f); break;
+    case Id::kPredictTrimG:   s.predictTrimG = v; break;
+    case Id::kPredictTune:    s.predictTune = (v != 0.0f); break;
     case Id::kCount:          break;
   }
 }
 
 Id idAt(uint8_t i) { return static_cast<Id>(i); }
+
+// The on/off settings, kept as true/false in the file.
+bool isSwitch(Id id) { return id == Id::kPidOnly || id == Id::kWeightOn || id == Id::kPredictTune; }
 
 bool numberAcceptable(const Spec& spec, float v) {
   return !isnan(v) && !isinf(v) && v >= spec.minValue && v <= spec.maxValue &&
@@ -102,7 +111,7 @@ void applyDocument(const JsonDocument& doc, Settings& target, bool* fixed) {
 
     float value = spec.defaultValue;
     bool accepted = false;
-    if (idAt(i) == Id::kPidOnly && v.is<bool>()) {
+    if (isSwitch(idAt(i)) && v.is<bool>()) {
       value = v.as<bool>() ? 1.0f : 0.0f;
       accepted = true;
     } else if (v.is<float>()) {
@@ -159,7 +168,7 @@ size_t buildJson(const Settings& s, char* out, size_t outSize, bool legacyKeys) 
     const char* key = legacyKeys ? spec.legacyKey : spec.key;
     if (key == nullptr) continue;                                // the prototype had no such setting
     float v = getValue(s, idAt(i));
-    if (idAt(i) == Id::kPidOnly) doc[key] = (v != 0.0f);
+    if (isSwitch(idAt(i))) doc[key] = (v != 0.0f);
     else if (v == floorf(v) && fabsf(v) < 1000000.0f) doc[key] = static_cast<long>(v);
     else doc[key] = v;
   }
@@ -266,6 +275,21 @@ bool setLoadCellFactor(float factor) {
   s_active.loadCellFactor = factor;
   s_revision++;
   return writeSavedToCard();     // false if the card could not be written; the factor stays in force until power-off
+}
+
+bool setPredictTrimG(float g) {
+  if (!numberAcceptable(spec(Id::kPredictTrimG), g)) return false;
+  s_saved.predictTrimG  = g;
+  s_active.predictTrimG = g;
+  s_revision++;
+  return writeSavedToCard();
+}
+
+bool setWeightOn(bool on) {
+  s_saved.weightOn  = on;
+  s_active.weightOn = on;
+  s_revision++;
+  return writeSavedToCard();
 }
 
 size_t toJson(char* out, size_t outSize, bool legacyKeys) {

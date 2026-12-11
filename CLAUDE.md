@@ -30,10 +30,11 @@ HANDOVER.md         decisions, differences from the prototype, test results, ris
 
 The libraries are not in this repository, and are not shared as a zip (Skorch can't, 2026-12-10): builders install them manually (versions in README.md).
 
-Module map (details in HANDOVER.md): constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`; `shot`, `profile`, `control`, `machine_status`; `network`, `wifi_mode` (its own Wi-Fi, V2.2.0), `web_server`, `web_api`, `web_files`; `memory_watch` (H7).
+Module map (details in HANDOVER.md): constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`, `predict` (predicted weight, V2.3.0), `flow_lab` (TEMPORARY: its measuring tools); `shot`, `profile`, `control`, `machine_status`; `network`, `wifi_mode` (its own Wi-Fi, V2.2.0), `web_server`, `web_api`, `web_files`; `memory_watch` (H7).
 
 ## Current status (be honest about this)
 
+- **V2.3.0 (2026-12-11, in development on the `dev` branch: not flashed or tested on the hardware; `main` stays at the released V2.2.1 until Skorch says merge):** predicted weight (`predict.h`), the weight tile's on/off switch (`weightOn`), tuning predicted weight from the cup's real weight (`predictTune`, `POST /api/predict`), and the temporary flow test (`flow_lab.h`, `sdcard/flowtest.html`, results saved to `flowtest.csv`). Placeholder numbers, `kPredictReady` false, so shots behave as V2.2.1 until Skorch's measurements are in (HANDOVER to-do 20).
 - **V2.2.1 (2026-12-09, released; MACHINE WI-FI tested by Skorch on his machine and screen, all worked):** MACHINE WI-FI from the screen (`POST /api/wifi`, HANDOVER to-do 18).
 - **V2.2.0 (2026-12-09, on Skorch's machine for testing, not released):** the machine's own Wi-Fi "Discreet Coffee" when it has none or can't join yours (`wifi_mode.h`; HANDOVER section 4 and to-do 17). Flash 92%.
 - Builds for the ESP32 with core 2.0.17 and the prototype's library versions (README.md). Flash 92% of the 1.2 MB app slot (V2.1.2).
@@ -60,7 +61,7 @@ Needs Linux (or WSL), g++, node, and ArduinoJson 6.21.5 (the version-6 calls are
 ARDUINOJSON=/path/to/ArduinoJson-6.21.5/src bash tests/run_all.sh
 ```
 
-Expect `23 suites passed, 0 failed` (`profiles` added 2026-12-03, `memory_watch` 2026-12-04, `wifi_mode` 2026-12-09). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
+Expect `25 suites passed, 0 failed` (`profiles` added 2026-12-03, `memory_watch` 2026-12-04, `wifi_mode` 2026-12-09, `predicted_weight` and `flow_test_TEMPORARY` 2026-12-11; delete the second with `flow_lab`). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
 
 ## Open items
 

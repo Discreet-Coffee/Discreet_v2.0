@@ -47,6 +47,30 @@ bool pressureReadable();
 void setFlushMode(bool on);
 bool flushMode();
 
+// A temporary test (flow_lab.h, the flow test for predicted weight) can take over the
+// brew switch. If wants() is true when the brew switch goes on, that brew-switch-on is
+// a test run: start() is called, then run() every pass instead of the shot (no scale
+// hold, profile, weight stop or E1; E2 still stops it), and end() when the brew switch
+// goes off, after which the pump is stopped. The 90 s limit (E8) is replaced by the
+// test's own limit, maxMs(): a sweep of several powers runs longer than a shot, with the
+// pump resting between powers. nullptr = none.
+struct TestRunner {
+  bool (*wants)();
+  void (*start)(uint32_t nowMs);
+  void (*run)(uint32_t nowMs);
+  void (*end)();
+  uint32_t (*maxMs)();
+};
+void setTestRunner(const TestRunner* runner);
+bool testRunning();
+
+// Predicted weight tuning (2026-12-11): after a shot that stopped on predicted weight,
+// with tuning on (settings predictTune), the screen asks what the cup weighed. Pending
+// until answered or skipped, or the next shot starts.
+bool   tuneAskPending();
+double tuneAskTargetG();      // the weight that shot aimed for
+void   clearTuneAsk();
+
 // While a shot follows a pressure profile (profile.h): which step is running
 // (1-based; 0 when there is no profile shot), how many steps there are, and the
 // target pressure right now (0 while the pump is off).

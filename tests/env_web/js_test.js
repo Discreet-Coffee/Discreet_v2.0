@@ -26,6 +26,9 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     check(L.weightLabel(st({ brewSwitchOn: true, shotState: 'hold', scaleWaiting: true })).text === 'SCALE PROBLEM', 'E10 waiting: SCALE PROBLEM first');
     check(L.weightLabel(st({ brewSwitchOn: true, shotState: 'extraction', scaleTrust: 'ignored' })).text === 'NO WEIGHT STOP', 'shot running without the scale: NO WEIGHT STOP');
     check(L.weightLabel(st({ brewSwitchOn: true, shotState: 'extraction', scaleTrust: 'trusted' })).text === 'BLE SCALE', 'a trusted scale mid-shot: its name');
+    check(L.weightLabel(st({ scaleSource: 'predict', scaleOn: true })).text === 'PREDICT', 'no scale, predicted weight: PREDICT');
+    check(L.weightLabel(st({ weightOn: false })).text === 'WEIGHT OFF' && L.weightLabel(st({ weightOn: false, brewSwitchOn: true, shotState: 'hold' })).text === 'WEIGHT OFF', 'weighing switched off: WEIGHT OFF, whatever else');
+    check(st({}).weightOn === true && st({ weightOn: undefined }).weightOn === true, 'an older machine with no weightOn: weighing on');
     const p = st({ profile: { name: 'Lever', step: 2, steps: 3, targetBar: 9, stopAtWeightG: 40 } });
     check(p.targetWeight === 40 && JSON.stringify(L.infoLines(p)) === JSON.stringify(['Pressure profile', 'Step 2 of 3', 'Target 9 bar', 'Profile  Lever']), 'a profile shot: its own stop weight and the step running');
     const p0 = st({ profile: { name: 'Lever', step: 0, steps: 3, targetBar: 0, stopAtWeightG: 0 } });

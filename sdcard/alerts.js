@@ -6,7 +6,8 @@
 //     stays at the top of the page while the error is still active
 //   - a heads-up or good news shows at the top for 3 seconds, then goes
 //   - error E10 (problem with the scale) also has CONTINUE WITH SHOT, which starts
-//     the pump without the weight stop, and closes by itself once E10 is over
+//     the pump without the weight stop (CONTINUE WITH PREDICT, with predicted weight,
+//     once that is set up on the machine), and closes by itself once E10 is over
 //
 // OK only dismisses it on this browser (remembered across reloads). Events are
 // numbered by the machine from 1 at every power-on; if the newest number goes
@@ -85,7 +86,10 @@ const alertsView = (() => {
     popup.querySelector('.alert-popup-advice').textContent = a.advice;
     popup.querySelector('.alert-popup-note').textContent = a.latched ? 'Locked until the machine is switched off and on.' : '';
     popup.classList.remove('hidden');
-    popup.querySelector('.alert-popup-continue').classList.toggle('hidden', a.code !== 'E10');
+    const go = popup.querySelector('.alert-popup-continue');
+    go.classList.toggle('hidden', a.code !== 'E10');
+    // once predicted weight is set up, the machine's advice says the shot carries on with it
+    go.textContent = /predicted weight/.test(a.advice || '') ? 'CONTINUE WITH PREDICT' : 'CONTINUE WITH SHOT';
     popup.querySelector('.alert-popup-ok').focus();
   }
 
@@ -101,7 +105,7 @@ const alertsView = (() => {
     showNextPopup();
   }
 
-  // E10: start the pump without the scale (no weight stop for this shot)
+  // E10: start the pump without the scale (predicted weight once it is set up, else no weight stop)
   function continueShot() {
     api.command('continueShot').catch(() => { /* the machine says so if it did not happen */ });
     dismissPopup();

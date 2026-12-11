@@ -9,6 +9,7 @@
 #include "config.h"
 #include "faults.h"
 #include "pins.h"
+#include "predict.h"
 #include "pressure.h"
 #include "profile.h"
 #include "pump.h"
@@ -56,6 +57,13 @@ bool     s_stepPumpStarted = false;      // startAt() has run for this step
 // Not saved: a restart turns it off.
 bool s_flushMode = false;
 bool s_flushShot = false;                // this brew-switch-on is a flush
+
+// A temporary test (flow_lab.h) that takes over the brew switch, if one is armed.
+const TestRunner* s_testRunner = nullptr;
+bool s_testShot = false;                 // this brew-switch-on is a test run
+bool   s_tuneAsk = false;                // predicted weight tuning: ask what the cup weighed
+double s_tuneAskTargetG = 0;
+uint32_t s_testMaxMs = 0;                // its time limit (E8), fixed when it starts
 
 bool switchIsOn() { return digitalRead(pins::kDimmerSync) == LOW; }
 
@@ -107,6 +115,7 @@ void startShot(uint32_t nowMs) {
   s_profileTargetBar = 0;
   s_stepPumpStarted = false;
 
+  s_tuneAsk = false;                              // a new shot: the last one is not asked about any more
   s_flushShot = s_flushMode;
   if (s_flushShot) {
     s_useProfile = false;
@@ -116,17 +125,32 @@ void startShot(uint32_t nowMs) {
     return;
   }
 
+  s_testShot = (s_testRunner != nullptr && s_testRunner->wants());
+  if (s_testShot) {
+    s_useProfile = false;
+    s_state = ShotState::kExtraction;
+    s_testMaxMs = s_testRunner->maxMs();
+    s_testRunner->start(nowMs);
+    return;
+  }
+
   scale::startShot(nowMs);
   if (scale::holding()) {
     s_state = ShotState::kHold;
     pump::stop();                                   // pump stays off while the scale is zeroed
   } else {
     s_state = ShotState::kPreinfusion;
+    predict::startShot(nowMs);                      // the pump starts now
   }
 }
 
 void endShot() {
   // The pump is left as it was, as in the prototype (the screen keeps showing the last pump power).
+  if (s_testShot) {                                 // a test run: the test is told, and the pump stopped
+    s_testRunner->end();
+    pump::stop();
+    s_testShot = false;
+  }
   valve::close();
   scale::endShot();
   faults::clear(FaultCode::kNoPressure);
@@ -159,6 +183,15 @@ void runFlush(uint32_t nowMs) {
   } else {
     pump::regulate(pressure::bar(), nowMs);
   }
+}
+
+// A test run (flow_lab.h): the test drives the pump. E2 and the test's own time limit stop it.
+void runTest(uint32_t nowMs) {
+  s_elapsedMs = nowMs - s_clockStartMs;
+  s_seconds = s_elapsedMs / 1000;
+  if (faults::isActive(FaultCode::kPressureSensor)) abortShot(FaultCode::kPressureSensor, nowMs);
+  else if (s_elapsedMs >= s_testMaxMs)             abortShot(FaultCode::kMaxShotTime, nowMs);
+  else                                              s_testRunner->run(nowMs);
 }
 
 // E1: the pump has been at half power or more for a while and no pressure has built.
@@ -246,7 +279,7 @@ double stepEndBar(const profile::Step& s, double fromBar, uint32_t inStepMs, dou
 bool stepOver(const profile::Step& s, uint32_t inStepMs, double pressureBar) {
   if (inStepMs >= static_cast<uint32_t>(s.seconds) * 1000u) return true;
   if (s.untilPressureBar > 0 && pressureBar >= s.untilPressureBar) return true;
-  if (s.untilWeightG > 0 && scale::trust() == ScaleTrust::kTrusted && scale::weightG() >= s.untilWeightG) return true;
+  if (s.untilWeightG > 0 && scale::trust() == ScaleTrust::kTrusted && scale::shotWeightG() >= s.untilWeightG) return true;
   return false;
 }
 
@@ -312,16 +345,23 @@ void update(uint32_t nowMs) {
 
   if (s_flushShot) {
     if (!s_aborted) runFlush(nowMs);
+  } else if (s_testShot) {
+    if (!s_aborted) runTest(nowMs);
   } else if (!s_weightReached && !s_aborted) {
     // The load cell hold has finished: the pump starts and the shot clock starts.
     if (s_state == ShotState::kHold && !scale::holding()) {
       s_state = ShotState::kPreinfusion;
       s_clockStartMs = nowMs;
+      predict::startShot(nowMs);
     }
 
     if (s_state != ShotState::kHold) {
       s_elapsedMs = nowMs - s_clockStartMs;
       s_seconds = s_elapsedMs / 1000;
+
+      // the predicted weight: the water the pump pushed since the last pass, at the power
+      // it was driven at and the pressure it pushed against (predict.h)
+      predict::update(nowMs, pump::appliedPower(), pressure::bar());
 
       if (faults::isActive(FaultCode::kPressureSensor)) {
         abortShot(FaultCode::kPressureSensor, nowMs);
@@ -337,6 +377,10 @@ void update(uint32_t nowMs) {
         if (!s_aborted && weightStop &&
             scale::cutOffReached(nowMs, targetG, settings::active().weightOffsetG)) {
           s_weightReached = true;
+          if (scale::source() == ScaleSource::kPredict && settings::active().predictTune) {
+            s_tuneAsk = true;                     // ask what the cup weighed (shot.h)
+            s_tuneAskTargetG = targetG;
+          }
           // a profile can choose to let the pressure fall by itself instead of releasing it
           s_valvePending = !(s_useProfile && s_shotProfile.rampDownAtWeight);
           s_valveDueFromMs = nowMs;
@@ -370,6 +414,13 @@ void setFlushMode(bool on) {
   Serial.printf("[shot] flush mode %s\n", on ? "on" : "off");
 }
 bool flushMode() { return s_flushMode; }
+
+bool   tuneAskPending() { return s_tuneAsk; }
+double tuneAskTargetG() { return s_tuneAskTargetG; }
+void   clearTuneAsk()   { s_tuneAsk = false; }
+
+void setTestRunner(const TestRunner* runner) { s_testRunner = runner; }
+bool testRunning() { return s_brewOn && s_testShot; }
 
 bool     usingProfile()     { return s_brewOn && s_useProfile; }
 uint8_t  profileStep()      { return usingProfile() ? (s_step < s_shotProfile.stepCount ? s_step + 1 : s_shotProfile.stepCount) : 0; }

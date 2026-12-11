@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.2.1";
+constexpr const char* kFirmwareVersion = "V2.3.0";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -221,6 +221,54 @@ constexpr uint16_t kProfileMaxStepS       = 90;     // the 90 s shot limit (E8) 
 constexpr float    kProfileMaxWeightG     = 100.0f; // stop weight and "until weight"
 constexpr uint16_t kProfileJsonBytes      = 6144;   // memory for reading or writing one profile file
 constexpr float    kProfileLowTargetBar   = 4.0f;   // at or below: boost like a Classic pre-infusion, above: like extraction
+
+// ---------------------------------------------------------------------------
+//  14. Predicted weight (predict.h). NEW (2026-12-11)
+//  With no scale, the weight in the cup is worked out from the pump power, the
+//  pressure and the time. All PLACEHOLDERS until Skorch's measurements are in:
+//    - the table: the flow test on flow_test.html (open flow at each power)
+//    - kPredictStallBar and kPredictRetainG: the test shots on the same page
+// ---------------------------------------------------------------------------
+// False: the prediction is worked out and shown on the flow test page, but a shot
+// never stops on it (no scale = no weight stop, as before). Set true once the
+// numbers below are measured.
+constexpr bool     kPredictReady          = false;   // TUNE: true after the measurements
+
+// Open flow (no portafilter, so almost no pressure) at each pump power, in grams of
+// water per second. Rows in rising power order; straight lines between them; no flow
+// below the first row. PLACEHOLDER values (a typical vibration pump), not measured.
+struct FlowStep {
+  uint8_t power;
+  float   gPerS;
+};
+constexpr FlowStep kPredictFlowTable[] = {
+    {100, 0.0f}, {120, 1.0f}, {140, 2.0f}, {160, 3.2f},
+    {180, 4.4f}, {200, 5.4f}, {220, 6.2f}, {255, 7.0f},
+};
+constexpr uint8_t  kPredictFlowTableRows  = sizeof(kPredictFlowTable) / sizeof(kPredictFlowTable[0]);
+constexpr double   kPredictStallBar       = 15.0;    // pressure at which the pump moves no water. TUNE (test shots)
+constexpr float    kPredictRetainG        = 22.0f;   // water kept by the puck and the space above it. TUNE (test shots)
+constexpr uint32_t kPredictReadingMs      = 100;     // the weight stop looks at the prediction this often
+// Tuning by the user (Skorch, 2026-12-11): after a predicted shot they say what the cup weighed.
+constexpr double   kPredictTuneShare      = 0.5;     // this share of the difference goes into the trim (half: Skorch)
+constexpr double   kPredictTuneMaxErrorG  = 30.0;    // an answer further off than this is refused (the wrong cup?)
+
+// The flow test (flow_lab.h, TEMPORARY: removed once the numbers above are measured)
+constexpr uint8_t  kFlowTestMinPower      = 80;
+constexpr uint8_t  kFlowTestMaxPower      = 255;
+constexpr uint8_t  kFlowTestMaxSteps      = 16;      // powers in one sweep
+constexpr uint8_t  kFlowTestMaxSeconds    = 30;
+constexpr uint32_t kFlowTestSettleMs      = 1500;    // brew switch on: wait, zero the scale...
+constexpr uint32_t kFlowTestZeroMs        = 1500;    // ...then let the zero settle before the pump starts
+constexpr uint32_t kFlowTestDrainMs       = 10000;   // after each power: 10 s for the drips (Skorch), then the next power
+constexpr uint32_t kFlowTestMarginMs      = 20000;   // the sweep's own time limit: its planned length plus this (not the 90 s shot limit)
+constexpr float    kFlowTestMaxScaleG     = 900.0f;  // stop the sweep before the jug overloads the 1 kg load cell
+constexpr double   kFlowTestCutBar        = 10.0;    // pump cut above this (a portafilter left in)
+constexpr uint32_t kShotLogEveryMs        = 200;     // test shots: one line of the log this often
+constexpr uint16_t kShotLogRows           = 460;     // 92 s at 200 ms (the 90 s limit, E8, ends a shot first)
+
+static_assert(kPredictFlowTableRows >= 2, "the flow table needs at least two rows");
+static_assert(kPredictStallBar > kProfileMaxBar, "the stall pressure must be above any pressure a shot aims for");
 
 // ---------------------------------------------------------------------------
 //  12. Network

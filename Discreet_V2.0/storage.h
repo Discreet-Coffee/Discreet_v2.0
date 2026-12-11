@@ -53,6 +53,9 @@ bool readText(const char* path, char* buffer, size_t bufferSize, size_t* lengthO
 // that matters.
 bool writeText(const char* path, const char* data, size_t length);
 
+// Adds to the end of the file (creating it if needed). For logs. False if it could not.
+bool appendText(const char* path, const char* data, size_t length);
+
 // ---------------------------------------------------------------------------
 //  Safe saving  (used for config.json)
 //

@@ -108,6 +108,15 @@ bool writeText(const char* path, const char* data, size_t length) {
   return written == length;
 }
 
+bool appendText(const char* path, const char* data, size_t length) {
+  if (!s_mounted) return false;
+  File f = SD.open(path, FILE_APPEND);
+  if (!f) return false;
+  size_t written = length > 0 ? f.write(reinterpret_cast<const uint8_t*>(data), length) : 0;
+  f.close();
+  return written == length;
+}
+
 // ---------------------------------------------------------------------------
 //  Safe saving
 // ---------------------------------------------------------------------------

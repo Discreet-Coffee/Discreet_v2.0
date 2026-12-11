@@ -4,6 +4,7 @@
 #include <PID_v1.h>
 #include <max6675.h>
 #include <WebServer.h>
+#include <math.h>
 #include <vector>
 #include "ble_scale.h"
 #include "config.h"
@@ -18,6 +19,8 @@
 #include "shot.h"
 #include "temperature.h"
 #include "web_api.h"
+#include "predict.h"
+#include "control.h"
 #include "wifi_mode.h"
 namespace settings { Settings& fakeActive(); LiveSettings& fakeLive(); }
 void fakeLoadCellSample(float); void fakeLoadCellValid(bool); void fakeLoadCellReset(); void fakeBle(bool, float);
@@ -61,7 +64,7 @@ int main() {
     CHECK(server.request(HTTP_POST, "/api/wifi", {}, "{\"ssid\":\"OpenNet\",\"password\":\"\"}").code == 200, "/api/wifi: no password (an open network) is allowed");
     a = server.request(HTTP_POST, "/api/calibrate", {}, "{\"knownWeightG\":100}"); fakeLoadCellValid(true); CHECK(a.code == 202 || a.code == 409, "calibrate answers 202 started or 409 with a reason");
     a = server.request(HTTP_POST, "/api/calibrate", {}, "{\"knownWeightG\":\"heavy\"}"); CHECK(a.code == 400, "calibrate needs a number");
-    a = server.request(HTTP_GET, "/api/limits"); DynamicJsonDocument lim(6144); CHECK(a.code == 200 && !deserializeJson(lim, a.body) && lim["settings"].size() == 10 && lim["live"].size() == 4, "limits: 10 saved and 4 live settings");
+    a = server.request(HTTP_GET, "/api/limits"); DynamicJsonDocument lim(6144); CHECK(a.code == 200 && !deserializeJson(lim, a.body) && lim["settings"].size() == 13 && lim["live"].size() == 4, "limits: 13 saved (weightOn, predictTrimG and predictTune added 2026-12-11) and 4 live settings");
     CHECK(lim["settings"][0]["key"] == "pidKp" && lim["settings"][0]["default"] == 75 && lim["settings"][0]["min"] == 0 && lim["settings"][0]["max"] == 500, "Kp default, min and max come from the table");
     CHECK(lim["settings"][9]["key"] == "loadCellFactor" && lim["settings"][9]["allowZero"] == false && lim["wifi"]["ssidMaxLength"] == 32 && lim["wifi"]["passwordMaxLength"] == 63, "load cell factor may not be zero; Wi-Fi length limits");
     a = server.request(HTTP_GET, "/api/calibration"); DynamicJsonDocument c(512); CHECK(a.code == 200 && !deserializeJson(c, a.body) && c.containsKey("state") && c.containsKey("message") && c.containsKey("factor"), "calibration status");
@@ -76,6 +79,16 @@ int main() {
       deserializeJson(st, web_api::statusJson()); CHECK(st["scaleSource"] == "none", "neither: none");
       CHECK(st["scaleOn"] == false && st["scaleWaiting"] == false && st["flushMode"] == false && st["scaleCheck"].is<const char*>(), "status has scaleWaiting, flushMode and scaleCheck");
       shot::setFlushMode(true); st.clear(); deserializeJson(st, web_api::statusJson()); CHECK(st["flushMode"] == true, "flush mode shows in the status"); shot::setFlushMode(false);
+      // predicted weight (2026-12-11)
+      CHECK(st["weightOn"] == true && st["settings"]["weightOn"] == true && st["predictReady"].is<bool>() && st["predictedG"].is<float>() && st["pumpedG"].is<float>(), "status has weightOn, predictReady, predictedG and pumpedG");
+      predict::overrideReadyForTests(true); st.clear(); deserializeJson(st, web_api::statusJson());
+      CHECK(st["scaleSource"] == "predict" && st["scaleOn"] == true, "no scale, predicted weight set up: source predict, and a weight to show");
+      control::run(control::Command::kWeightOff); st.clear(); deserializeJson(st, web_api::statusJson());
+      CHECK(st["weightOn"] == false && st["scaleSource"] == "none" && st["scaleOn"] == false, "weightOff command: weighing off, nothing to show");
+      control::run(control::Command::kWeightOn); st.clear(); deserializeJson(st, web_api::statusJson());
+      CHECK(st["weightOn"] == true && st["scaleSource"] == "predict", "weightOn command: back on");
+      control::Command cmd; CHECK(control::parseCommand("weightOn", &cmd) && cmd == control::Command::kWeightOn && control::parseCommand("weightOff", &cmd), "weightOn and weightOff are known commands");
+      predict::overrideReadyForTests(false);
       fakeLoadCellValid(true); }
 
     printf("Alerts (/api/alerts):\n");
@@ -124,6 +137,33 @@ int main() {
     r = ps.request(HTTP_DELETE, "/api/profile", {{"name", "Bloom 10 to 7"}}); CHECK(r.code == 200 && std::string(profile::activeName()) == "", "deleting the selected profile: Classic");
     CHECK(ps.request(HTTP_DELETE, "/api/profile", {{"name", "Bloom 10 to 7"}}).code == 404, "deleting again: 404");
     system(("rm -rf " + fakeState().root).c_str()); }
+
+  printf("Predicted weight tuning (/api/predict):\n");
+  { WebServer ts; web_api::registerRoutes(ts);
+    CHECK(ts.request(HTTP_POST, "/api/predict", {}, "{\"cupG\":40}").code == 409, "nothing waiting: 409");
+    predict::overrideReadyForTests(true); fakeLoadCellValid(false); scale::forgetLoadCell(); fakeBle(false, 0);
+    settings::fakeActive().predictTune = true; settings::fakeActive().predictTrimG = 0; settings::fakeActive().targetWeightG = 36;
+    // a predicted shot at 9 bar until it stops at the weight
+    pinInputs()[pins::kDimmerSync] = 0; analogValues()[pins::kPressureSensor] = (int)(9.0 / 12.0 * 4095);
+    bool reached = false;
+    for (long i = 0; i < 89000 && !reached; i++) { fakeNow()++; pinInputs()[pins::kDimmerSync] = (fakeNow() % 10 != 9) ? 0 : 1;
+      scale::update(fakeNow()); pressure::update(shot::pressureReadable(), fakeNow()); shot::update(fakeNow()); reached = shot::state() == ShotState::kWeightReached; }
+    CHECK(reached && scale::source() == ScaleSource::kPredict, "the shot stopped on predicted weight");
+    DynamicJsonDocument st(4096); deserializeJson(st, web_api::statusJson());
+    CHECK(st["predictAsk"]["pending"] == true && st["predictAsk"]["targetG"] == 36 && st["settings"]["predictTune"] == true, "tuning on: the status asks what the cup weighed");
+    CHECK(ts.request(HTTP_POST, "/api/predict", {}, "{\"cupG\":80}").code == 400 && shot::tuneAskPending(), "more than 30 g off: refused, still asking");
+    auto a = ts.request(HTTP_POST, "/api/predict", {}, "{\"cupG\":41}");
+    DynamicJsonDocument rep(256); deserializeJson(rep, a.body);
+    CHECK(a.code == 200 && fabs((double)rep["trimG"] - 2.5) < 0.01 && fabs(settings::active().predictTrimG - 2.5f) < 0.01, "5 g over: half of it, +2.5 g, goes into the trim");
+    CHECK(!shot::tuneAskPending() && ts.request(HTTP_POST, "/api/predict", {}, "{\"cupG\":41}").code == 409, "answered: not asked again");
+    pinInputs()[pins::kDimmerSync] = 1; for (int i = 0; i < 300; i++) { fakeNow()++; shot::update(fakeNow()); }
+    settings::fakeActive().predictTune = false;
+    pinInputs()[pins::kDimmerSync] = 0; reached = false;
+    for (long i = 0; i < 89000 && !reached; i++) { fakeNow()++; pinInputs()[pins::kDimmerSync] = (fakeNow() % 10 != 9) ? 0 : 1;
+      scale::update(fakeNow()); pressure::update(shot::pressureReadable(), fakeNow()); shot::update(fakeNow()); reached = shot::state() == ShotState::kWeightReached; }
+    CHECK(reached && !shot::tuneAskPending(), "tuning off: never asks");
+    pinInputs()[pins::kDimmerSync] = 1; for (int i = 0; i < 300; i++) { fakeNow()++; shot::update(fakeNow()); }
+    predict::overrideReadyForTests(false); fakeLoadCellValid(true); settings::fakeActive().predictTrimG = 0; }
 
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All web API checks passed\n", failures); return failures ? 1 : 0;
 }

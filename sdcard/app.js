@@ -68,7 +68,10 @@ const discreet = (() => {
       seconds: j.shotSeconds || 0, pumpPower: j.pumpPower || 0,
       targetWeight: set.targetWeightG || 0, weightOffset: set.weightOffsetG || 0,
       scaleOn: !!j.scaleOn, steaming: !!j.steaming,
-      source: j.scaleSource === 'bluetooth' ? 1 : j.scaleSource === 'loadCell' ? 2 : 0,
+      source: j.scaleSource === 'bluetooth' ? 1 : j.scaleSource === 'loadCell' ? 2 : j.scaleSource === 'predict' ? 3 : 0,
+      weightOn: j.weightOn !== false,
+      tuneAsk: !!(j.predictAsk && j.predictAsk.pending), tuneTargetG: (j.predictAsk && j.predictAsk.targetG) || 0,
+      predictTrimG: set.predictTrimG || 0,          // the weight tile switch (machine V2.3.0; older machines: always on)
       brewOn, scaleWaiting: !!j.scaleWaiting, flushMode: !!j.flushMode,
       profileName: prof.name || '', profileStep: prof.step || 0, profileSteps: prof.steps || 0,
       profileTargetBar: prof.targetBar || 0, firmware: j.firmware || '', memory: j.memory || null,
@@ -81,11 +84,12 @@ const discreet = (() => {
 
   // the label at the top right of the weight card
   function weightLabel(d) {
+    if (!d.weightOn) return { text: 'WEIGHT OFF', colour: 'dim' };   // switched off on the weight tile
     if (d.scaleWaiting) return { text: 'SCALE PROBLEM', colour: 'red' };
     if (d.scaleHold) return { text: 'ZEROING SCALE...', colour: 'amber' };
     if (d.weightStopOff) return { text: 'NO WEIGHT STOP', colour: 'amber' };
     if (!d.scaleOn) return { text: 'DISABLED', colour: 'dim' };      // no scale fitted, or it stopped answering
-    return { text: d.source === 1 ? 'BLE SCALE' : d.source === 2 ? 'LOAD CELL' : 'SCALE', colour: 'green' };
+    return { text: d.source === 1 ? 'BLE SCALE' : d.source === 2 ? 'LOAD CELL' : d.source === 3 ? 'PREDICT' : 'SCALE', colour: 'green' };
   }
 
   // the line at the bottom of Defaults and Tuning: the machine's version, then its memory
@@ -374,7 +378,7 @@ const discreet = (() => {
     setNeedle(dispP);
     setText($('pressVal'), d.pressure.toFixed(1));
 
-    if (d.scaleOn) {
+    if (d.scaleOn && d.weightOn) {
       setText($('weightVal'), d.weight.toFixed(1) + ' g');
       const done = d.targetWeight > 0 && d.weight >= d.targetWeight - d.weightOffset;
       setRing(weightRing, dispW / Math.max(1, d.targetWeight), done ? 'green' : 'blue');
@@ -382,7 +386,11 @@ const discreet = (() => {
       setText($('weightVal'), '--');
       setRing(weightRing, 0, 'blue');
     }
-    setText($('weightSub'), 'target ' + Math.round(d.targetWeight) + ' g');
+    setText($('weightSub'), d.weightOn ? 'target ' + Math.round(d.targetWeight) + ' g' : 'no weight stop');
+    const wt = $('weightToggle');                     // the weighing on/off switch
+    wt.classList.toggle('on', d.weightOn);
+    wt.setAttribute('aria-checked', d.weightOn ? 'true' : 'false');
+    wt.classList.toggle('off', d.brewOn);              // not while the brew switch is on (the machine ignores it)
     const wl = weightLabel(d);
     setText($('weightSrc'), wl.text);
     $('weightSrc').style.color = css(wl.colour);
@@ -564,7 +572,7 @@ const discreet = (() => {
   }
 
   // ================================================== Defaults and Tuning ====
-  // Eight saved settings, edited on two pages. Save writes them all at once.
+  // The saved settings these two pages edit (nine, plus the PID ONLY and TUNE PREDICT switches). Save writes them all at once.
   const FIELDS = {
     brewTempC:     { title: 'BREW TEMP °C', step: 1, dec: 0, colour: 'red' },
     steamTempC:    { title: 'STEAM TEMP °C', step: 1, dec: 0, colour: 'red' },
@@ -574,11 +582,12 @@ const discreet = (() => {
     pidKd:         { title: 'PID Kd derivative', step: 1, dec: 0, colour: 'green' },
     tempOffsetC:   { title: 'TEMP OFFSET °C', step: 1, dec: 0, colour: 'teal' },
     weightOffsetG: { title: 'WEIGHT OFFSET g', step: 1, dec: 0, colour: 'amber' },
+    predictTrimG:  { title: 'PREDICT TRIM g', step: 0.5, dec: 1, colour: 'blue' },
   };
   const cfg = { loaded: false, dirty: false, v: {}, saveStage: 0, saveStageAt: 0, saving: false };
   const fieldTiles = {};
   const saveCards = [];
-  let graphTile = null, pidSwitch = null;
+  let graphTile = null, pidSwitch = null, tuneSwitch = null;
 
   function fieldStep(key, dir) {
     if (!cfg.loaded) return;
@@ -597,6 +606,7 @@ const discreet = (() => {
       setRing(t.ring, (cfg.v[k] - r[0]) / (r[1] - r[0]), FIELDS[k].colour);
     });
     if (pidSwitch) pidSwitch.checked = !!cfg.v.pidOnly;
+    if (tuneSwitch) tuneSwitch.checked = !!cfg.v.predictTune;
   }
 
   function saveCard(grid) {
@@ -639,6 +649,15 @@ const discreet = (() => {
     el('span', '', lab);
     pidSwitch.addEventListener('change', () => { if (!cfg.loaded) { pidSwitch.checked = !!cfg.v.pidOnly; return; } cfg.v.pidOnly = pidSwitch.checked; markDirty(); });
     ['tempOffsetC', 'weightOffsetG'].forEach((k) => { fieldTiles[k] = dialTile(tg, FIELDS[k].title, FIELDS[k].colour, (dir) => fieldStep(k, dir), 120); });
+    // predicted weight tuning (V2.3.0): ask after each predicted shot, and the trim it has learnt
+    const pt = el('div', 'card tile', tg);
+    el('div', 'ctitle', pt, 'TUNE PREDICT');
+    el('div', 'sub center', pt, 'ask what the cup weighed after each predicted shot').style.margin = '24px 0 10px';
+    const plab = el('label', 'switch', pt);
+    tuneSwitch = el('input', '', plab); tuneSwitch.type = 'checkbox';
+    el('span', '', plab);
+    tuneSwitch.addEventListener('change', () => { if (!cfg.loaded) { tuneSwitch.checked = !!cfg.v.predictTune; return; } cfg.v.predictTune = tuneSwitch.checked; markDirty(); });
+    fieldTiles.predictTrimG = dialTile(tg, FIELDS.predictTrimG.title, FIELDS.predictTrimG.colour, (dir) => fieldStep('predictTrimG', dir), 120);
     graphTile = dialTile(tg, 'GRAPH TIME sec', 'teal', (dir) => {
       graphSecs = clamp(graphSecs + dir * GRAPH.step, GRAPH.min, GRAPH.max);
       try { localStorage.setItem(GRAPH.key, String(graphSecs)); } catch (e) { /* not kept */ }
@@ -664,6 +683,7 @@ const discreet = (() => {
       if (typeof c.brewTempC !== 'number' && d) cfg.v.brewTempC = d.setpoint;
       if (typeof c.targetWeightG !== 'number' && d) cfg.v.targetWeightG = d.targetWeight;
       cfg.v.pidOnly = !!c.pidOnly;
+      cfg.v.predictTune = !!c.predictTune;
       cfg.loaded = true;
       refreshFields();
     } catch (e) { /* the info line says so */ }
@@ -685,6 +705,7 @@ const discreet = (() => {
     // only the settings these pages edit: the machine keeps everything else (the Wi-Fi details too)
     const body = { pidKp: cfg.v.pidKp, pidKi: cfg.v.pidKi, pidKd: cfg.v.pidKd, tempOffsetC: cfg.v.tempOffsetC,
                    steamTempC: cfg.v.steamTempC, weightOffsetG: cfg.v.weightOffsetG, pidOnly: !!cfg.v.pidOnly,
+                   predictTrimG: cfg.v.predictTrimG, predictTune: !!cfg.v.predictTune,
                    brewTempC: Math.round(cfg.v.brewTempC), targetWeightG: Math.round(cfg.v.targetWeightG) };
     try {
       await api.saveConfig(body);
@@ -991,6 +1012,42 @@ const discreet = (() => {
     closeStep();
   }
 
+  // ============================================ predicted weight tuning ====
+  // After a shot that stopped on predicted weight, with TUNE PREDICT on, the machine asks
+  // what the cup weighed. The user sets it (it starts at the weight the shot aimed for);
+  // the card shows how far over or under that is. The machine puts half of it into the trim.
+  const tune = { shownFor: -1, busy: false };
+  function tuneCupG() { const v = parseFloat($('tuneCup').value); return isFinite(v) ? v : tune.shownFor; }
+  function tuneShowDiff() {
+    const diff = Math.round((tuneCupG() - tune.shownFor) * 10) / 10;
+    setText($('tuneDiff'), Math.abs(diff) < 0.05 ? 'On target' : Math.abs(diff).toFixed(1) + ' g ' + (diff > 0 ? 'too much' : 'too little'));
+    $('tuneDiff').style.color = css(Math.abs(diff) < 0.05 ? 'green' : 'amber');
+  }
+  function updateTune() {
+    const ov = $('tuneOv');
+    if (!d.tuneAsk || d.brewOn) { ov.classList.add('hidden'); tune.shownFor = -1; return; }
+    if (tune.shownFor === d.tuneTargetG && !ov.classList.contains('hidden')) return;
+    tune.shownFor = d.tuneTargetG;
+    setText($('tuneAim'), 'The shot aimed for ' + trim(d.tuneTargetG) + ' g. Weigh what is in the cup (not the cup itself) and set it here.');
+    $('tuneCup').value = d.tuneTargetG.toFixed(1);
+    tuneShowDiff();
+    ov.classList.remove('hidden');
+  }
+  function tuneStep(dir) { $('tuneCup').value = Math.max(0, tuneCupG() + dir * 0.5).toFixed(1); tuneShowDiff(); }
+  async function tuneSend(skip) {
+    if (tune.busy) return;
+    tune.busy = true;
+    try {
+      if (skip) { await api.predictSkip(); showToast('Skipped: nothing changed'); }
+      else {
+        const r = await api.predictCup(Math.round(tuneCupG() * 10) / 10);
+        showToast(Math.abs(r.changeG) < 0.05 ? 'Saved: no change needed' : 'Saved: the next shot will stop ' + Math.abs(r.changeG).toFixed(1) + ' g ' + (r.changeG > 0 ? 'sooner' : 'later'));
+      }
+      $('tuneOv').classList.add('hidden');
+    } catch (e) { showToast('Not saved: ' + e.message); }
+    tune.busy = false;
+  }
+
   // ============================================================== reading ====
   async function poll() {
     if (!document.hidden) {
@@ -1021,6 +1078,7 @@ const discreet = (() => {
     // two without replies mid-shot wiped the graph.) Offline: nothing changes (returned above).
     const shotActive = d.brewOn;
     updateBrew(shotActive);
+    updateTune();
     updateControls();
     if (shotActive && !wasShot) clearShotLines();          // brew switch on: empty pressure and weight lines
     wasShot = shotActive;
@@ -1054,7 +1112,13 @@ const discreet = (() => {
       setTimeout(() => { $('btnTare').textContent = 'TARE'; }, 900);
     });
     $('btnFlush').addEventListener('click', () => flushSet(true));
+    $('weightToggle').addEventListener('click', () => { if (!d.brewOn) command(d.weightOn ? 'weightOff' : 'weightOn'); });
     $('flushStop').addEventListener('click', () => flushSet(false));
+    $('tuneMinus').addEventListener('click', () => tuneStep(-1));
+    $('tunePlus').addEventListener('click', () => tuneStep(1));
+    $('tuneCup').addEventListener('input', tuneShowDiff);
+    $('tuneSave').addEventListener('click', () => tuneSend(false));
+    $('tuneSkip').addEventListener('click', () => tuneSend(true));
     $('calTare').addEventListener('click', () => { command('tare'); calSay('Tared. Now put exactly 400 g on the scale.'); });
     $('calGo').addEventListener('click', calibrate);
 

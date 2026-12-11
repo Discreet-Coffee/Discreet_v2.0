@@ -52,6 +52,11 @@ void boost() {
   apply(s_power);
 }
 
+void runAt(uint8_t power) {
+  s_power = power;
+  apply(s_power);
+}
+
 void startAt(double targetBar) {
   s_targetBar = targetBar;
   s_power = basePowerFor(targetBar);
