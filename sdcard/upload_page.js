@@ -1,55 +1,109 @@
-// The file manager. File names are put on the page as text, never as HTML, so a
-// strange file name cannot run anything in the browser.
+// The file manager (upload.html). Uploads the chosen files one after another to
+// POST /api/files/upload, lists the card (GET /api/files) and deletes (DELETE
+// /api/files?name=, tap DELETE then CONFIRM). File names are put on the page as
+// text, never as HTML, so a strange file name cannot run anything in the browser.
 const $ = (id) => document.getElementById(id);
+let chosen = [];
+let busy = false;
+
+function sizeText(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+}
+
+function say(text, kind) {
+  const s = $('status');
+  s.textContent = text;
+  s.className = 'sub small ' + (kind || '');
+}
+
+function showChosen() {
+  $('chosen').textContent = chosen.length ? chosen.map((f) => f.name + ' (' + sizeText(f.size) + ')').join(', ') : 'No files chosen';
+}
+
+async function uploadOne(file) {
+  const body = new FormData();
+  body.append('upload', file, file.name);
+  const response = await fetch('/api/files/upload', { method: 'POST', body });
+  if (!response.ok) throw new Error('the machine said ' + response.status);
+}
+
+async function uploadAll() {
+  if (busy) return;
+  if (!chosen.length) { say('Choose some files first.', 'bad'); return; }
+  busy = true;
+  $('upload').classList.add('dimmed');
+  let done = 0;
+  const failed = [];
+  for (const file of chosen) {
+    say('Uploading ' + file.name + ' (' + (done + failed.length + 1) + ' of ' + chosen.length + ')...');
+    try { await uploadOne(file); done++; }
+    catch (e) { failed.push(file.name); }                 // a shot running drops the connection
+  }
+  if (failed.length) say(done + ' uploaded. Not uploaded: ' + failed.join(', ') + '. Is a shot running? Try again.', 'bad');
+  else say(done === 1 ? 'Uploaded.' : 'All ' + done + ' uploaded.', 'ok');
+  chosen = [];
+  $('fileUpload').value = '';
+  showChosen();
+  $('upload').classList.remove('dimmed');
+  busy = false;
+  loadFileList();
+}
 
 async function loadFileList() {
-  const container = $('fileList');
-  container.textContent = '';
+  const list = $('fileList');
   let files;
   try {
     files = await api.files();
   } catch (error) {
-    container.textContent = 'Could not read the file list.';
+    list.textContent = 'Could not read the file list. Is the SD card in?';
     return;
   }
-  if (files.length === 0) {
-    container.textContent = 'No files found';
-    return;
-  }
+  list.textContent = '';
+  files.sort((a, b) => a.name.localeCompare(b.name));
+  $('total').textContent = files.length + ' files, ' + sizeText(files.reduce((t, f) => t + f.size, 0));
+  if (files.length === 0) { list.textContent = 'No files on the card.'; return; }
   files.forEach((file) => {
     const row = document.createElement('div');
-    row.className = 'file-entry';
-    const name = document.createElement('strong');
+    row.className = 'file-row';
+    const name = document.createElement('div');
+    name.className = 'file-name';
     name.textContent = file.name;
-    const size = document.createElement('span');
-    size.textContent = ' (' + file.size + ' bytes)';
+    const size = document.createElement('div');
+    size.className = 'file-size';
+    size.textContent = sizeText(file.size);
     const remove = document.createElement('button');
-    remove.className = 'delete-btn';
-    remove.textContent = '[Delete]';
-    remove.addEventListener('click', () => deleteFile(file.name));
+    remove.type = 'button';
+    remove.className = 'btn plain';
+    remove.textContent = 'DELETE';
+    remove.addEventListener('click', () => deleteFile(file.name, remove));
     row.append(name, size, remove);
-    container.appendChild(row);
+    list.appendChild(row);
   });
 }
 
-async function deleteFile(name) {
-  if (!confirm('Are you sure you want to delete "' + name + '"?')) return;
+// first tap: CONFIRM (red) for 3 seconds; second tap deletes
+async function deleteFile(name, button) {
+  if (!button.classList.contains('confirm')) {
+    button.classList.add('confirm');
+    button.textContent = 'CONFIRM';
+    setTimeout(() => { button.classList.remove('confirm'); button.textContent = 'DELETE'; }, 3000);
+    return;
+  }
   try {
     await api.deleteFile(name);
+    say('Deleted ' + name + '.', 'ok');
   } catch (error) {
-    alert(error.message);
+    say('Could not delete ' + name + ': ' + error.message, 'bad');
   }
   loadFileList();
 }
 
 window.addEventListener('load', () => {
-  if (window.location.search.includes('success=1')) {
-    $('status').textContent = 'File uploaded successfully.';
-    setTimeout(() => history.replaceState(null, '', '/upload.html'), 3000);
-  }
-  $('fileUpload').addEventListener('change', (event) => {
-    const file = event.target.files[0];
-    $('fileName').textContent = file ? file.name : 'No file chosen';
-  });
+  $('choose').addEventListener('click', () => $('fileUpload').click());
+  $('fileUpload').addEventListener('change', (event) => { chosen = Array.from(event.target.files); say(''); showChosen(); });
+  $('upload').addEventListener('click', uploadAll);
+  showChosen();
   loadFileList();
 });

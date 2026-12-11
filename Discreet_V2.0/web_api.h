@@ -34,7 +34,7 @@
 //                            error's id is the event that raised it, so a display can
 //                            remember which ones it has already shown.
 //
-//  The file and theme routes are in web_files.cpp.
+//  The file routes are in web_files.cpp.
 //  Names in the JSON are the standard ones (camelCase), see settings_table.h.
 // ============================================================================
 #pragma once

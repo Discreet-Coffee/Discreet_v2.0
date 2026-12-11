@@ -2,7 +2,7 @@
 //  web_files.h  -  the web page files on the SD card, and the file manager
 //
 //  Serves the pages (index.html, scripts, styles, images), lists, uploads and
-//  deletes files, and applies colour themes.
+//  deletes files. (Colour themes were removed 2026-12-11: the pages have light and dark.)
 //
 //  File names are checked (storage::isSafeFileName) before anything is read,
 //  written or deleted, so a request can never reach outside the top folder.
@@ -13,7 +13,7 @@
 
 namespace web_files {
 
-// "/", the file manager (/api/files, /upload) and the theme routes (/api/themes/...).
+// "/", and the file manager (/api/files, /upload).
 void registerRoutes(WebServer& server);
 
 // Serves the file named in the address. Used as the "not found" handler, so any

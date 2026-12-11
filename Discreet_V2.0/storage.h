@@ -87,7 +87,7 @@ File openRead(const char* path);
 File openWrite(const char* path);   // creates the file, or replaces it
 
 // Calls the function once for every file in the top folder (folders are
-// skipped). Used to list files and to find theme files.
+// skipped). Used to list the files.
 typedef void (*ListCallback)(const char* name, size_t sizeBytes, void* context);
 void forEachFile(ListCallback callback, void* context);
 // The same for the files in one folder, for example "/profiles". The name passed
@@ -100,7 +100,7 @@ bool makeFolder(const char* path);
 
 // Accepts plain file names only: letters, digits, space, dot, dash and
 // underscore, up to 64 characters, not starting with a dot, no slashes. Used
-// before any upload, delete or theme change so a name can never reach outside
+// before any upload or delete so a name can never reach outside
 // the top folder.
 bool isSafeFileName(const char* name);
 

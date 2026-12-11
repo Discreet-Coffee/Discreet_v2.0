@@ -29,7 +29,7 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
 - **Weight stop** with a Bluetooth scale or an HX711 load cell, and a relay that
   releases the pressure at the end of the shot
 - **Web interface** from the SD card at `http://discreet.local`: live graph, settings,
-  themes, file manager, load cell calibration
+  light and dark mode, file manager, load cell calibration
 - **Safety**: heater locked off above 170 °C, heater-not-heating check, pump cut on
   overpressure, 90 second shot limit, heater and pump off during updates
 - **Beep codes** for errors, heads-ups and good news ([printable cheat sheet](docs/beep_cheat_sheet.html))
@@ -167,8 +167,8 @@ and ArduinoJson 6.21.5). They run the firmware logic against stand-ins for the h
 All changes use POST with a JSON body: `GET /api/status`, `POST /api/adjust`,
 `POST /api/command`, `GET`/`POST /api/config`, `GET /api/limits`, `POST /api/calibrate`,
 `GET /api/calibration`, `GET /api/alerts`, `GET /api/profiles`, `GET`/`POST`/`DELETE /api/profile?name=`,
-`POST /api/profiles/select`, `GET /api/files`, `DELETE /api/files?name=`, `POST /upload`,
-`POST /api/themes/apply?name=`, `GET /api/themes/current`.
+`POST /api/profiles/select`, `GET /api/files`, `DELETE /api/files?name=`, `POST /upload`
+(also `POST /api/files/upload`), `POST /api/predict`.
 
 **Upgrading from version 1:** the version 1 addresses (`/getValues`, `/adjust?var=`,
 `/getConfig`, `/saveConfig`, ...) were removed. Update the touchscreen

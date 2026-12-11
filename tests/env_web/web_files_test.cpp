@@ -37,6 +37,9 @@ int main() {
   CHECK(!server.hasRoute("/listFiles", HTTP_GET) && !server.hasRoute("/delete", HTTP_GET) && !server.hasRoute("/applyTheme", HTTP_GET) && !server.hasRoute("/getCurrentTheme", HTTP_GET),
         "the version 1 file and theme addresses are gone (removed 2026-12-02)");
 
+  CHECK(!server.hasRoute("/api/themes/apply", HTTP_POST) && !server.hasRoute("/api/themes/current", HTTP_GET),
+        "the theme addresses are gone (themes removed 2026-12-11)");
+
   printf("Delete:\n");
   { wipe(); put("/old.css", "x"); CHECK(server.request(HTTP_DELETE, "/api/files").code == 400 && server.request(HTTP_DELETE, "/api/files").body == "Missing 'name' argument", "missing name");
     auto r = server.request(HTTP_DELETE, "/api/files", {{"name", "../x"}}); CHECK(r.code == 400 && r.body == "Invalid file name", "unsafe name refused");
@@ -57,17 +60,6 @@ int main() {
     s_shotRunning = false;
     r = server.upload("/upload", "after.js", "y"); CHECK(!r.dropped && r.code == 303 && get("/after.js") == "y", "after the shot uploads work again");
     web_files::setUploadBlocker(nullptr); }
-
-  printf("Themes:\n");
-  { wipe(); CHECK(server.request(HTTP_GET, "/api/themes/current").body == "None", "no theme yet: None");
-    CHECK(server.request(HTTP_POST, "/api/themes/apply").code == 400 && server.request(HTTP_POST, "/api/themes/apply").body == "No theme specified", "no name");
-    auto r = server.request(HTTP_POST, "/api/themes/apply", {{"name", "x.js"}}); CHECK(r.code == 400 && r.body == "Invalid theme file", "must be .css");
-    r = server.request(HTTP_POST, "/api/themes/apply", {{"name", "../x.css"}}); CHECK(r.code == 400 && r.body == "Invalid theme file", "unsafe name refused");
-    r = server.request(HTTP_POST, "/api/themes/apply", {{"name", "Theme-Gold.css"}}); CHECK(r.code == 404 && r.body == "Theme not found", "missing theme");
-    String css; for (int i = 0; i < 1000; i++) css += "a{color:red}\n"; put("/Theme-Gold.css", css);
-    r = server.request(HTTP_POST, "/api/themes/apply", {{"name", "Theme-Gold.css"}}); CHECK(r.code == 200 && r.body == "OK" && get("/global.css") == css, "theme copied to global.css exactly (13 KB, in chunks)");
-    CHECK(get("/currentTheme.txt") == "Theme-Gold.css" && server.request(HTTP_GET, "/api/themes/current").body == "Theme-Gold.css", "current theme remembered");
-    put("/Theme-Blue.css", "b{}"); r = server.request(HTTP_POST, "/api/themes/apply", {{"name", "Theme-Blue.css"}}); CHECK(r.code == 200 && get("/global.css") == "b{}" && server.request(HTTP_GET, "/api/themes/current").body == "Theme-Blue.css", "standard routes, and a second theme replaces the first"); }
 
   system(("rm -rf " + fakeState().root).c_str());
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All web file checks passed\n", failures); return failures ? 1 : 0;

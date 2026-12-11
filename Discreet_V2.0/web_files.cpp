@@ -11,14 +11,12 @@ namespace web_files {
 
 namespace {
 
-constexpr size_t kCopyChunkBytes = 256;
-
 bool endsWith(const String& s, const char* suffix) {
   const size_t n = strlen(suffix);
   return s.length() >= n && strcmp(s.c_str() + s.length() - n, suffix) == 0;
 }
 
-// "/theme.css" or "theme.css" -> "theme.css"
+// "/app.css" or "app.css" -> "app.css"
 String nameFromPath(const String& path) {
   return (path.length() > 0 && path[0] == '/') ? String(path.c_str() + 1) : path;
 }
@@ -140,66 +138,6 @@ void handleUploadDone(WebServer& server) {
   server.send(303);
 }
 
-// ---- themes ----
-bool copyFile(const char* fromPath, const char* toPath) {
-  File source = storage::openRead(fromPath);
-  if (!source) return false;
-  File target = storage::openWrite(toPath);
-  if (!target) {
-    source.close();
-    return false;
-  }
-  uint8_t chunk[kCopyChunkBytes];
-  bool ok = true;
-  while (source.available()) {
-    const size_t got = source.read(chunk, sizeof(chunk));
-    if (got == 0 || target.write(chunk, got) != got) { ok = false; break; }
-  }
-  source.close();
-  target.close();
-  return ok;
-}
-
-void handleApplyTheme(WebServer& server) {
-  if (!server.hasArg("name")) {
-    server.send(400, "text/plain", "No theme specified");
-    return;
-  }
-  const String themeName = nameFromPath(server.arg("name"));
-  if (!endsWith(themeName, ".css") || !storage::isSafeFileName(themeName.c_str())) {
-    server.send(400, "text/plain", "Invalid theme file");
-    return;
-  }
-  const String sourcePath = "/" + themeName;
-  if (!storage::exists(sourcePath.c_str())) {
-    server.send(404, "text/plain", "Theme not found");
-    return;
-  }
-  if (!copyFile(sourcePath.c_str(), config::kActiveThemePath)) {
-    server.send(500, "text/plain", "Failed to create global.css");
-    return;
-  }
-  File themeFile = storage::openWrite(config::kThemeNamePath);
-  if (themeFile) {
-    themeFile.print(themeName);
-    themeFile.close();
-  }
-  server.send(200, "text/plain", "OK");
-}
-
-void handleCurrentTheme(WebServer& server) {
-  if (!storage::exists(config::kThemeNamePath)) {
-    server.send(200, "text/plain", "None");
-    return;
-  }
-  char buffer[80];
-  if (!storage::readText(config::kThemeNamePath, buffer, sizeof(buffer), nullptr)) {
-    server.send(500, "text/plain", "Error");
-    return;
-  }
-  server.send(200, "text/plain", buffer);
-}
-
 }  // namespace
 
 const char* contentTypeFor(const String& filename) {
@@ -231,8 +169,6 @@ void registerRoutes(WebServer& server) {
   server.on("/api/files", HTTP_GET, [&server]() { handleList(server); });
   server.on("/api/files", HTTP_DELETE, [&server]() { handleDelete(server); });
 
-  server.on("/api/themes/apply", HTTP_POST, [&server]() { handleApplyTheme(server); });
-  server.on("/api/themes/current", HTTP_GET, [&server]() { handleCurrentTheme(server); });
 }
 
 }  // namespace web_files

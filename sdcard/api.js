@@ -37,8 +37,6 @@ const api = (() => {
     alerts: () => request('GET', '/api/alerts'),
     files: () => request('GET', '/api/files'),
     deleteFile: (name) => request('DELETE', '/api/files?name=' + encodeURIComponent(name)),
-    currentTheme: () => request('GET', '/api/themes/current'),
-    applyTheme: (name) => request('POST', '/api/themes/apply?name=' + encodeURIComponent(name)),
     profiles: () => request('GET', '/api/profiles'),
     profile: (name) => request('GET', '/api/profile?name=' + encodeURIComponent(name)),
     saveProfile: (profile) => request('POST', '/api/profile', profile),

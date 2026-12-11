@@ -1,5 +1,5 @@
-/* Theme: Gold. A theme is only colours (CSS variables). Copy this file, change the
-   values, and apply it from the Themes page. The page layout is in base.css. */
+/* The colours (CSS variables) for the older pages, Wi-Fi and the flow test.
+   The page layout is in base.css. (Colour themes were removed 2026-12-11.) */
 :root {
   --bg: #080b0f;
   --surface: rgba(255, 255, 255, 0.04);

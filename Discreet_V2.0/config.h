@@ -298,8 +298,6 @@ constexpr uint32_t kNewWifiHandoverMs     = 15000;   // joined from its own netw
 constexpr const char* kConfigPath         = "/config.json";
 constexpr const char* kConfigTempPath     = "/config.tmp";
 constexpr const char* kConfigBackupPath   = "/config.bak";
-constexpr const char* kThemeNamePath      = "/currentTheme.txt";
-constexpr const char* kActiveThemePath    = "/global.css";
 constexpr const char* kIndexPath          = "/index.html";
 constexpr uint16_t kConfigJsonBytes       = 768;    // memory reserved for reading and writing the settings file
 
