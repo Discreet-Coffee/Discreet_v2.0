@@ -23,6 +23,5 @@ void begin();
 void update(bool readable, uint32_t nowMs);
 
 double bar();        // 0 when not readable, otherwise the latest reading in bar (2 decimals)
-int    rawCount();   // latest raw reading during a shot, 0 to 4095
 
 }  // namespace pressure

@@ -25,7 +25,6 @@ void begin();                       // after settings::load()
 void heaterOff();
 void update(uint32_t nowMs);        // every pass of the main loop
 
-double sensorC();                   // 0 until the first reading
 double displayC();
 double targetSensorC();             // what the heater is aiming for now
 double targetDisplayC();

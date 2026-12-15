@@ -158,7 +158,6 @@ void update(uint32_t nowMs) {
   }
 }
 
-double sensorC()        { return s_input; }
 double displayC()       { return s_input - offsetC(); }
 double targetSensorC()  { return s_target; }
 double targetDisplayC() { return s_target - offsetC(); }

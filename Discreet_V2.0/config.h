@@ -72,7 +72,6 @@ constexpr uint32_t kPressureIgnoreStartMs = 500;    // reads 0 for this long aft
 // ---------------------------------------------------------------------------
 //  5. Pump control
 // ---------------------------------------------------------------------------
-constexpr uint8_t  kPumpOff               = 0;
 constexpr uint8_t  kPumpFull              = 255;
 constexpr uint8_t  kPumpTrimMin           = 120;    // trimming never goes below this
 constexpr uint8_t  kPumpTrimMax           = 255;

@@ -78,6 +78,5 @@ void update(bool readable, uint32_t nowMs) {
 }
 
 double bar() { return s_bar; }
-int rawCount() { return s_raw; }
 
 }  // namespace pressure
