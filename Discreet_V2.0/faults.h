@@ -33,7 +33,8 @@ namespace faults {
 
 void begin();
 
-// Call on every pass of the main loop. Repeats the beeps of active errors.
+// Call on every pass of the main loop. Does nothing at present: errors beep once
+// (2026-12-03). Kept so a future repeat rule has its place.
 void update(uint32_t nowMs);
 
 // An error has been detected. Does nothing if it is already active. The first

@@ -13,7 +13,6 @@ namespace faults {
 namespace {
 
 uint16_t s_active = 0;          // bit N = error number N is active
-uint32_t s_nextRepeatMs = 0;
 uint32_t s_raisedAtMs[kHighestFaultCode + 1] = {}; // when each active error was raised (index = error number)
 uint32_t s_raisedId[kHighestFaultCode + 1] = {};   // the history id of the event that raised each active error
 
@@ -34,11 +33,6 @@ uint32_t record(BeepKind kind, uint8_t number) {
 
 uint16_t bitFor(FaultCode code) { return static_cast<uint16_t>(1u << static_cast<uint8_t>(code)); }
 
-// Errors that sound once and are not repeated.
-bool soundsOnce(FaultCode code) {
-  return code == FaultCode::kNoWifi || code == FaultCode::kNoSdCard || code == FaultCode::kUpdateFailed;
-}
-
 }  // namespace
 
 bool isLatched(FaultCode code) {
@@ -47,7 +41,6 @@ bool isLatched(FaultCode code) {
 
 void begin() {
   s_active = 0;
-  s_nextRepeatMs = 0;
   portENTER_CRITICAL(&s_historyLock);
   s_lastId = 0;
   portEXIT_CRITICAL(&s_historyLock);
@@ -61,7 +54,6 @@ void raise(FaultCode code) {
   Serial.printf("[fault] E%u raised: %s\n", static_cast<unsigned>(code), name(code));
   buzzer::play(beepFor(code));
   s_raisedId[static_cast<uint8_t>(code)] = record(BeepKind::kError, static_cast<uint8_t>(code));
-  s_nextRepeatMs = millis() + config::kErrorRepeatMs;
 }
 
 void clear(FaultCode code) {
@@ -86,14 +78,6 @@ void update(uint32_t nowMs) {
   // Errors beep once when raised and are not repeated (Skorch, 2026-12-03: repeating
   // was annoying). The screen and web page keep showing them while they are active.
   (void)nowMs;
-  return;
-  if (s_active == 0) return;
-  if (static_cast<int32_t>(nowMs - s_nextRepeatMs) < 0) return;
-  s_nextRepeatMs = nowMs + config::kErrorRepeatMs;
-  for (uint8_t n = 1; n <= kHighestFaultCode; n++) {
-    FaultCode code = static_cast<FaultCode>(n);
-    if ((s_active & bitFor(code)) && !soundsOnce(code)) buzzer::play(beepFor(code));
-  }
 }
 
 void headsUp(HeadsUpCode code) {
