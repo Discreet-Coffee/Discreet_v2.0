@@ -19,7 +19,23 @@ This file is updated as the work goes, so it is current even if the session stop
 
 ## 1. TL;DR
 
-(Written at the end.)
+- **Nothing was pushed, flashed or released.** All the work is local commits on
+  `audit/optimisation-2026-12-15` (made from `dev`). `dev` and `main` are untouched.
+- **7 bugs fixed, 3 of them safety-related.** Each has a new test that fails on the old code:
+  - a thermocouple reading of exactly 0.0 °C ran the heater flat out (MC-01);
+  - the heater kept its state, even steam, while a file uploaded (MN-04);
+  - the flow test zeroed the scale with water in the jug, defeating its 900 g limit (MS-02).
+- **Tidied:** dead code, out-of-date comments, one warning, and a repeated reply block (-456 bytes
+  of flash). The dead-code removals were proven to do the same thing on the chip, instruction by
+  instruction.
+- **The tests now use ArduinoJson 7.4.3, like the machine.** Before, they silently cut the end off
+  the JSON.
+- **Numbers:** flash 1,228,145 to 1,227,837 bytes (-308), RAM +8 bytes, warnings 61 to 60.
+  25 of 25 test suites pass.
+- **No CRITICAL findings** among the 65 (section 4).
+- **Your decision is needed (section 7):** no watchdog, plus slow web requests can stall the
+  control loop (S1); the update password is public and works on the machine's own open network
+  (S2); your home Wi-Fi password can be read over the network (S3).
 
 ## 2. Baseline vs final metrics
 
@@ -29,14 +45,14 @@ compiled with all warnings on (`-Wall -Wextra`, which does not change the code p
 
 | Metric | Baseline (`pre-audit-2026-12-15`) | Final |
 | --- | --- | --- |
-| Firmware lines (`Discreet_V2.0/`: .ino, .h, .cpp; 51 files) | 6,702 | (at the end) |
-| SD card web page lines (`sdcard/`: .html, .js, .css) | 2,926 | (at the end) |
-| Host test code lines (`tests/`) | 2,659 | (at the end) |
-| Flash used by the program | 1,228,145 bytes (93% of 1,310,720) | (at the end) |
-| RAM used by global variables | 83,832 bytes (25% of 327,680) | (at the end) |
-| Compiler warnings in the firmware's own files | 61: 60 are the older ArduinoJson style of call (the host tests use ArduinoJson 6, the device 7), 1 is an always-true comparison in the switched-off loop-speed report (`.ino` line 49) | (at the end) |
-| Compiler warnings in libraries and the ESP32 core | 8 (not ours, not changed) | (at the end) |
-| Host-side tests (WSL) | 25 suites passed, 0 failed | (at the end) |
+| Firmware lines (`Discreet_V2.0/`: .ino, .h, .cpp; 51 files) | 6,702 | 6,709 (+7: the fixes added 26, the clean-up removed 19) |
+| SD card web page lines (`sdcard/`: .html, .js, .css) | 2,926 | 2,926 (unchanged; the `wall.png` picture added, D-109) |
+| Host test code lines (`tests/`) | 2,659 | 2,700 (+41: new checks for the fixes) |
+| Flash used by the program | 1,228,145 bytes (93% of 1,310,720) | 1,227,837 bytes (93%): -308 (the fixes added 148, the reply helper saved 456) |
+| RAM used by global variables | 83,832 bytes (25% of 327,680) | 83,840 bytes (25%): +8 (the upload hook and the flow test's "zeroed" flag) |
+| Compiler warnings in the firmware's own files | 61: 60 are the older ArduinoJson style of call (the host tests use ArduinoJson 6, the device 7), 1 is an always-true comparison in the switched-off loop-speed report (`.ino` line 49) | 60, all the older ArduinoJson style of call (kept so version 6 still compiles, D-104); the loop-speed warning is gone (D-105) |
+| Compiler warnings in libraries and the ESP32 core | 8 (not ours, not changed) | 8 (unchanged) |
+| Host-side tests (WSL) | 25 suites passed, 0 failed | 25 suites passed, 0 failed, now on ArduinoJson 7.4.3 (D-104), with new checks for every fix. The output is line-for-line the same as the recorded run, so `tests/test_results.txt` did not change |
 
 <details><summary>Baseline lines per file</summary>
 
@@ -364,7 +380,7 @@ and the home Wi-Fi password being readable over the network.
 | MC-02 | HIGH | Y | `Discreet_V2.0.ino` (no watchdog anywhere) | Nothing watches the main loop. If `loop()` ever hangs with the heater on, the heater stays on with no over-temperature check | **Needs your decision** (section 7) |
 | MN-01 | HIGH | Y | `config.h:281`, `network.cpp:107-123` | The Wi-Fi update password is the fixed public word `discreet`. Since V2.2.0 anyone near the machine while it runs its own network (public password) can install any firmware | **Needs your decision** (you chose "Leave" on 2026-12-01, before the own network existed; section 7) |
 | MN-02 | HIGH | N | `settings.cpp:175`, `web_api.cpp:141-148`, `web_files.cpp:156-160` | Anyone on the network can read your home Wi-Fi password: `GET /api/config` returns it, and `/config.json` (also `.bak`, `.tmp`) can be downloaded. Since V2.2.0 that includes anyone who joins "Discreet Coffee" | **Needs your decision** (section 7) |
-| MC-03 / MN-04 | MEDIUM | Y | `web_files.cpp:110-127` | While a file is uploaded, the main loop is stopped and the heater kept its last state (also in steam mode), with no over-temperature check. A Wi-Fi update already switches the heater off first; an upload did not | **Fixed** (MN-04 commit, section 5): the heater is switched off when an upload starts |
+| MC-03 / MN-04 | MEDIUM | Y | `web_files.cpp:110-127` | While a file is uploaded, the main loop is stopped and the heater kept its last state (also in steam mode), with no over-temperature check. A Wi-Fi update already switches the heater off first; an upload did not | **Fixed** `826911c`: the heater is switched off when an upload starts (D-102) |
 | MN-03 | MEDIUM | Y | `web_server.cpp`, core `WebServer` | The web server runs inside the control loop. One slow or stalled request can hold the loop for up to 5 s per read, freezing the heater and the pump's overpressure cut in their last state | **Needs your decision** (same fix family as MC-02, section 7) |
 | MC-04 | MEDIUM | Y | `shot.cpp:175-186` | Flush mode has no time limit and no E1. Left on, the pump runs until the switch goes off, even with an empty tank | **Needs your decision** (your flush-mode design, section 7) |
 | MC-05 | MEDIUM | Y | `temperature.cpp` (design) | A solid state relay that fails short keeps the heater on, and firmware cannot stop it. Only the boiler's own thermostat and fuse can | **Needs your decision** (hardware: keep the thermostat and fuses in series; section 7) |
@@ -381,15 +397,15 @@ and the home Wi-Fi password being readable over the network.
 | MC-10 / MN-19 | LOW | N | `network.cpp:107-132` | A Wi-Fi update is accepted during a shot (safe: heater and pump go off, but the shot is lost) | Not fixed: backlog |
 | MC-11 | LOW | Y | `shot.cpp:147-148` | *Suspected:* in PID-only mode the pump dimmer keeps whatever power it last had | Not fixed: needs your answer on what PID-only should do with the pump |
 | MC-12 | LOW | N | `temperature.cpp:96`, `web_api.cpp:316` | During E3 the status temperature is NaN, sent as `null` | Not fixed: display only |
-| MC-13 | LOW | N | `faults.cpp:87-96` | Unreachable code after `return;` in `faults::update()` | **Fixed** (Phase 3 dead code, section 5) |
-| MC-14 / MN-26 | LOW | N | comments | Out-of-date comments (old `/adjust` links, repeated error beeps, `flow_test.html`, and others) | Partly fixed (section 5) |
+| MC-13 | LOW | N | `faults.cpp:87-96` | Unreachable code after `return;` in `faults::update()` | **Fixed** `729dffe` |
+| MC-14 / MN-26 | LOW | N | comments | Out-of-date comments (old `/adjust` links, repeated error beeps, `flow_test.html`, and others) | Partly fixed `ee8cb5f` (the code comments; the README route list, `index.html:206` and the plain-text password field in `config.html:19` are in the backlog) |
 | MC-15 | LOW | N | `pressure.cpp:56-60` | `pressure::begin()` is never called by the firmware (harmless today: it only clears zeros) | Not fixed: harmless |
-| MC-16 | LOW | N | `temperature.h:28`, `pressure.h:26`, `config.h:75` | Unused `temperature::sensorC()`, `pressure::rawCount()`, `config::kPumpOff` | **Fixed** (Phase 3 dead code) |
+| MC-16 | LOW | N | `temperature.h:28`, `pressure.h:26`, `config.h:75` | Unused `temperature::sensorC()`, `pressure::rawCount()`, `config::kPumpOff` | **Fixed** `5eaff9e` |
 | MC-17 | LOW | N | `temperature.cpp:21-24` | Placeholder PID numbers in the constructor (overwritten in `begin()`) | Not fixed: harmless |
 | MC-18 | LOW | N | `temperature.cpp:78-93` | E7 could false-trip during a very long flush (cold water and full heater for 5 min) | Not fixed: linked to MC-04 |
 | MN-07 | LOW | Y | `web_api.cpp:150-189` | Settings and Wi-Fi saves are accepted during a shot: an SD write inside the loop mid-shot, and the heater target resets | Not fixed: backlog (a consistency choice) |
-| MN-08 | LOW | N | `web_api.cpp:315,397,447`, `tests/env_web/*.json` | The host tests silently cut the end off the status and limits JSON (ArduinoJson 6 sizes on a 64-bit PC), so the page tests use incomplete data | Not fixed: part of the ArduinoJson 7 decision (D-104) |
-| MN-10 | LOW | N | `settings.cpp:333`, `web_api.cpp:121-125` | `delta` in `/api/adjust` is not limited, so a huge value overflows an `int` (undefined behaviour) | **Fixed** (section 5) |
+| MN-08 | LOW | N | `web_api.cpp:315,397,447`, `tests/env_web/*.json` | The host tests silently cut the end off the status and limits JSON (ArduinoJson 6 sizes on a 64-bit PC), so the page tests use incomplete data | **Fixed** `08b8d63` (the tests now use ArduinoJson 7.4.3, D-104) |
+| MN-10 | LOW | N | `settings.cpp:333`, `web_api.cpp:121-125` | `delta` in `/api/adjust` is not limited, so a huge value overflows an `int` (undefined behaviour) | **Fixed** `13f12ef` (D-103) |
 | MN-11 | LOW | N | `profile.cpp:224-228` | If the card can't save a profile choice, the profile is used but the temperature is not switched | Not fixed: backlog |
 | MN-12 | LOW | N | core `Parsing.cpp` | No size limit on request bodies: a huge POST can exhaust memory and restart the machine | Not fixed: backlog |
 | MN-13 | LOW | N | `web_files.cpp:36,46` | No caching headers, so every page open re-sends all the page files through the control loop | Not fixed: backlog |
@@ -398,8 +414,8 @@ and the home Wi-Fi password being readable over the network.
 | MN-16 | LOW | N | `network.cpp:43` | The result of starting the own network is not checked | Not fixed: backlog |
 | MN-17 | LOW | N | `load_cell.cpp:35-37` | The load cell task reads the calibration factor with no lock (harmless on the ESP32) | Not fixed: harmless |
 | MN-18 | LOW | N | `web_api.cpp:176-177, 217-218` | Error messages hard-code numbers, and `/api/predict` gives the wrong reason for a cup weight of 0 or over 200 g | Not fixed: backlog |
-| MN-20 | LOW | N | `web_api.cpp:69-71` | Heads-ups H7 (memory low) and H8 (own network) are sent with an empty code, so the pop-up shows no "H7" or "H8" | **Fixed** (section 5) |
-| MN-21 | LOW | N | `sdcard/index.html:12`, `upload.html:9`, `global.css:17` | `wall.png` is used by the pages but is not in `sdcard/` (only in `builds/sdcard_ready/`) | **Needs your decision** (add the file to `sdcard/`, or drop the references) |
+| MN-20 | LOW | N | `web_api.cpp:69-71` | Heads-ups H7 (memory low) and H8 (own network) are sent with an empty code, so the pop-up shows no "H7" or "H8" | **Fixed** `2e9d0b7` |
+| MN-21 | LOW | N | `sdcard/index.html:12`, `upload.html:9`, `global.css:17` | `wall.png` is used by the pages but is not in `sdcard/` (only in `builds/sdcard_ready/`) | **Fixed** `32a4f8c` (copied into `sdcard/`, D-109) |
 | MN-22 | LOW | N | `settings.cpp:205-236` | A card with no `config.json` gives H6 at every start-up until settings are saved once | Not fixed: backlog |
 | MN-23 | LOW | N | `settings.cpp:207,217` | A stale `config.tmp` left by a power cut is never cleaned up | Not fixed: backlog |
 | MN-24 | LOW | N | `control.cpp:48` | TARE is accepted mid-shot. A tap during extraction turns the weight stop off (H3) and the shot runs to 90 s | Not fixed: needs your decision |
@@ -442,7 +458,27 @@ are counted separately). Warnings are counted on clean builds only (section 2).
 
 **5.2 Optimisations (Phase 3)**
 
-(In progress.)
+Every row was built for the ESP32 and passed all 25 host test suites. "Fingerprint" means:
+- both versions were built with the build date and time fixed;
+- every part that goes onto the chip was compared byte for byte;
+- where they differed, the disassembly was compared, instruction by instruction.
+
+Two builds of the same commit give identical bytes, so a difference is always real.
+
+| Commit | What | Sketch lines (+/-) | Flash after (bytes) | RAM after (bytes) | Warnings | How "same behaviour" was checked |
+| --- | --- | --- | --- | --- | --- | --- |
+| `729dffe` | Unreachable error-repeat code removed (MC-13): the loop after `return;` in `faults::update()`, `soundsOnce()`, `s_nextRepeatMs` | +2 / -17 | 1,228,293 (same) | 83,840 (same) | 61 | grep: used nowhere else. Fingerprint: the only change on the chip is that `faults::raise()` no longer calls `millis()` once more just to fill the dead timer (the compiler had already dropped the rest). `millis()` only reads the clock |
+| `5eaff9e` | Three unused names removed (MC-16): `temperature::sensorC()`, `pressure::rawCount()`, `config::kPumpOff` | +0 / -5 | same | same | 61 | grep: no caller anywhere. Fingerprint: every function at the same address with the same size; the only byte difference is one instruction in `temperature::update()` written in its 3-byte form instead of 2 bytes plus a padding byte (the assembler's alignment) |
+| `ee8cb5f` | Five out-of-date comments (MC-14, MN-26) | +11 / -9 | same | same | 61 | Fingerprint: **byte-for-byte identical** |
+| `65e07fe` | The switched-off loop-speed report no longer warns (D-105) | +5 / -1 | same | same | **60** | Fingerprint: **byte-for-byte identical** |
+| `08b8d63` | Host tests use ArduinoJson 7.4.3, the device's own version (D-104, MN-08); docs updated | +2 / -2 (comments) | same | same | 60 | 25/25 on 7.4.3 with no code change; the status and limits samples are now complete |
+| `fc7919b` | One `sendJson()` helper for the JSON replies (F2) | +13 / -18 | **1,227,837 (-456)** | same | 60 | `web_api_test` compares every reply's code and body (passes on ArduinoJson 7.4.3 and 6.21.5); the regenerated status sample is unchanged apart from its time stamp |
+| `32a4f8c` | The page icon `wall.png` added to `sdcard/` (MN-21, D-109) | card file only | n/a | n/a | n/a | byte-for-byte copy of `builds/sdcard_ready/wall.png` |
+
+Considered and **not** done (no proof of a gain worth the change, or not provably the same): a logging
+macro (D-108: the messages cost 3,940 bytes and are your main diagnostic), sharing the profile buffers
+(F1, 7 KB of RAM that is not short), the version 1 key output path (F5, F6), and minifying or moving the
+pages (your decision: they stay on the card).
 
 ## 6. DECISIONS LOG
 
@@ -458,6 +494,12 @@ nothing is lost.
 | D-101 | Discreet_V2.0 | `temperature.cpp`, `config.h` (MC-01) | Is a thermocouple reading of exactly 0.0 °C real? | Count 0.0 as "no reading": heater off at once, then E3, as for an unplugged thermocouple | Treat anything under 5 °C as no reading (a cold garage could then show E3) | Leave it: only E7 stops the heater, after 5 minutes at full power | **A** (an obvious safety bug; nothing else changes) | `2d935b7` | `git revert 2d935b7` |
 | D-102 | Discreet_V2.0 | `web_files.cpp`, `.ino` (MN-04 / MC-03) | The loop stops while a file uploads, so what should the heater do? | Switch it off when an upload starts, as a Wi-Fi update already does (a hook, so `web_files` stays testable) | Refuse uploads while the heater is on (uploads would rarely work) | Leave it | **A** (mirrors the existing "heater off during updates" rule; only in the safe direction) | `826911c` | `git revert 826911c` |
 | D-103 | Discreet_V2.0 | `web_api.cpp` (MN-10) | A huge `delta` in `/api/adjust` overflows an `int` | Cap it at ±1000 in the handler (wider than every range, so every real request gives the same result) | Add in 64 bits inside `settings` and `temperature` (3 places) | Refuse a big delta with 400 (a new error reply) | **A** (one place; identical for every real request) | `13f12ef` | `git revert 13f12ef` |
+| D-104 | Discreet_V2.0 | ArduinoJson in the tests and the firmware (MN-08; the 60 warnings) | The tests used ArduinoJson 6.21.5 and the device 7.4.3. Version 6 silently cut the end off the status and limits JSON in the tests. The firmware's version 6 style of call gives 60 "deprecated" warnings on the device | Tests to 7.4.3 **and** rename the 60 calls to the version 7 style: 0 warnings, but a builder with ArduinoJson 6 could no longer compile | Tests to 7.4.3 only. Keep the firmware's style, so 6.21.5 still compiles it (the warnings stay) | Leave both | **B** (the tests now check the device's real library. A is the next step once you confirm nobody builds with version 6: the README says 7.4.3, but HANDOVER's build steps said 6.21.5 until tonight) | `08b8d63` | `git revert 08b8d63` |
+| D-105 | Discreet_V2.0 | `Discreet_V2.0.ino:49`, the loop-speed report | The report is switched off (0), and the compiler warns that its time check is "always true" | Keep the switch and write the check so it does not warn (HANDOVER section 8 uses the report for the brew switch debounce check) | Delete the report (your 2026-12-01 decision was "Remove", and it was done by switching it off) | Leave the warning | **A** (byte-for-byte the same firmware) | `65e07fe` | `git revert 65e07fe` |
+| D-106 | Discreet_V2.0 | `scale.cpp:111`, `predict.cpp` (MS-03) | When a scale fails mid-shot, predicted weight takes over from a figure clipped at 0, so a shot can overshoot by up to the 22 g the puck keeps | Leave it until the flow-test numbers are in | Count only "water in = water out" from the hand-over | Hybrid: B if the scale had already shown drops, else the model | **Not applied** (recommended: C, once measured). Predicted weight is off (`kPredictReady` false) and every number in it is a placeholder, so no choice can be checked tonight | none | nothing to undo |
+| D-107 | Discreet_V2.0 | `control.cpp:49`, `scale.cpp:372` (MS-10) | E10 Continue passes a time a few ms in the future, so a 5 s lockout is skipped for one pass | Pass the loop's own time | Make the age check signed | Leave it | **Not applied** (recommended: A, later). No visible effect today: the lockout needs 3 readings and only 1 can happen in that window | none | nothing to undo |
+| D-108 | Discreet_V2.0 | all modules (55 serial messages) | Should the serial messages go through a logging macro that can be compiled out? | A switch (`LOG_*` macros, on by default, so output and binary stay identical); off saves the flash below | Two levels (problems only / everything): saves less than A when on "problems only" | Leave the 55 calls as they are, and record what they cost | **C** (measured: all 55 messages take **3,940 bytes** of flash, 0.3%. The saving only comes by switching off the messages you and builders diagnose with; removing the temporary flow test will free more) | none | nothing to undo |
+| D-109 | Discreet_V2.0 | `sdcard/` (MN-21) | The pages use `/wall.png` (icon and background), but it was only ever in `builds/sdcard_ready/`, not in `sdcard/` | Add a copy to `sdcard/` | Remove the references from the pages | Leave it | **A** (a byte-for-byte copy; `builds/` untouched) | `32a4f8c` | `git revert 32a4f8c` |
 
 ## 7. NEEDS HUMAN DECISION - SAFETY
 
@@ -548,10 +590,71 @@ yes, the fix is `pinMode(16, INPUT_PULLUP)` after the HX711 starts.
 - cppcheck and clang-tidy are not installed, and installing them would need a system-wide
   install (not allowed tonight). Static checking used the real ESP32 compiler with all warnings on
   (`-Wall -Wextra`), plus the address and undefined-behaviour sanitizers that the host tests already use.
+- **How "behaviour-identical" was checked**, beyond the tests: a fingerprint build.
+  - The firmware is built with its date and time fixed, and every part that goes onto the chip
+    is hashed. Two builds of the same commit gave identical bytes, so any difference is real.
+  - The comment and loop-speed commits came out byte-for-byte identical.
+  - The two dead-code commits were explained instruction by instruction (section 5.2).
+  - The reply helper (F2) and the fixes change the code on purpose. They rest on the tests.
+- **Not seen on a real machine:**
+  - The MAX6675 reading exactly 0.0 °C with its data line stuck low (MC-01) is from how the chip
+    reports. It was not reproduced.
+  - The heater switching off for uploads (MN-04) was tested against the stand-ins only.
+- **The network reviewer's line numbers were re-checked** for every claim used in this report:
+  the password in `/api/config`, `/config.json` being served, the update password, and no
+  watchdog. Its other line numbers are from the same pre-audit code, but they were not each
+  re-checked.
+- **The touchscreen has no host tests.** Its changes rest on reading the code and on its builds
+  (its own report, section 9).
 
 ## 10. Suggested next steps
 
-(Written at the end.)
+In order of value. None of these were done tonight. The safety items are in section 7.
+
+**First, your decisions (section 7):** the loop guard or watchdog (S1), the update password
+(S2), and the Wi-Fi password exposure (S3). Each is small to build once you choose.
+
+**Quick wins (small, safe, each about 5 to 20 lines):**
+1. **ArduinoJson spelling (D-104, option A).** If no builder still uses ArduinoJson 6, rename the
+   60 old-style calls. It is the same code on the device (the fingerprint build can prove it),
+   and the warnings go from 60 to 0.
+2. **MN-07:** refuse settings and Wi-Fi saves during a shot (409, as profiles already do).
+3. **MN-09 / MC-07:** saving Wi-Fi details should not end steam mode. Use a setter that saves
+   without counting as a settings save, as `setWeightOn` does.
+4. **MN-24:** ignore TARE while the brew switch is on (see S9).
+5. **MN-06:** report upload failures, and remove the part-written file when an upload is cut
+   off. Better still, upload to `name.tmp`, then rename.
+6. **MN-18 / MS-17:** build the `/api/predict` and Wi-Fi error messages from the constants, and
+   give "cup weight must be 1 to 200 g" its own message.
+7. **MN-16:** log it if the own network fails to start.
+8. **MN-22, MN-23:** write `config.json` once when the defaults are used, and remove a stale
+   `config.tmp`.
+9. **MN-14:** the main page asks for `/api/status` twice; let `app.js` feed the Wi-Fi box.
+10. **MN-13:** cache headers for `.css`, `.js` and `.png`, so pages load faster and stall the
+    loop less.
+11. **F1:** share the profile text and scratch buffers between `web_api` and `profile`. That
+    frees 7,080 bytes of RAM. RAM is not short (about 240 KB free), so it can wait.
+12. **F5, F6:** drop the unused version 1 key *output* path and `LiveSpec::legacyKey`, about
+    170 bytes of flash. The version 1 names are still *read*, as you decided.
+13. **CSS tidy (F3, F4):** about 75 unused lines in `base.css` and `global.css` (card files
+    only).
+14. **Release script (workspace `tools/build_release.sh`):** it copies the card files with
+    `cp -f` and never deletes. So `builds/sdcard_ready/` still holds the removed theme files
+    (`Theme-Gold.css`, `themes.html`, `themes_page.js`), and the next release would ship them.
+    Clear the folder first, or list the files explicitly.
+
+**Bigger items:**
+- **MN-05 (any web page can press the machine's buttons):** refuse POSTs without
+  `Content-Type: application/json`. The screen and the web pages already send it.
+- **MN-12:** a size limit for request bodies.
+- **MN-15:** keep DHCP after joining (pinning the address can clash once the router's lease
+  runs out).
+- **MC-06:** let the PID run on the loop's own 250 ms clock. This changes the tuning
+  slightly, so test on the machine.
+- **MS-03 (D-106):** how predicted weight takes over from a failed scale. Decide it with the
+  flow-test numbers.
+- **The touchscreen:** see `../Screen_Discreet/REVIEW_REPORT.md` section 10. In particular,
+  a "machine restarted" marker in `/api/alerts` (SC-05) needs a small change on both sides.
 
 ## 11. How to roll everything back
 
