@@ -225,7 +225,7 @@ constexpr float    kProfileLowTargetBar   = 4.0f;   // at or below: boost like a
 //  14. Predicted weight (predict.h). NEW (2026-12-11)
 //  With no scale, the weight in the cup is worked out from the pump power, the
 //  pressure and the time. All PLACEHOLDERS until Skorch's measurements are in:
-//    - the table: the flow test on flow_test.html (open flow at each power)
+//    - the table: the flow test on flowtest.html (open flow at each power)
 //    - kPredictStallBar and kPredictRetainG: the test shots on the same page
 // ---------------------------------------------------------------------------
 // False: the prediction is worked out and shown on the flow test page, but a shot

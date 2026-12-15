@@ -2,9 +2,9 @@
 //  control.h  -  the commands from the screen and web pages
 //
 //  Every + and - button, and every Brew, Steam, Tare, Flush and Continue button,
-//  ends up here. Both web interfaces (the new one and the old /adjust links) call
-//  these same functions, so a button does exactly the same thing whichever way it
-//  was pressed.
+//  ends up here. The touchscreen and the web page both call these same functions
+//  (through /api/command and /api/adjust), so a button does exactly the same thing
+//  whichever way it was pressed.
 // ============================================================================
 #pragma once
 

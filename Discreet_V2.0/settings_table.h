@@ -19,9 +19,10 @@
 //
 //  Each saved setting has two names:
 //    key        the standard name used by the new code and the new web page
-//    legacyKey  the prototype's name. Old config.json files and the touchscreen
-//               still use it, so it is read as a fallback and kept for the
-//               old web addresses. Delete it when the old addresses go.
+//    legacyKey  the prototype's name. Version 1 config.json files use it, so it
+//               is always read as a fallback (Skorch chose to keep reading the
+//               old names, for builders upgrading from version 1). The firmware
+//               itself only writes the standard names.
 // ============================================================================
 #pragma once
 

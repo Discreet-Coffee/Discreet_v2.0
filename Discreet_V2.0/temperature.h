@@ -21,7 +21,7 @@ void begin();                       // after settings::load()
 
 // Switches the heater relay off immediately. Safe to call before begin(): used at
 // the very start of setup() so the pin is never left floating, and when a Wi-Fi
-// update starts (the main loop stops during the update).
+// update or a file upload starts (the main loop stops while either runs).
 void heaterOff();
 void update(uint32_t nowMs);        // every pass of the main loop
 
