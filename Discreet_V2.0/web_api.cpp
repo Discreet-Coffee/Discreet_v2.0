@@ -92,12 +92,17 @@ const char* adviceFor(BeepKind kind, uint8_t number) {
   return "";
 }
 
+// Sends a JSON document as the reply.
+void sendJson(WebServer& server, int code, const JsonDocument& doc) {
+  String out;
+  serializeJson(doc, out);
+  server.send(code, "application/json", out);
+}
+
 void sendError(WebServer& server, int code, const char* message) {
   StaticJsonDocument<192> doc;
   doc["error"] = message;
-  String body;
-  serializeJson(doc, body);
-  server.send(code, "application/json", body);
+  sendJson(server, code, doc);
 }
 
 void sendOk(WebServer& server) { server.send(200, "application/json", "{\"ok\":true}"); }
@@ -167,9 +172,7 @@ void handleSaveConfig(WebServer& server) {
   }
   // the selected profile was changed through the settings: use it (or Classic if it is not valid)
   if (strcmp(settings::active().profile, profile::activeName()) != 0) profile::begin();
-  String out;
-  serializeJson(reply, out);
-  server.send(code, "application/json", out);
+  sendJson(server, code, reply);
 }
 
 // POST /api/wifi {"ssid":"...","password":"..."} (V2.2.1): new Wi-Fi details from the screen.
@@ -191,9 +194,7 @@ void handleWifi(WebServer& server) {
   if (settings::saveFromJson(text, n) == SaveResult::kInvalidJson) { sendError(server, 400, "could not save"); return; }
   StaticJsonDocument<64> reply;
   reply["tryId"] = wifi_mode::tryNew();     // a card that could not be written still has them in force until power-off
-  String out;
-  serializeJson(reply, out);
-  server.send(200, "application/json", out);
+  sendJson(server, 200, reply);
 }
 
 void handleCalibrate(WebServer& server) {
@@ -239,9 +240,7 @@ void handlePredict(WebServer& server) {
   reply["trimG"] = newTrim;
   reply["changeG"] = newTrim - oldTrim;
   reply["saved"] = saved;
-  String out;
-  serializeJson(reply, out);
-  server.send(200, "application/json", out);
+  sendJson(server, 200, reply);
 }
 
 // ---- pressure profiles ----
@@ -259,9 +258,7 @@ void handleProfileList(WebServer& server) {
   doc["selected"] = profile::activeName();
   JsonArray names = doc.createNestedArray("profiles");
   profile::forEach(collectProfileName, &names);
-  String out;
-  serializeJson(doc, out);
-  server.send(200, "application/json", out);
+  sendJson(server, 200, doc);
 }
 
 void handleProfileGet(WebServer& server) {
@@ -290,9 +287,7 @@ void handleProfileSave(WebServer& server) {
   StaticJsonDocument<128> reply;
   reply["ok"] = true;
   reply["name"] = name;
-  String out;
-  serializeJson(reply, out);
-  server.send(200, "application/json", out);
+  sendJson(server, 200, reply);
 }
 
 void handleProfileDelete(WebServer& server) {
