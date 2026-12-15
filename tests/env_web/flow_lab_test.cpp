@@ -123,7 +123,9 @@ int main() {
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"arm\",\"powers\":[180],\"seconds\":3}");
     bool pumped = false; for (long i = 0; i < 10000; i++) { tick(true); if (DimHistory::last() > 0) pumped = true; }
     CHECK(!pumped, "no scale answering: the pump never runs");
-    run(300, false); server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"stop\"}");
+    run(300, false);
+    CHECK(status(server)["flow"]["armed"] == false, "and the sweep is no longer armed, so the next brew-switch-on is a normal shot (MS-07)");
+    server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"stop\"}");
     fakeLoadCellValid(true); fakeLoadCellSample(0); }
 
   printf("Test shots: logged to the card:\n");

@@ -89,6 +89,7 @@ void start(uint32_t nowMs) {
   pump::stop();
   if (!s_hasScale) {                               // nothing to weigh with: do not pump
     s_phase = Phase::kDone;
+    s_armed = false;                               // and not again: the next brew-switch-on is a normal shot (MS-07)
     say("No scale answering: the flow test needs the load cell or the Bluetooth scale. Brew switch off");
     return;
   }
