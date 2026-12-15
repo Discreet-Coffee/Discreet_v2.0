@@ -59,6 +59,15 @@ int main() {
     r = server.upload("/upload", "during.js", "x"); CHECK(r.dropped && !has("/during.js"), "during a shot the upload is refused and the connection dropped");
     s_shotRunning = false;
     r = server.upload("/upload", "after.js", "y"); CHECK(!r.dropped && r.code == 303 && get("/after.js") == "y", "after the shot uploads work again");
+    // MN-04 / MC-03 (audit 2026-12-16): the main loop stops while a file arrives, so the heater is
+    // switched off when an upload starts, as for a Wi-Fi update. Not when the upload is refused.
+    static int s_starts = 0;
+    web_files::setUploadStarting([]() { s_starts++; });
+    r = server.upload("/upload", "heater.js", "z"); CHECK(s_starts == 1 && get("/heater.js") == "z", "an upload calls the start hook (the .ino turns the heater off there)");
+    s_shotRunning = true;
+    r = server.upload("/upload", "refused.js", "z"); CHECK(r.dropped && s_starts == 1, "a refused upload does not");
+    s_shotRunning = false;
+    web_files::setUploadStarting(nullptr);
     web_files::setUploadBlocker(nullptr); }
 
   system(("rm -rf " + fakeState().root).c_str());

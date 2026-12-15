@@ -105,6 +105,7 @@ void handleDelete(WebServer& server) {
 // ---- uploading ----
 File s_uploadFile;
 bool (*s_uploadBlocker)() = nullptr;
+void (*s_uploadStarting)() = nullptr;
 
 void handleUploadData(WebServer& server) {
   HTTPUpload& upload = server.upload();
@@ -115,6 +116,7 @@ void handleUploadData(WebServer& server) {
       server.client().stop();   // the server then gives up on the upload straight away
       return;
     }
+    if (s_uploadStarting) s_uploadStarting();   // the loop stops while the file arrives: heater off (MN-04)
     const String name = upload.filename;
     if (!storage::isSafeFileName(name.c_str())) {
       Serial.println("Upload refused: unsafe file name");
@@ -152,6 +154,7 @@ const char* contentTypeFor(const String& filename) {
 }
 
 void setUploadBlocker(bool (*isBusy)()) { s_uploadBlocker = isBusy; }
+void setUploadStarting(void (*hook)()) { s_uploadStarting = hook; }
 
 void serveRequestedFile(WebServer& server) {
   String path = server.uri();

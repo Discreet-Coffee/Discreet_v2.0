@@ -26,6 +26,11 @@ void serveRequestedFile(WebServer& server);
 // Not set = uploads always allowed.
 void setUploadBlocker(bool (*isBusy)());
 
+// Called when an upload that is allowed starts. The main loop stops while the file
+// arrives, so the .ino switches the heater off here, as a Wi-Fi update does (audit
+// 2026-12-16, MN-04). The heater control takes over again on the next loop pass.
+void setUploadStarting(void (*hook)());
+
 // Text for the Content-Type header.
 const char* contentTypeFor(const String& path);
 

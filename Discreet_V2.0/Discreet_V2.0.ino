@@ -88,6 +88,7 @@ void setup() {
   network::startUpdates();
   web_server::begin();
   web_files::setUploadBlocker(shot::brewSwitchOn);   // no uploads during a shot
+  web_files::setUploadStarting(temperature::heaterOff);   // the loop stops while a file arrives: heater off, as for updates
 
   // 4. The machine
   temperature::begin();
