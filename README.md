@@ -143,7 +143,7 @@ Manager (Sketch, Include Library, Manage Libraries), search for each one and cho
 version above.
 
 The host-side tests are in `tests/` (`run_all.sh`, needs Linux, g++, node
-and ArduinoJson 6.21.5). They run the firmware logic against stand-ins for the hardware.
+and ArduinoJson 7.4.3, the same as the firmware). They run the firmware logic against stand-ins for the hardware.
 
 ---
 

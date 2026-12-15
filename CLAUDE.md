@@ -39,7 +39,7 @@ Module map (details in HANDOVER.md): constants (`pins.h`, `config.h`, `settings_
 - **V2.2.0 (2026-12-09, on Skorch's machine for testing, not released):** the machine's own Wi-Fi "Discreet Coffee" when it has none or can't join yours (`wifi_mode.h`; HANDOVER section 4 and to-do 17). Flash 92%.
 - Builds for the ESP32 with core 2.0.17 and the prototype's library versions (README.md). Flash 92% of the 1.2 MB app slot (V2.1.2).
 - **V2.1.2 is the stable release (2026-12-05, Skorch's call after many shots on his machine).** Released for other people to test. The bench checklist (`docs/machine_test_checklist.html`) is not finished; carry on with it, and treat reports from other builders as the next source of bugs.
-- All 22 host-side test suites passed on 2026-12-04 (WSL on this PC; `tests/test_results.txt`). How to run them from Windows: `wsl bash -lc "cd /mnt/c/.../GIT/Discreet_V2.0 && ARDUINOJSON=$HOME/discreet_test_deps/ArduinoJson-6.21.5/src bash tests/run_all.sh"`.
+- All 22 host-side test suites passed on 2026-12-04 (WSL on this PC; `tests/test_results.txt`). How to run them from Windows: `wsl bash -lc "cd /mnt/c/.../GIT/Discreet_V2.0 && ARDUINOJSON=/mnt/c/.../libraries/discreet_libraries/ArduinoJson/src bash tests/run_all.sh"` (ArduinoJson 7.4.3, the firmware's own copy, since 2026-12-16).
 - Do not say the firmware "works". Say what was tested and what was not.
 
 ## Rules for working here
@@ -50,15 +50,15 @@ Module map (details in HANDOVER.md): constants (`pins.h`, `config.h`, `settings_
 4. **Only the standard `/api/...` addresses.** The version 1 addresses (`web_legacy.cpp`) were removed on 2026-12-02, once Skorch had checked the updated touchscreen. Do not bring them back. Old settings key names must still be read: Skorch chose to keep them for builders upgrading from version 1.
 5. **Naming standard.** Files `lower_snake_case`; types `PascalCase`; functions and variables `camelCase`; constants `kPascalCase`; units in names (`Ms`, `C`, `Bar`, `G`); one namespace per module; JSON names `camelCase`. Header comments say what a module does in plain English.
 6. **Surgical changes.** Small, one-purpose edits. Explain what you changed and why in plain English. Show test results, not just claims.
-7. **Do not use the 64-bit test host's results as proof for the ESP32 in memory-sensitive places** (JSON buffer sizes, stack sizes). The ESP32 is 32-bit. The device uses ArduinoJson 7.4.3, where the JSON capacity limits are not enforced; the tests use 6.21.5.
+7. **Do not use the 64-bit test host's results as proof for the ESP32 in memory-sensitive places** (JSON buffer sizes, stack sizes). The ESP32 is 32-bit. The device uses ArduinoJson 7.4.3, where the JSON capacity limits are not enforced; since 2026-12-16 the tests use the same 7.4.3 (the code keeps the version 6 style of call, so 6.21.5 still compiles it).
 8. **No secrets in the repository.** `config.json` on the card holds the Wi-Fi password in plain text (a decision, see HANDOVER.md). `.gitignore` blocks every `config.json` except the two placeholder templates (`sdcard/` and `builds/sdcard_ready/`). Never put real credentials in those.
 
 ## How to run the tests
 
-Needs Linux (or WSL), g++, node, and ArduinoJson 6.21.5 (the version-6 calls are used):
+Needs Linux (or WSL), g++, node, and ArduinoJson 7.4.3, the firmware's own version (the workspace copy in `libraries/discreet_libraries/ArduinoJson` works from WSL; since 2026-12-16, before that 6.21.5):
 
 ```
-ARDUINOJSON=/path/to/ArduinoJson-6.21.5/src bash tests/run_all.sh
+ARDUINOJSON=/path/to/ArduinoJson/src bash tests/run_all.sh
 ```
 
 Expect `25 suites passed, 0 failed` (`profiles` added 2026-12-03, `memory_watch` 2026-12-04, `wifi_mode` 2026-12-09, `predicted_weight` and `flow_test_TEMPORARY` 2026-12-11; delete the second with `flow_lab`). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.

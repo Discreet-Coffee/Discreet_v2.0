@@ -18,7 +18,7 @@
 | --- | --- |
 | `Discreet_V2.0/` | The firmware: `Discreet_V2.0.ino` + 42 `.h` and `.cpp` files, one sketch folder (the folder and the `.ino` must share a name) |
 | `sdcard/` | The web pages and styles to copy to the SD card |
-| `tests/` | The test harness, `run_all.sh` (needs g++, node and ArduinoJson 6.21.5) and `test_results.txt` (the last full run) |
+| `tests/` | The test harness, `run_all.sh` (needs g++, node and ArduinoJson 7.4.3, the firmware's own version, since 2026-12-16) and `test_results.txt` (the last full run) |
 | `builds/` | The ready-to-flash `.bin` files and `sdcard_ready/` (the card contents, with a `config.json` holding placeholder Wi-Fi details) |
 | `docs/` | Printable beep cheat sheet and machine test checklist |
 
@@ -40,7 +40,7 @@
 ## 3. How to build and install
 
 1. Make a folder `Discreet` and put every file from the firmware list in it.
-2. Use the **same libraries as the prototype**: ArduinoJson (tested with 6.21.5; the code uses the version 6 calls), DimmableLight (`dimmable_light.h`), MAX6675 (`max6675.h`), PID\_v1, NimBLE-Arduino 2.x (the code uses `NimBLEScanCallbacks`), HX711 (Bogdan Necula). The Wi-Fi, WebServer, SD, SPI, ArduinoOTA and ESPmDNS libraries come with the ESP32 board package.
+2. Use the **same libraries as the prototype**: ArduinoJson 7.4.3 (README; the code still uses the version 6 style of call, so 6.21.5 also compiles it), DimmableLight (`dimmable_light.h`), MAX6675 (`max6675.h`), PID\_v1, NimBLE-Arduino 2.x (the code uses `NimBLEScanCallbacks`), HX711 (Bogdan Necula). The Wi-Fi, WebServer, SD, SPI, ArduinoOTA and ESPmDNS libraries come with the ESP32 board package.
 3. Choose a partition scheme with **two app slots** (updates over Wi-Fi need it).
 4. Copy the contents of `sdcard/` to the card, **keeping your own** `chart.js`, `gauge.min.js`, `wall.png`. Delete any old `Theme-*.css`, `themes.html` and `themes_page.js` (themes were removed in V2.3.0). Your old `config.json` is read as it is (old key names accepted) and is rewritten with the new names on the first save.
 5. Version 1 web pages and the version 1 touchscreen firmware do not work with V2: the old addresses were removed on 2026-12-02. Use the pages in `sdcard/` and the updated touchscreen.

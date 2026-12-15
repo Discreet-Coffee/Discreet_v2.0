@@ -250,7 +250,7 @@ profile::Profile s_profileRead;
 
 void collectProfileName(const char* name, size_t, void* context) {
   // Copied explicitly: the name buffer is reused for the next file. (ArduinoJson 7 on the
-  // device copies a const char* anyway; version 6, used by the tests, would only keep the pointer.)
+  // device and in the tests copies a const char* anyway; version 6 would only keep the pointer.)
   static_cast<JsonArray*>(context)->add(String(name));
 }
 
@@ -320,7 +320,7 @@ String statusJson() {
   MachineStatus s;
   machine_status::collect(s);
 
-  DynamicJsonDocument doc(2048);   // 1536 until V2.2.0 added "wifi" (only the tests' ArduinoJson 6 enforces it)
+  DynamicJsonDocument doc(2048);   // 1536 until V2.2.0 added "wifi" (ignored by ArduinoJson 7; only version 6 enforced it)
   doc["temperatureC"]  = s.temperatureC;
   doc["targetTempC"]   = s.targetTempC;
   doc["heaterOn"]      = s.heaterOn;

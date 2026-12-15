@@ -1,7 +1,8 @@
 #!/bin/bash
 # Runs every host-side test: the firmware modules compiled on a computer against stand-ins for the
-# Arduino hardware libraries. Needs g++, node, and ArduinoJson 6.21.5 (set ARDUINOJSON to its src folder):
-#   ARDUINOJSON=/path/to/ArduinoJson-6.21.5/src ./run_all.sh
+# Arduino hardware libraries. Needs g++, node, and ArduinoJson 7.4.3, the firmware's own version (set
+# ARDUINOJSON to its src folder). Since 2026-12-16; 6.21.5 still compiles but cuts the end off big JSON:
+#   ARDUINOJSON=/path/to/ArduinoJson/src ./run_all.sh
 HERE="$(cd "$(dirname "$0")" && pwd)"; D="$HERE/../Discreet_V2.0"; M="$HERE/env_modules"; S="$HERE/env_storage"; W="$HERE/env_web"
 AJ="${ARDUINOJSON:?set ARDUINOJSON to the ArduinoJson src folder}"; OUT="${TMPDIR:-/tmp}/discreet_tests"; mkdir -p "$OUT"; export ASAN_OPTIONS=detect_leaks=0
 CXX="g++ -std=gnu++11 -g -O1 -Wno-misleading-indentation -Wno-unused-variable -Wno-unused-but-set-variable -fsanitize=address,undefined"
