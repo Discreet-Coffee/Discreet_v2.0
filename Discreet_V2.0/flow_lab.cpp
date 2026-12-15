@@ -396,12 +396,14 @@ void handlePost() {
     const int seconds = doc["seconds"] | 0;
     if (list.isNull() || list.size() == 0 || list.size() > config::kFlowTestMaxSteps) { sendError(400, "powers: 1 to 16 numbers"); return; }
     if (seconds < 1 || seconds > config::kFlowTestMaxSeconds) { sendError(400, "seconds: 1 to 30"); return; }
+    uint8_t powers[config::kFlowTestMaxSteps];     // checked in full first: a refused list changes nothing (MS-09)
     uint8_t n = 0;
     for (JsonVariant v : list) {
       const int p = v | -1;
       if (p < config::kFlowTestMinPower || p > config::kFlowTestMaxPower) { sendError(400, "each power must be 80 to 255"); return; }
-      s_powers[n++] = static_cast<uint8_t>(p);
+      powers[n++] = static_cast<uint8_t>(p);
     }
+    memcpy(s_powers, powers, n);
     s_powerCount = n;
     s_seconds = static_cast<uint8_t>(seconds);
     s_next = 0;

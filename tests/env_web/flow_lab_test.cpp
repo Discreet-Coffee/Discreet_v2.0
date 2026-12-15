@@ -49,6 +49,8 @@ int main() {
   CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"arm\",\"powers\":[150],\"seconds\":31}").code == 400, "over 30 s is refused");
   CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"arm\",\"powers\":[150,200,255],\"seconds\":10}").code == 200, "three powers, 10 s each");
   CHECK(status(server)["flow"]["armed"] == true, "armed");
+  CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"arm\",\"powers\":[120,300],\"seconds\":10}").code == 400 &&
+        status(server)["flow"]["powers"][0] == 150 && status(server)["flow"]["powers"].size() == 3, "a refused arm leaves the armed sweep exactly as it was (MS-09)");
 
   printf("One brew-switch-on runs the whole sweep, weighed by the load cell (a jug):\n");
   { g_cupG = 0; run(100, false);
