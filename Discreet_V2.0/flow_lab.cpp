@@ -40,6 +40,7 @@ bool       s_armed = false;
 uint8_t    s_powers[config::kFlowTestMaxSteps];
 uint8_t    s_powerCount = 0;
 uint8_t    s_next = 0;                  // index into s_powers of the run to do next
+bool       s_zeroed = false;            // the scale was zeroed for this sweep (once, on the empty jug)
 uint8_t    s_seconds = 10;
 Phase      s_phase = Phase::kIdle;
 uint32_t   s_phaseMs = 0;               // when the phase began
@@ -139,7 +140,10 @@ void run(uint32_t nowMs) {
   switch (s_phase) {
     case Phase::kSettle:
       if (inPhase >= config::kFlowTestSettleMs) {
-        scale::tare();                             // the empty jug
+        // The empty jug, once per sweep: carrying on after the brew switch went off part way
+        // keeps that zero, so the jug limit still counts all the water (MS-02).
+        if (!s_zeroed) scale::tare();
+        s_zeroed = true;
         s_phase = Phase::kZero;
         s_phaseMs = nowMs;
       }
@@ -400,6 +404,7 @@ void handlePost() {
     s_powerCount = n;
     s_seconds = static_cast<uint8_t>(seconds);
     s_next = 0;
+    s_zeroed = false;
     s_armed = true;
     s_phase = Phase::kIdle;
     snprintf(s_message, sizeof(s_message), "Armed: portafilter out, jug under the group, brew switch on to run all %u powers", s_powerCount);

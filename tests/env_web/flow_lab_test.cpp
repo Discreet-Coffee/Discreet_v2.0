@@ -18,7 +18,7 @@
 #include "settings.h"
 #include "shot.h"
 #include "storage.h"
-void fakeLoadCellSample(float); void fakeLoadCellValid(bool); void fakeLoadCellReset(); void fakeBle(bool, float);
+void fakeLoadCellSample(float); void fakeLoadCellValid(bool); void fakeLoadCellReset(); void fakeBle(bool, float); int fakeLoadCellTares();
 static int failures = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s  (line %d)\n", msg, __LINE__); failures++; } } while (0)
 
@@ -103,6 +103,16 @@ int main() {
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"arm\",\"powers\":[255,255,255],\"seconds\":10}");
     g_cupG = 0; run(3500, true); g_cupG = 950; run(300, true);
     CHECK(DimHistory::last() == 0 && status(server)["flow"]["armed"] == false, "the jug past 900 g: sweep stopped");
+    run(300, false); g_cupG = 0; }
+
+  printf("Carrying on with water still in the jug: the jug limit still counts from the first zero (MS-02):\n");
+  { server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"arm\",\"powers\":[255,255,255],\"seconds\":10}");
+    g_cupG = 0; run(5000, true); CHECK(DimHistory::last() == 255, "pumping");
+    g_cupG = 600; run(300, false); CHECK(DimHistory::last() == 0 && status(server)["flow"]["armed"] == true, "switched off part way with 600 g in the jug: still armed");
+    const int tares = fakeLoadCellTares(); run(3500, true);
+    CHECK(DimHistory::last() == 255 && fakeLoadCellTares() == tares, "carrying on pumps again without zeroing the scale again");
+    g_cupG = 950; run(300, true);
+    CHECK(DimHistory::last() == 0 && status(server)["flow"]["armed"] == false, "950 g in the jug: stopped, although only 350 g went in since carrying on");
     run(300, false); g_cupG = 0; }
 
   printf("Once the sweep is over, the brew switch makes a normal shot again:\n");
