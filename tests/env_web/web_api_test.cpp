@@ -50,6 +50,12 @@ int main() {
     auto a = server.request(HTTP_POST, "/api/adjust", {}, "{\"parameter\":\"weightOffsetG\",\"delta\":2}"); CHECK(a.code == 200 && a.body == "{\"ok\":true}" && settings::active().weightOffsetG == 3, "POST /api/adjust");
     a = server.request(HTTP_POST, "/api/adjust", {}, "{\"parameter\":\"targetweight\",\"delta\":2}"); CHECK(a.code == 400, "old names are not accepted on the new interface");
     a = server.request(HTTP_POST, "/api/adjust", {}, "{\"parameter\":\"bloomS\"}"); CHECK(a.code == 400, "missing delta refused");
+    // (the settings stand-in adds without clamping; the real clamp is in settings_test)
+    { const int before = settings::live().bloomS;
+      a = server.request(HTTP_POST, "/api/adjust", {}, "{\"parameter\":\"bloomS\",\"delta\":2147483647}");
+      CHECK(a.code == 200 && settings::live().bloomS == before + 1000, "a huge delta arrives capped at 1000, wider than any range, so it cannot overflow on the way (MN-10)");
+      a = server.request(HTTP_POST, "/api/adjust", {}, "{\"parameter\":\"bloomS\",\"delta\":-2147483647}");
+      CHECK(a.code == 200 && settings::live().bloomS == before, "and a huge negative one at -1000"); }
     a = server.request(HTTP_POST, "/api/adjust", {}, "[1]"); CHECK(a.code == 400, "not an object refused");
     a = server.request(HTTP_POST, "/api/adjust", {}, "garbage"); CHECK(a.code == 400, "not JSON refused");
     a = server.request(HTTP_POST, "/api/command", {}, "{\"command\":\"steamOn\"}"); CHECK(a.code == 200 && temperature::steamMode(), "POST /api/command steamOn");

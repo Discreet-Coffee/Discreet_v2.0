@@ -124,7 +124,13 @@ void handleAdjust(WebServer& server) {
     sendError(server, 400, "delta must be a whole number");
     return;
   }
-  control::adjust(parameter, doc["delta"].as<int>());
+  // Wider than any setting's range, so a bigger step does exactly what this one does, and a
+  // huge one can no longer overflow an int on the way (MN-10).
+  constexpr int kMaxDelta = 1000;
+  int delta = doc["delta"].as<int>();
+  if (delta > kMaxDelta) delta = kMaxDelta;
+  if (delta < -kMaxDelta) delta = -kMaxDelta;
+  control::adjust(parameter, delta);
   sendOk(server);
 }
 
