@@ -42,11 +42,15 @@ namespace {
 uint32_t s_loopPasses = 0;
 uint32_t s_lastLoopReportMs = 0;
 
+// True once periodMs has passed. A function, so that a period of 0 in config.h
+// (report off) does not make the compiler warn "comparison is always true".
+bool periodPassed(uint32_t elapsedMs, uint32_t periodMs) { return elapsedMs >= periodMs; }
+
 // Prints how many times the main loop ran per second, if switched on in config.h.
 void reportLoopRate(uint32_t nowMs) {
   if (config::kLoopRateReportMs == 0) return;
   s_loopPasses++;
-  if (nowMs - s_lastLoopReportMs >= config::kLoopRateReportMs) {
+  if (periodPassed(nowMs - s_lastLoopReportMs, config::kLoopRateReportMs)) {
     Serial.printf("Loop: %lu passes/s\n", static_cast<unsigned long>(s_loopPasses * 1000UL / (nowMs - s_lastLoopReportMs)));
     s_loopPasses = 0;
     s_lastLoopReportMs = nowMs;
