@@ -108,6 +108,11 @@ int main() {
     CHECK(al["events"][2]["kind"] == "error" && al["events"][2]["code"] == "E3" && al["events"][2]["agoS"] == 1, "error E3, oldest first order kept");
     CHECK(al["active"].size() == 1 && al["active"][0]["id"] == 43 && al["active"][0]["code"] == "E3" && al["active"][0]["number"] == 3 && al["active"][0]["title"] == "fault" && al["active"][0]["advice"] == "fault advice"
           && al["active"][0]["forS"] == 100 && al["active"][0]["latched"] == false, "the active error with its title, advice and how long it has been on");
+    fakeAlertEvents().push_back({44, 100500, BeepKind::kHeadsUp, 7});
+    fakeAlertEvents().push_back({45, 100800, BeepKind::kHeadsUp, 8});
+    a = server.request(HTTP_GET, "/api/alerts"); al.clear(); deserializeJson(al, a.body);
+    CHECK(al["events"].size() == 5 && al["events"][3]["code"] == "H7" && al["events"][4]["code"] == "H8",
+          "heads-ups H7 (memory low) and H8 (own Wi-Fi) carry their codes (MN-20)");
     CHECK(!server.hasRoute("/api/alerts", HTTP_POST), "alerts are read only");
     faults::begin(); fakeAlertEvents().clear(); }
 
