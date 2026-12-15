@@ -57,7 +57,7 @@ constexpr uint32_t kLoopRateReportMs      = 0;      // TUNE. Off (Skorch, 2026-1
 constexpr double   kPidOutputMin          = 0;
 constexpr double   kPidOutputMax          = 255;
 constexpr double   kHeaterOnOutput        = 127;    // heater is on when PID output is at or above this
-constexpr float    kThermocoupleMinC      = 0;      // a reading below this is not valid
+constexpr float    kThermocoupleMinC      = 0;      // a reading at or below this is not valid (0.0 = data line stuck low)
 constexpr float    kOverTemperatureC      = 170;    // NEW. Error E6, heater locked out
 constexpr float    kSteamReadyBelowC      = 5;      // steam ready when reading > steam target minus this
 constexpr float    kSteamEndedBelowC      = 20;     // steam over when reading < steam target minus this

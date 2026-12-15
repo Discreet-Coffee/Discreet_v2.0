@@ -34,6 +34,12 @@ int main() {
   step(5200, 60); CHECK(!faults::isActive(FaultCode::kNoTemperature) && heater() == HIGH, "E3 clears after 5 seconds of good readings and the heater resumes");
   step(260, -3.0); step(600, -3.0); CHECK(faults::isActive(FaultCode::kNoTemperature), "a negative reading counts as no reading");
   step(6000, 60); CHECK(!faults::isActive(FaultCode::kNoTemperature), "recovered again");
+  // MC-01 (audit 2026-12-16): the MAX6675 library gives NaN only for an open thermocouple. With its data
+  // line stuck low it reads all zeros, which it returns as exactly 0.0 C: that must not drive the heater.
+  PidFake::forced() = 255; step(300, 60); CHECK(heater() == HIGH, "heater on again with a good reading");
+  step(260, 0.0); CHECK(heater() == LOW, "a reading of exactly 0.0 C turns the heater off at once");
+  step(600, 0.0); CHECK(faults::isActive(FaultCode::kNoTemperature), "exactly 0.0 C (data line stuck low) counts as no reading: E3");
+  step(6000, 60); CHECK(!faults::isActive(FaultCode::kNoTemperature), "recovered again");
 
   printf("E6 over-temperature (latched):\n");
   step(300, 170.5); CHECK(faults::isActive(FaultCode::kOverTemperature) && temperature::lockedOut() && heater() == LOW, "above 170 C: E6 raised, heater off");

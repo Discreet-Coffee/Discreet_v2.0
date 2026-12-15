@@ -95,8 +95,9 @@ void watchHeaterWorks(uint32_t nowMs) {
 void readAndControl(uint32_t nowMs) {
   s_input = s_thermo.readCelsius();
 
-  // E3: no usable reading. The heater goes off at once.
-  if (isnan(s_input) || s_input < config::kThermocoupleMinC) {
+  // E3: no usable reading. The heater goes off at once. The MAX6675 gives NaN only for an open
+  // thermocouple: with its data line stuck low it reads exactly 0.0, so 0.0 is no reading too.
+  if (isnan(s_input) || s_input <= config::kThermocoupleMinC) {
     setHeater(false);
     s_validSinceMs = 0;
     if (s_invalidReads < 255) s_invalidReads++;
