@@ -48,6 +48,14 @@ char     s_checkNote[64] = "";     // what the last zero check did (shown in /ap
 uint8_t  s_implausibleRun = 0;
 float    s_peakG = 0;              // the highest weight seen in 3 readings in a row
 float    s_prevW1 = 0, s_prevW2 = 0;
+// The cup being moved (config.h kDisturb...): the weight jumping about pauses the checks
+bool     s_haveLast = false;       // a reading since the pump started, to compare the next one with
+float    s_lastW = 0;
+uint32_t s_lastReadMs = 0;
+bool     s_disturbed = false;      // jumping now, or less than kDisturbSettleMs since it last jumped
+uint32_t s_disturbStartMs = 0;     // when this spell of jumping began
+uint32_t s_lastJumpMs = 0;
+bool     s_paused = false;         // disturbed, and not for longer than kDisturbMaxMs: judge nothing
 
 // weight cut-off counting
 uint32_t s_cutSeen = 0;
@@ -111,6 +119,7 @@ void ignore(HeadsUpCode why, uint32_t nowMs) {
   s_predictBaseG = s_peakG - predict::weightG();
   s_readingMark = nowMs;
   s_overRun = 0;
+  s_paused = false;                         // predicted weight does not jump: nothing to pause
   Serial.printf("[scale] switched to predicted weight from %.1f g\n", static_cast<double>(s_peakG));
 }
 
@@ -123,6 +132,7 @@ void startPump(uint32_t nowMs, bool trusted) {
   s_overRun = 0;
   s_peakG = 0;
   s_prevW1 = s_prevW2 = 0;
+  s_haveLast = s_disturbed = s_paused = false;
   s_stableSinceMs = 0;
   s_trust = trusted ? ScaleTrust::kTrusted : ScaleTrust::kIgnored;
 }
@@ -207,6 +217,31 @@ void updateRunning(uint32_t nowMs) {
   const float confirmed = fminf(w, fminf(s_prevW1, s_prevW2));   // a reading counts toward the peak only once it has been seen 3 times running
   s_prevW2 = s_prevW1;
   s_prevW1 = w;
+
+  // The cup being moved: a jump bigger than coffee could make since the last reading pauses
+  // the checks until the weight has been still for kDisturbSettleMs (but not for ever).
+  if (s_haveLast) {
+    const float allowedG = config::kMaxFlowGPerS * (static_cast<float>(nowMs - s_lastReadMs) / 1000.0f) + config::kDisturbMarginG;
+    if (fabsf(w - s_lastW) > allowedG) {
+      if (!s_disturbed) {
+        s_disturbStartMs = nowMs;
+        Serial.printf("[scale] weight jumped %.1f g to %.1f g: checks paused while it settles\n",
+                      static_cast<double>(w - s_lastW), static_cast<double>(w));
+      }
+      s_disturbed = true;
+      s_lastJumpMs = nowMs;
+    } else if (s_disturbed && nowMs - s_lastJumpMs >= config::kDisturbSettleMs) {
+      s_disturbed = false;
+    }
+  }
+  s_haveLast = true;
+  s_lastW = w;
+  s_lastReadMs = nowMs;
+  s_paused = s_disturbed && nowMs - s_disturbStartMs < config::kDisturbMaxMs;
+  if (s_paused) {
+    s_implausibleRun = 0;
+    return;
+  }
 
   const float ceiling = config::kPlausibleBaseG + config::kMaxFlowGPerS * (static_cast<float>(age) / 1000.0f);
   const bool tooHigh = w > ceiling;                              // climbing faster than coffee can
@@ -370,6 +405,11 @@ const char* checkNote() { return s_checkNote; }
 bool cutOffReached(uint32_t nowMs, double targetG, double offsetG) {
   if (!s_shotActive || s_holding || s_trust != ScaleTrust::kTrusted) return false;
   if (nowMs - s_pumpStartMs < config::kLockoutMs) {          // hard lock: too early to stop for weight
+    s_cutSeen = s_readingNo;
+    s_overRun = 0;
+    return false;
+  }
+  if (s_paused) {                                             // the cup is being moved: count again once it settles
     s_cutSeen = s_readingNo;
     s_overRun = 0;
     return false;

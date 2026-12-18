@@ -79,7 +79,15 @@ int main() {
   { Result r = run([](long ms) { return (ms >= 8000 && ms < 8200) ? 40.0f : 0.0f; }, 20000);   // a 2 sample spike once the lockout has passed
     CHECK(r.cutAtMs < 0 && r.heads == 0 && r.trust == ScaleTrust::kTrusted, "a 2 reading spike neither cuts the shot nor fails the scale"); }
   { Result r = run([](long ms) { return ms >= 8000 ? 40.0f : 0.0f; }, 20000);                  // sustained, and believable by then
-    CHECK(r.cutAtMs >= 8000 && r.cutAtMs <= 8400, "3 readings in a row over target do cut the shot"); }
+    CHECK(r.cutAtMs >= 8500 && r.cutAtMs <= 8900, "3 readings in a row over target do cut the shot (a jump straight to 40 g: once it has been still for 0.5 s)"); }
+  printf("The cup being moved (Skorch, 2026-12-18):\n");
+  // coffee from 3 s at 2 g/s (18 g at 12 s, 36 g at 21 s); pushed into place at 12 s: jumps about between 40 and 48 g for 0.6 s
+  { Result r = run([](long ms) { return ms < 3000 ? 0.0f : (ms >= 12000 && ms < 12600) ? ((ms / 100) % 2 ? 48.0f : 40.0f) : (ms - 3000) * 0.002f; }, 30000);
+    CHECK(r.heads == 0 && r.trust == ScaleTrust::kTrusted, "the cup pushed about for 0.6 s: no H3, the weight stop stays on");
+    CHECK(r.cutAtMs >= 20500 && r.cutAtMs <= 21000, "readings over target while it was pushed do not stop the shot; it stops at 35 g as usual"); }
+  // the same coffee, then from 13 s the reading jumps between 2 and 6 g (far below the 20 g it had) for 4 s
+  { Result r = run([](long ms) { return ms < 3000 ? 0.0f : (ms >= 13000 && ms < 17000) ? ((ms / 100) % 2 ? 6.0f : 2.0f) : (ms - 3000) * 0.002f; }, 20000, 90, 1);
+    CHECK(r.firstHead == HeadsUpCode::kScaleNotBelievable, "jumping about for longer than 1.5 s is judged as usual: H3"); }
   { Result r = run([](long ms) { return ms < 5000 ? 0.0f : (ms < 7000 ? 20.0f : 10.0f); }, 20000, 90, 1);
     CHECK(r.firstHead == HeadsUpCode::kScaleNotBelievable, "weight falling more than 5 g below its peak: H3"); }
   { Result r = run([](long ms) { return ms < 5000 ? 0.0f : 30.0f; }, 20000, 30, 1);   // weight before the 5 s lockout ends
@@ -101,7 +109,7 @@ int main() {
       if (releasedAt < 0 && !scale::holding()) releasedAt = ms; if (cutAt < 0 && scale::cutOffReached(fakeNow(), 36, 1)) cutAt = ms; }
     CHECK(fakeBleTares() == bleTares0 + 1, "the Bluetooth scale is zeroed once, after the settle");
     CHECK(releasedAt >= 2000 && releasedAt <= 2400, "pump released about 2.2 s in (0.4 s settle, 0.7 s for the scale to zero, 1 s at zero)");
-    CHECK(cutAt >= 9000 && cutAt <= 9400 && fakeHeadsUps().empty(), "cut-off after 3 readings over target, not a single one");
+    CHECK(cutAt >= 9500 && cutAt <= 9900 && fakeHeadsUps().empty(), "cut-off after 3 readings over target, not a single one (a jump straight to 40 g: once still for 0.5 s)");
     scale::endShot(); }
   { fakeHeadsUps().clear(); fakeBle(true, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start); long e10 = -1;
     for (long ms = 0; ms < 8000; ms++) { fakeNow() = start + ms; fakeBle(true, ms < 1000 ? 0.0f : 3.0f); scale::update(fakeNow()); if (e10 < 0 && faults::isActive(FaultCode::kScaleProblem)) e10 = ms; }

@@ -28,6 +28,9 @@
 //               The same for a scale that stops answering (H1, H4). The shot
 //               carries on.
 //    - SEVERAL  the cut-off needs several readings in a row at or over target
+//    - MOVED    the cup being moved (the weight jumping more than coffee could) pauses
+//               the two checks above until it has settled for 0.5 s; a pause over
+//               1.5 s is judged as usual (Skorch, 2026-12-18)
 //
 //  All the numbers are in config.h (sections 7 and 8).
 // ============================================================================

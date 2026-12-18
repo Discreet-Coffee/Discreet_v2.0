@@ -132,6 +132,14 @@ constexpr double   kFlushPressureBar      = 9.0;    // flush mode: the pump aims
 constexpr float    kMaxDropBelowPeakG     = 5.0f;   // a fall bigger than this is not believable. TUNE
 constexpr uint8_t  kImplausibleSamples    = 3;      // in a row before the scale is ignored
 constexpr uint8_t  kCutoffSamples         = 3;      // in a row at or over target before the pump stops. TUNE
+// The cup being moved (Skorch, 2026-12-18): pushing the cup into the middle of the scale makes
+// the weight jump about for half a second or so. A reading that changes by more than coffee could
+// add since the last one (kMaxFlowGPerS) plus this margin starts a pause: no cut-off and no
+// "not believable" check until the weight has stopped jumping for kDisturbSettleMs. A pause
+// lasting over kDisturbMaxMs is judged as usual (a scale that is really wrong still gets H3).
+constexpr float    kDisturbMarginG        = 1.5f;   // TUNE
+constexpr uint32_t kDisturbSettleMs       = 500;    // TUNE
+constexpr uint32_t kDisturbMaxMs          = 1500;   // TUNE
 
 // ---------------------------------------------------------------------------
 //  8. Bluetooth scale connection
