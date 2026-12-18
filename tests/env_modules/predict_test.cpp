@@ -90,7 +90,7 @@ int main() {
     const double expectMs = (C::kPredictRetainG + 35.0) / flow * 1000.0;
     CHECK(cutAt > (long)C::kLockoutMs, "not during the lockout");
     CHECK(cutAt >= expectMs && cutAt <= expectMs + 400, "cut once the prediction reaches target minus offset, after 3 readings 100 ms apart");
-    CHECK(weightAtCut >= 35.0f && weightAtCut < 36.0f, "the weight shown at the cut is the prediction");
+    CHECK(weightAtCut >= 35.0f && weightAtCut < 35.0f + flow * 0.4, "the weight shown at the cut is the prediction (it rises for the 3 readings, 0.3 s)");
     CHECK(fakeHeadsUps().empty(), "no heads-ups"); scale::endShot();
   }
   {

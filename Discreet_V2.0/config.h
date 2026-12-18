@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.3.0";
+constexpr const char* kFirmwareVersion = "V2.3.1";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -225,7 +225,7 @@ constexpr float    kProfileLowTargetBar   = 4.0f;   // at or below: boost like a
 //  14. Predicted weight (predict.h). NEW (2026-12-11)
 //  With no scale, the weight in the cup is worked out from the pump power, the
 //  pressure and the time. All PLACEHOLDERS until Skorch's measurements are in:
-//    - the table: the flow test on flowtest.html (open flow at each power)
+//    - the table: the flow test on flowtest.html (open flow at each power): MEASURED 2026-12-18
 //    - kPredictStallBar and kPredictRetainG: the test shots on the same page
 // ---------------------------------------------------------------------------
 // False: the prediction is worked out and shown on the flow test page, but a shot
@@ -235,14 +235,15 @@ constexpr bool     kPredictReady          = false;   // TUNE: true after the mea
 
 // Open flow (no portafilter, so almost no pressure) at each pump power, in grams of
 // water per second. Rows in rising power order; straight lines between them; no flow
-// below the first row. PLACEHOLDER values (a typical vibration pump), not measured.
+// below the first row. MEASURED on Skorch's machine 2026-12-18 (flowtest.html, load cell, no
+// portafilter, 0 to 1.2 bar, water at 30 C): the average of two sweeps, which agreed within a few %.
 struct FlowStep {
   uint8_t power;
   float   gPerS;
 };
 constexpr FlowStep kPredictFlowTable[] = {
-    {100, 0.0f}, {120, 1.0f}, {140, 2.0f}, {160, 3.2f},
-    {180, 4.4f}, {200, 5.4f}, {220, 6.2f}, {255, 7.0f},
+    {100, 0.0f},  {120, 2.33f}, {130, 3.59f}, {140, 4.61f}, {150, 5.56f}, {160, 6.40f},
+    {170, 6.93f}, {180, 7.37f}, {190, 7.75f}, {200, 8.03f}, {220, 8.33f}, {255, 8.35f},
 };
 constexpr uint8_t  kPredictFlowTableRows  = sizeof(kPredictFlowTable) / sizeof(kPredictFlowTable[0]);
 constexpr double   kPredictStallBar       = 15.0;    // pressure at which the pump moves no water. TUNE (test shots)
