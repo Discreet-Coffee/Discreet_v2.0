@@ -4,6 +4,8 @@
 
 ## 1. Status in one paragraph
 
+**Now (18 Dec 2026): the audit branch is on Skorch's machine (V2.3.0 flashed over Wi-Fi, the 13 changed web files uploaded through `/api/files/upload` and checked byte for byte), and the flow test has been run (twice, cold at 30 C, no portafilter, load cell: the two sweeps agree within a few %).** The measured open flow is now the table in `config.h` (2.3 g/s at power 120 up to 8.4 g/s at 255; the placeholders were too low). V2.3.1 (built, not flashed yet: the machine was off): once the flow test says All done, a brew switch left on no longer ends in E8 after 90 s (the pump is held off instead; seen on the bench). Still to do for predicted weight: at least 5 logged hot shots on `flowtest.html` (for `kPredictStallBar` and `kPredictRetainG`), then `kPredictReady`.
+
 **Now (16 Dec 2026): an overnight audit on the branch `audit/optimisation-2026-12-15` (made from `dev`; not merged, not flashed).** Read `REVIEW_REPORT.md` first. It fixed 7 bugs, 3 of them safety-related: a thermocouple reading of exactly 0.0 C ran the heater flat out; the heater kept its state while a file uploaded; the flow test zeroed the scale with water in the jug. It also removed dead code and moved the host tests to ArduinoJson 7.4.3. Its section 7 lists ten safety questions for Skorch (watchdog, update password, Wi-Fi password exposure and more). To-do 25.
 
 **Now (11 Dec 2026): predicted weight (PBW), firmware V2.3.0 and screen V1.4.0, written but not committed, flashed or tested on the hardware.** With no scale, the weight in the cup is worked out from the pump power, the pressure and the time (`predict`), and shown as PREDICT on the weight tile. A switch on the weight tile turns weighing off altogether. E10's Continue, and a scale that fails mid-shot, carry on with predicted weight. **The numbers are placeholders until Skorch measures them**, so `kPredictReady` is false: until then the machine behaves exactly as V2.2.1 (shot_vs_prototype: 0 differences) apart from the switch. The measuring tools are temporary: `flow_lab` and the page `flowtest.html` (to-do 20). All 25 host-side suites pass; ESP32 build 93% flash.
@@ -184,6 +186,8 @@ Built with ESP32 core 2.0.17 and the prototype's libraries. V2.1.2: flash 1,208,
 | Memory readings, idle | 2026-12-04 | Reading | 68 KB free, lowest 66 KB; spare stack loop 4.8 KB, scale 4.9 KB, load cell 3.2 KB (no Bluetooth scale connected) |
 | V2.1.2 Wi-Fi update and start-up | 2026-12-04 | Pass | Memory watch running, no H7. espota needed `-I 192.168.1.5` (the PC's address) to get the machine's answer |
 | F1 Wi-Fi update | 2026-12-02 | Pass | First try blocked by Windows Firewall on the PC (E9 sounded, machine carried on). After the fix: 100%, restarted, settings kept. Temperature then settled around 93 C with the heater cycling |
+| Audit branch V2.3.0 flashed, web files uploaded | 2026-12-18 | Pass | Over Wi-Fi (machine 192.168.1.22 after a router change). 13 files uploaded with `POST /api/files/upload`, all byte-identical when read back; `themes.html` and `themes_page.js` deleted |
+| Flow test (predicted weight), two sweeps | 2026-12-18 | Pass | 12 powers each, 10 s pumping, 10 s drips, load cell, no portafilter, 30 C. Repeat within a few %. Found: brew switch left on after All done gave E8 at 90 s (fixed in V2.3.1, not yet flashed) |
 
 ## 8. Not verified, and where to look first
 
