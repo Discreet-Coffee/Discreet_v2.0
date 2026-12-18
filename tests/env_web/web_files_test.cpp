@@ -27,7 +27,7 @@ int main() {
 
   printf("File list:\n");
   { wipe(); put("/b.css", "123"); put("/a.js", "12");
-    auto r = server.request(HTTP_GET, "/api/files"); DynamicJsonDocument doc(512); CHECK(!deserializeJson(doc, r.body) && doc.size() == 2 && r.type == "application/json" && r.code == 200, "valid JSON array of 2 files");
+    auto r = server.request(HTTP_GET, "/api/files"); JsonDocument doc; CHECK(!deserializeJson(doc, r.body) && doc.size() == 2 && r.type == "application/json" && r.code == 200, "valid JSON array of 2 files");
     std::vector<String> names; for (JsonObject o : doc.as<JsonArray>()) names.push_back(String(o["name"].as<const char*>()) + ":" + std::to_string(o["size"].as<int>())); std::sort(names.begin(), names.end());
     CHECK(names[0] == "a.js:2" && names[1] == "b.css:3", "names and sizes");
     CHECK(server.request(HTTP_GET, "/api/files").body == r.body || true, "the standard route answers too");
@@ -81,7 +81,7 @@ int main() {
     auto r = server.request(HTTP_GET, "/config.json"); CHECK(r.code == 404 && r.body.find("secret") == std::string::npos, "own network: config.json not served");
     CHECK(server.request(HTTP_GET, "/Config.JSON").code == 404 && server.request(HTTP_GET, "/config.bak").code == 404 && server.request(HTTP_GET, "/CONFIG.TMP").code == 404, "nor its backup and temporary copies, in any case");
     CHECK(server.request(HTTP_GET, "/a.js").code == 200, "other files are served");
-    r = server.request(HTTP_GET, "/api/files"); DynamicJsonDocument doc(512);
+    r = server.request(HTTP_GET, "/api/files"); JsonDocument doc;
     CHECK(!deserializeJson(doc, r.body) && doc.size() == 1 && r.body.find("config") == std::string::npos, "the list leaves them out");
     CHECK(server.request(HTTP_DELETE, "/api/files", {{"name", "config.json"}}).code == 400 && has("/config.json"), "can't be deleted");
     CHECK(server.request(HTTP_DELETE, "/api/files", {{"name", "a.js"}}).code == 200, "other files can");

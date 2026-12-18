@@ -39,13 +39,13 @@ int main() {
     a = server.request(HTTP_POST, "/api/adjust", {}, "{\"parameter\":\"preinfusionS\",\"delta\":2}"); CHECK(a.code == 200 && settings::live().preinfusionS == 10, "/api/adjust preinfusionS +2 -> 10"); }
 
   printf("Standard interface:\n");
-  { auto r = server.request(HTTP_GET, "/api/status"); DynamicJsonDocument d(3072);
+  { auto r = server.request(HTTP_GET, "/api/status"); JsonDocument d;
     CHECK(r.code == 200 && !deserializeJson(d, r.body), "status is valid JSON");
     const char* keys[] = {"temperatureC", "targetTempC", "heaterOn", "steaming", "pressureBar", "pumpPower", "shotState", "shotSeconds", "brewSwitchOn", "valveReleased", "scaleOn", "scaleSource", "scaleTrust", "weightG", "settings", "live"};
-    for (auto k : keys) CHECK(d.containsKey(k), k);
+    for (auto k : keys) CHECK(!d[k].isNull(), k);
     CHECK(d["firmware"] == config::kFirmwareVersion && strncmp(d["firmware"].as<const char*>(), "V2.", 3) == 0, "firmware version from config.h");
     CHECK(d["memory"]["freeBytes"] == 150000 && d["memory"]["lowestFreeBytes"] == 120000 && d["memory"]["loopStackSpareBytes"] == 1500 && d["memory"]["scaleStackSpareBytes"] == 3000 && d["memory"]["loadCellStackSpareBytes"] == 2000, "memory readings: free, lowest, and the spare stack of the loop and both scale tasks");
-    CHECK(!d.containsKey("fault") && !d.containsKey("faultName"), "fault codes are not in the data feed (decision on item 11)");
+    CHECK(d["fault"].isNull() && d["faultName"].isNull(), "fault codes are not in the data feed (decision on item 11)");
     CHECK(d["shotState"] == "idle" && d["settings"]["targetWeightG"] == 30 && d["live"]["preinfusionS"] == 10, "values come through under the standard names");
     auto a = server.request(HTTP_POST, "/api/adjust", {}, "{\"parameter\":\"weightOffsetG\",\"delta\":2}"); CHECK(a.code == 200 && a.body == "{\"ok\":true}" && settings::active().weightOffsetG == 3, "POST /api/adjust");
     a = server.request(HTTP_POST, "/api/adjust", {}, "{\"parameter\":\"targetweight\",\"delta\":2}"); CHECK(a.code == 400, "old names are not accepted on the new interface");
@@ -70,13 +70,13 @@ int main() {
     CHECK(server.request(HTTP_POST, "/api/wifi", {}, "{\"ssid\":\"OpenNet\",\"password\":\"\"}").code == 200, "/api/wifi: no password (an open network) is allowed");
     a = server.request(HTTP_POST, "/api/calibrate", {}, "{\"knownWeightG\":100}"); fakeLoadCellValid(true); CHECK(a.code == 202 || a.code == 409, "calibrate answers 202 started or 409 with a reason");
     a = server.request(HTTP_POST, "/api/calibrate", {}, "{\"knownWeightG\":\"heavy\"}"); CHECK(a.code == 400, "calibrate needs a number");
-    a = server.request(HTTP_GET, "/api/limits"); DynamicJsonDocument lim(6144); CHECK(a.code == 200 && !deserializeJson(lim, a.body) && lim["settings"].size() == 13 && lim["live"].size() == 4, "limits: 13 saved (weightOn, predictTrimG and predictTune added 2026-12-11) and 4 live settings");
+    a = server.request(HTTP_GET, "/api/limits"); JsonDocument lim; CHECK(a.code == 200 && !deserializeJson(lim, a.body) && lim["settings"].size() == 13 && lim["live"].size() == 4, "limits: 13 saved (weightOn, predictTrimG and predictTune added 2026-12-11) and 4 live settings");
     CHECK(lim["settings"][0]["key"] == "pidKp" && lim["settings"][0]["default"] == 75 && lim["settings"][0]["min"] == 0 && lim["settings"][0]["max"] == 500, "Kp default, min and max come from the table");
     CHECK(lim["settings"][9]["key"] == "loadCellFactor" && lim["settings"][9]["allowZero"] == false && lim["wifi"]["ssidMaxLength"] == 32 && lim["wifi"]["passwordMaxLength"] == 63, "load cell factor may not be zero; Wi-Fi length limits");
-    a = server.request(HTTP_GET, "/api/calibration"); DynamicJsonDocument c(512); CHECK(a.code == 200 && !deserializeJson(c, a.body) && c.containsKey("state") && c.containsKey("message") && c.containsKey("factor"), "calibration status");
+    a = server.request(HTTP_GET, "/api/calibration"); JsonDocument c; CHECK(a.code == 200 && !deserializeJson(c, a.body) && !c["state"].isNull() && !c["message"].isNull() && !c["factor"].isNull(), "calibration status");
 
     printf("Scale shown between shots follows the scales:\n");
-    { DynamicJsonDocument st(4096);
+    { JsonDocument st;
       fakeBle(true, 12.5f); fakeLoadCellValid(true);
       deserializeJson(st, web_api::statusJson()); CHECK(st["scaleSource"] == "bluetooth", "Bluetooth scale connected: bluetooth (it wins over the load cell, as in a shot)");
       fakeBle(false, 0); st.clear();
@@ -99,7 +99,7 @@ int main() {
 
     printf("Alerts (/api/alerts):\n");
     faults::begin(); fakeAlertEvents().clear();
-    a = server.request(HTTP_GET, "/api/alerts"); DynamicJsonDocument al(8192);
+    a = server.request(HTTP_GET, "/api/alerts"); JsonDocument al;
     CHECK(a.code == 200 && !deserializeJson(al, a.body) && al["lastId"] == 0 && al["active"].size() == 0 && al["events"].size() == 0, "nothing to report: lastId 0, empty lists");
     fakeNow() = 101000;
     fakeAlertEvents().push_back({41, 96000, BeepKind::kGoodNews, 2});
@@ -126,7 +126,7 @@ int main() {
   { char tmpl[] = "/tmp/wapiXXXXXX"; fakeState().root = mkdtemp(tmpl); storage::begin();
     WebServer ps; web_api::registerRoutes(ps);
     const String example = "{\"name\":\"Bloom 10 to 7\",\"temperatureC\":93,\"stopAtWeightG\":30,\"atWeight\":\"rampDown\",\"steps\":[{\"pressureBar\":3,\"seconds\":8},{\"pump\":\"off\",\"seconds\":5},{\"pressureBar\":10,\"seconds\":5,\"transition\":\"ramp\"}]}";
-    auto r = ps.request(HTTP_GET, "/api/profiles"); DynamicJsonDocument d(4096);
+    auto r = ps.request(HTTP_GET, "/api/profiles"); JsonDocument d;
     CHECK(r.code == 200 && !deserializeJson(d, r.body) && d["selected"] == "" && d["profiles"].size() == 0, "no profiles yet, Classic selected");
     r = ps.request(HTTP_POST, "/api/profile", {}, example); CHECK(r.code == 200 && r.body.find("\"name\":\"Bloom 10 to 7\"") != String::npos, "POST /api/profile saves it");
     r = ps.request(HTTP_POST, "/api/profile", {}, "{\"name\":\"Bad\",\"temperatureC\":93,\"steps\":[{\"pressureBar\":20,\"seconds\":5}]}");
@@ -160,11 +160,11 @@ int main() {
     for (long i = 0; i < 89000 && !reached; i++) { fakeNow()++; pinInputs()[pins::kDimmerSync] = (fakeNow() % 10 != 9) ? 0 : 1;
       scale::update(fakeNow()); pressure::update(shot::pressureReadable(), fakeNow()); shot::update(fakeNow()); reached = shot::state() == ShotState::kWeightReached; }
     CHECK(reached && scale::source() == ScaleSource::kPredict, "the shot stopped on predicted weight");
-    DynamicJsonDocument st(4096); deserializeJson(st, web_api::statusJson());
+    JsonDocument st; deserializeJson(st, web_api::statusJson());
     CHECK(st["predictAsk"]["pending"] == true && st["predictAsk"]["targetG"] == 36 && st["settings"]["predictTune"] == true, "tuning on: the status asks what the cup weighed");
     CHECK(ts.request(HTTP_POST, "/api/predict", {}, "{\"cupG\":80}").code == 400 && shot::tuneAskPending(), "more than 30 g off: refused, still asking");
     auto a = ts.request(HTTP_POST, "/api/predict", {}, "{\"cupG\":41}");
-    DynamicJsonDocument rep(256); deserializeJson(rep, a.body);
+    JsonDocument rep; deserializeJson(rep, a.body);
     CHECK(a.code == 200 && fabs((double)rep["trimG"] - 2.5) < 0.01 && fabs(settings::active().predictTrimG - 2.5f) < 0.01, "5 g over: half of it, +2.5 g, goes into the trim");
     CHECK(!shot::tuneAskPending() && ts.request(HTTP_POST, "/api/predict", {}, "{\"cupG\":41}").code == 409, "answered: not asked again");
     pinInputs()[pins::kDimmerSync] = 1; for (int i = 0; i < 300; i++) { fakeNow()++; shot::update(fakeNow()); }

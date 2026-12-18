@@ -30,7 +30,7 @@ HANDOVER.md         decisions, differences from the prototype, test results, ris
 
 The libraries are not in this repository, and are not shared as a zip (Skorch can't, 2026-12-10): builders install them manually (versions in README.md).
 
-Module map (details in HANDOVER.md): constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`, `predict` (predicted weight, V2.3.0), `flow_lab` (TEMPORARY: its measuring tools); `shot`, `profile`, `control`, `machine_status`; `network`, `wifi_mode` (its own Wi-Fi, V2.2.0), `web_server`, `web_api`, `web_files`; `memory_watch` (H7).
+Module map (details in HANDOVER.md): `loop_guard` (heater and pump off if the loop freezes, 2026-12-18), `own_network.h` (what the own network may not see); constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`, `predict` (predicted weight, V2.3.0), `flow_lab` (TEMPORARY: its measuring tools); `shot`, `profile`, `control`, `machine_status`; `network`, `wifi_mode` (its own Wi-Fi, V2.2.0), `web_server`, `web_api`, `web_files`; `memory_watch` (H7).
 
 ## Current status (be honest about this)
 
@@ -50,7 +50,7 @@ Module map (details in HANDOVER.md): constants (`pins.h`, `config.h`, `settings_
 4. **Only the standard `/api/...` addresses.** The version 1 addresses (`web_legacy.cpp`) were removed on 2026-12-02, once Skorch had checked the updated touchscreen. Do not bring them back. Old settings key names must still be read: Skorch chose to keep them for builders upgrading from version 1.
 5. **Naming standard.** Files `lower_snake_case`; types `PascalCase`; functions and variables `camelCase`; constants `kPascalCase`; units in names (`Ms`, `C`, `Bar`, `G`); one namespace per module; JSON names `camelCase`. Header comments say what a module does in plain English.
 6. **Surgical changes.** Small, one-purpose edits. Explain what you changed and why in plain English. Show test results, not just claims.
-7. **Do not use the 64-bit test host's results as proof for the ESP32 in memory-sensitive places** (JSON buffer sizes, stack sizes). The ESP32 is 32-bit. The device uses ArduinoJson 7.4.3, where the JSON capacity limits are not enforced; since 2026-12-16 the tests use the same 7.4.3 (the code keeps the version 6 style of call, so 6.21.5 still compiles it).
+7. **Do not use the 64-bit test host's results as proof for the ESP32 in memory-sensitive places** (JSON buffer sizes, stack sizes). The ESP32 is 32-bit. The device uses ArduinoJson 7.4.3, where the JSON capacity limits are not enforced; since 2026-12-16 the tests use the same 7.4.3, and since 2026-12-18 the code uses the version 7 style of call (`JsonDocument`, `doc["k"].to<JsonObject>()`), so ArduinoJson 6 no longer compiles it (0 warnings; Skorch, D-104 option A).
 8. **No secrets in the repository.** `config.json` on the card holds the Wi-Fi password in plain text (a decision, see HANDOVER.md). `.gitignore` blocks every `config.json` except the two placeholder templates (`sdcard/` and `builds/sdcard_ready/`). Never put real credentials in those.
 
 ## How to run the tests
@@ -61,7 +61,7 @@ Needs Linux (or WSL), g++, node, and ArduinoJson 7.4.3, the firmware's own versi
 ARDUINOJSON=/path/to/ArduinoJson/src bash tests/run_all.sh
 ```
 
-Expect `25 suites passed, 0 failed` (`profiles` added 2026-12-03, `memory_watch` 2026-12-04, `wifi_mode` 2026-12-09, `predicted_weight` and `flow_test_TEMPORARY` 2026-12-11; delete the second with `flow_lab`). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
+Expect `26 suites passed, 0 failed` (`loop_guard` added 2026-12-18, `profiles` added 2026-12-03, `memory_watch` 2026-12-04, `wifi_mode` 2026-12-09, `predicted_weight` and `flow_test_TEMPORARY` 2026-12-11; delete the second with `flow_lab`). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
 
 ## Open items
 

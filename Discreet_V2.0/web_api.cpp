@@ -101,7 +101,7 @@ void sendJson(WebServer& server, int code, const JsonDocument& doc) {
 }
 
 void sendError(WebServer& server, int code, const char* message) {
-  StaticJsonDocument<192> doc;
+  JsonDocument doc;
   doc["error"] = message;
   sendJson(server, code, doc);
 }
@@ -109,7 +109,7 @@ void sendError(WebServer& server, int code, const char* message) {
 void sendOk(WebServer& server) { server.send(200, "application/json", "{\"ok\":true}"); }
 
 // Reads the JSON body of a POST. False (and a 400 sent) if it is not a JSON object.
-bool readBody(WebServer& server, StaticJsonDocument<256>& doc) {
+bool readBody(WebServer& server, JsonDocument& doc) {
   const String body = server.arg("plain");
   if (deserializeJson(doc, body.c_str(), body.length()) || !doc.is<JsonObject>()) {
     sendError(server, 400, "Body must be a JSON object");
@@ -119,7 +119,7 @@ bool readBody(WebServer& server, StaticJsonDocument<256>& doc) {
 }
 
 void handleAdjust(WebServer& server) {
-  StaticJsonDocument<256> doc;
+  JsonDocument doc;
   if (!readBody(server, doc)) return;
   control::Parameter parameter;
   if (!doc["parameter"].is<const char*>() || !control::parseParameter(doc["parameter"].as<const char*>(), &parameter)) {
@@ -141,7 +141,7 @@ void handleAdjust(WebServer& server) {
 }
 
 void handleCommand(WebServer& server) {
-  StaticJsonDocument<256> doc;
+  JsonDocument doc;
   if (!readBody(server, doc)) return;
   control::Command command;
   if (!doc["command"].is<const char*>() || !control::parseCommand(doc["command"].as<const char*>(), &command)) {
@@ -164,7 +164,7 @@ void handleGetConfig(WebServer& server) {
     server.send(200, "application/json", buffer);
     return;
   }
-  DynamicJsonDocument doc(config::kConfigJsonBytes);
+  JsonDocument doc;
   deserializeJson(doc, buffer);
   doc[settings::kWifiPasswordKey] = "";
   doc["wifiPasswordHidden"] = true;
@@ -180,7 +180,7 @@ void handleGetConfig(WebServer& server) {
 void handleSaveConfig(WebServer& server) {
   String body = server.arg("plain");
   if (requestFromOwnNetwork(server)) {
-    DynamicJsonDocument doc(config::kConfigJsonBytes);
+    JsonDocument doc;
     if (!deserializeJson(doc, body) && doc.is<JsonObject>()) {
       bool changed = false;
       for (const char* key : {settings::kWifiPasswordKey, settings::kWifiPasswordLegacyKey}) {
@@ -192,7 +192,7 @@ void handleSaveConfig(WebServer& server) {
       if (changed) { body = ""; serializeJson(doc, body); }
     }
   }
-  StaticJsonDocument<96> reply;
+  JsonDocument reply;
   int code = 200;
   switch (settings::saveFromJson(body.c_str(), body.length())) {
     case SaveResult::kInvalidJson:       code = 400; reply["result"] = "invalidJson"; break;
@@ -209,26 +209,26 @@ void handleSaveConfig(WebServer& server) {
 // Saved in config.json like the Config page, then tried at once (wifi_mode.h). The reply has
 // "tryId"; /api/status "wifi" then says "trying", "joined" or "failed" for that try.
 void handleWifi(WebServer& server) {
-  StaticJsonDocument<256> doc;
+  JsonDocument doc;
   if (!readBody(server, doc)) return;
   const char* ssid = doc["ssid"] | "";
   const char* password = doc["password"] | "";
   const size_t ns = strlen(ssid), np = strlen(password);
   if (ns == 0 || ns > kWifiSsidMaxLen) { sendError(server, 400, "the Wi-Fi name must be 1 to 32 characters"); return; }
   if (np > kWifiPasswordMaxLen || (np > 0 && np < 8)) { sendError(server, 400, "the password must be 8 to 63 characters (or none)"); return; }
-  StaticJsonDocument<256> save;
+  JsonDocument save;
   save["wifiSsid"] = ssid;
   save["wifiPassword"] = password;
   char text[200];
   const size_t n = serializeJson(save, text, sizeof(text));
   if (settings::saveFromJson(text, n) == SaveResult::kInvalidJson) { sendError(server, 400, "could not save"); return; }
-  StaticJsonDocument<64> reply;
+  JsonDocument reply;
   reply["tryId"] = wifi_mode::tryNew();     // a card that could not be written still has them in force until power-off
   sendJson(server, 200, reply);
 }
 
 void handleCalibrate(WebServer& server) {
-  StaticJsonDocument<256> doc;
+  JsonDocument doc;
   if (!readBody(server, doc)) return;
   if (!doc["knownWeightG"].is<float>()) {
     sendError(server, 400, "knownWeightG must be a number");
@@ -246,7 +246,7 @@ void handleCalibrate(WebServer& server) {
 // from the weight it aimed for goes into the trim: 5 g over makes the prediction 2.5 g heavier,
 // so the next shot stops a little sooner.
 void handlePredict(WebServer& server) {
-  StaticJsonDocument<256> doc;
+  JsonDocument doc;
   if (!readBody(server, doc)) return;
   if (!shot::tuneAskPending()) { sendError(server, 409, "No predicted shot is waiting for its weight"); return; }
   if (doc["skip"] | false) { shot::clearTuneAsk(); sendOk(server); return; }
@@ -266,7 +266,7 @@ void handlePredict(WebServer& server) {
   const bool saved = settings::setPredictTrimG(static_cast<float>(newTrim));
   shot::clearTuneAsk();
   Serial.printf("[predict] cup %.1f g for %.1f g: trim %.1f -> %.1f g\n", cupG, shot::tuneAskTargetG(), oldTrim, newTrim);
-  StaticJsonDocument<128> reply;
+  JsonDocument reply;
   reply["trimG"] = newTrim;
   reply["changeG"] = newTrim - oldTrim;
   reply["saved"] = saved;
@@ -284,9 +284,9 @@ void collectProfileName(const char* name, size_t, void* context) {
 }
 
 void handleProfileList(WebServer& server) {
-  DynamicJsonDocument doc(4096);
+  JsonDocument doc;
   doc["selected"] = profile::activeName();
-  JsonArray names = doc.createNestedArray("profiles");
+  JsonArray names = doc["profiles"].to<JsonArray>();
   profile::forEach(collectProfileName, &names);
   sendJson(server, 200, doc);
 }
@@ -314,7 +314,7 @@ void handleProfileSave(WebServer& server) {
   const char* why = profile::save(body.c_str(), body.length(), name);
   if (why != nullptr) { sendError(server, 400, why); return; }
   if (strcmp(name, profile::activeName()) == 0) temperature::useBrewDefault();   // its temperature may have changed
-  StaticJsonDocument<128> reply;
+  JsonDocument reply;
   reply["ok"] = true;
   reply["name"] = name;
   sendJson(server, 200, reply);
@@ -330,7 +330,7 @@ void handleProfileDelete(WebServer& server) {
 
 void handleProfileSelect(WebServer& server) {
   if (shotRunning(server)) return;
-  StaticJsonDocument<256> doc;
+  JsonDocument doc;
   if (!readBody(server, doc)) return;
   if (!doc["name"].is<const char*>()) { sendError(server, 400, "name must be text (\"\" = Classic)"); return; }
   const char* why = profile::select(doc["name"].as<const char*>());
@@ -345,7 +345,7 @@ String statusJson() {
   MachineStatus s;
   machine_status::collect(s);
 
-  DynamicJsonDocument doc(2048);   // 1536 until V2.2.0 added "wifi" (ignored by ArduinoJson 7; only version 6 enforced it)
+  JsonDocument doc;   // ArduinoJson 7: grows as needed (version 6 had a fixed 2048 here)
   doc["temperatureC"]  = s.temperatureC;
   doc["targetTempC"]   = s.targetTempC;
   doc["heaterOn"]      = s.heaterOn;
@@ -367,11 +367,11 @@ String statusJson() {
   doc["predictedG"]    = s.predictedG;               // predicted weight (predict.h), whatever the source
   doc["pumpedG"]       = s.pumpedG;
   doc["predictReady"]  = s.predictReady;
-  JsonObject ask = doc.createNestedObject("predictAsk");   // tuning: ask what the cup weighed (POST /api/predict)
+  JsonObject ask = doc["predictAsk"].to<JsonObject>();   // tuning: ask what the cup weighed (POST /api/predict)
   ask["pending"] = shot::tuneAskPending();
   ask["targetG"] = shot::tuneAskTargetG();
 
-  JsonObject set = doc.createNestedObject("settings");
+  JsonObject set = doc["settings"].to<JsonObject>();
   set["pidKp"]          = s.settings.pidKp;
   set["pidKi"]          = s.settings.pidKi;
   set["pidKd"]          = s.settings.pidKd;
@@ -386,7 +386,7 @@ String statusJson() {
   set["predictTrimG"]   = s.settings.predictTrimG;
   set["predictTune"]    = s.settings.predictTune;
 
-  JsonObject live = doc.createNestedObject("live");
+  JsonObject live = doc["live"].to<JsonObject>();
   live["preinfusionS"]           = s.live.preinfusionS;
   live["bloomS"]                 = s.live.bloomS;
   live["extractionPressureBar"]  = s.live.extractionPressureBar;
@@ -395,7 +395,7 @@ String statusJson() {
   // Which Wi-Fi (wifi_mode.h): "home" (your Wi-Fi), "own" (its own network "Discreet Coffee"),
   // or "starting". ownReason: notSet, cantJoin or dropped. homeBack: your Wi-Fi is back, so ask
   // whether to switch (commands wifiUseHome and wifiStayOwn).
-  JsonObject wifi = doc.createNestedObject("wifi");
+  JsonObject wifi = doc["wifi"].to<JsonObject>();
   wifi["mode"]      = wifi_mode::modeName(wifi_mode::mode());
   wifi["ownReason"] = wifi_mode::reasonName(wifi_mode::ownReason());
   wifi["homeBack"]  = wifi_mode::homeBack();
@@ -406,14 +406,14 @@ String statusJson() {
   doc["firmware"] = config::kFirmwareVersion;
   doc["built"]    = __DATE__ " " __TIME__;      // when this firmware was compiled (the build is always a full one)
 
-  JsonObject mem = doc.createNestedObject("memory");   // bytes; lowest and spare are the worst since start-up
+  JsonObject mem = doc["memory"].to<JsonObject>();   // bytes; lowest and spare are the worst since start-up
   mem["freeBytes"]               = s.freeHeapBytes;
   mem["lowestFreeBytes"]         = s.lowestFreeHeapBytes;
   mem["loopStackSpareBytes"]     = s.loopStackSpareBytes;
   mem["scaleStackSpareBytes"]    = s.scaleStackSpareBytes;
   mem["loadCellStackSpareBytes"] = s.loadCellStackSpareBytes;
 
-  JsonObject prof = doc.createNestedObject("profile");
+  JsonObject prof = doc["profile"].to<JsonObject>();
   prof["name"]      = s.profileName;          // "" = Classic
   prof["step"]      = s.profileStep;          // during a profile shot, 1-based; 0 otherwise
   prof["steps"]     = s.profileStepCount;
@@ -427,11 +427,11 @@ String statusJson() {
 }
 
 String limitsJson() {
-  DynamicJsonDocument doc(4096);
-  JsonArray saved = doc.createNestedArray("settings");
+  JsonDocument doc;
+  JsonArray saved = doc["settings"].to<JsonArray>();
   for (uint8_t i = 0; i < settings::kSpecCount; i++) {
     const settings::Spec& spec = settings::kSpecs[i];
-    JsonObject o = saved.createNestedObject();
+    JsonObject o = saved.add<JsonObject>();
     o["key"] = spec.key;
     o["default"] = spec.defaultValue;
     o["min"] = spec.minValue;
@@ -439,26 +439,26 @@ String limitsJson() {
     o["allowZero"] = spec.allowZero;
     o["unit"] = spec.unit;
   }
-  JsonArray live = doc.createNestedArray("live");
+  JsonArray live = doc["live"].to<JsonArray>();
   for (uint8_t i = 0; i < settings::kLiveSpecCount; i++) {
     const settings::LiveSpec& spec = settings::kLiveSpecs[i];
-    JsonObject o = live.createNestedObject();
+    JsonObject o = live.add<JsonObject>();
     o["key"] = spec.key;
     o["default"] = spec.defaultValue;
     o["min"] = spec.minValue;
     o["max"] = spec.maxValue;
   }
-  JsonObject wifi = doc.createNestedObject("wifi");
+  JsonObject wifi = doc["wifi"].to<JsonObject>();
   wifi["ssidMaxLength"] = kWifiSsidMaxLen;
   wifi["passwordMaxLength"] = kWifiPasswordMaxLen;
 
   // the brew temperature +/- buttons (a nudge, as shown on the screen)
-  JsonObject adjust = doc.createNestedObject("brewTempAdjust");
+  JsonObject adjust = doc["brewTempAdjust"].to<JsonObject>();
   adjust["min"] = settings::kAdjustBrewTempMinC;
   adjust["max"] = settings::kAdjustBrewTempMaxC;
 
   // pressure profiles (profile.h). A profile's temperature uses brewTempC's limits.
-  JsonObject prof = doc.createNestedObject("profile");
+  JsonObject prof = doc["profile"].to<JsonObject>();
   prof["maxSteps"]    = config::kProfileMaxSteps;
   prof["minBar"]      = config::kProfileMinBar;
   prof["maxBar"]      = config::kProfileMaxBar;
@@ -467,7 +467,7 @@ String limitsJson() {
   prof["maxWeightG"]  = config::kProfileMaxWeightG;   // stop weight and "until weight"
   prof["nameMaxLength"] = kProfileNameMaxLen;
 
-  JsonObject cal = doc.createNestedObject("calibration");
+  JsonObject cal = doc["calibration"].to<JsonObject>();
   cal["minG"] = config::kCalibrationMinWeightG;
   cal["maxG"] = config::kCalibrationMaxWeightG;
   String out;
@@ -477,14 +477,14 @@ String limitsJson() {
 
 String alertsJson() {
   const uint32_t now = millis();
-  DynamicJsonDocument doc(4096);
+  JsonDocument doc;
   doc["lastId"] = faults::lastEventId();
 
-  JsonArray active = doc.createNestedArray("active");
+  JsonArray active = doc["active"].to<JsonArray>();
   for (uint8_t n = 1; n <= kHighestFaultCode; n++) {
     const FaultCode code = static_cast<FaultCode>(n);
     if (!faults::isActive(code)) continue;
-    JsonObject o = active.createNestedObject();
+    JsonObject o = active.add<JsonObject>();
     o["id"] = faults::raisedEventId(code);
     o["kind"] = "error";
     o["number"] = n;
@@ -497,10 +497,10 @@ String alertsJson() {
 
   AlertEvent events[config::kAlertHistoryLength];
   const uint8_t count = faults::recentEvents(events, config::kAlertHistoryLength);
-  JsonArray list = doc.createNestedArray("events");
+  JsonArray list = doc["events"].to<JsonArray>();
   for (uint8_t i = 0; i < count; i++) {
     const AlertEvent& e = events[i];
-    JsonObject o = list.createNestedObject();
+    JsonObject o = list.add<JsonObject>();
     o["id"] = e.id;
     o["kind"] = kindName(e.kind);
     o["number"] = e.number;
@@ -523,7 +523,7 @@ String calibrationJson() {
     case scale::CalibrationState::kDone:    state = "done"; break;
     case scale::CalibrationState::kFailed:  state = "failed"; break;
   }
-  StaticJsonDocument<256> doc;
+  JsonDocument doc;
   doc["state"] = state;
   doc["message"] = scale::calibrationMessage();
   doc["factor"] = scale::calibrationFactor();

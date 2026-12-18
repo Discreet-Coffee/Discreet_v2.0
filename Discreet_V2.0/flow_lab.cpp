@@ -318,15 +318,15 @@ void sendJson(int code, JsonDocument& doc) {
 }
 
 void sendError(int code, const char* message) {
-  StaticJsonDocument<192> doc;
+  JsonDocument doc;
   doc["error"] = message;
   sendJson(code, doc);
 }
 
 void handleGet() {
-  DynamicJsonDocument doc(8192);
+  JsonDocument doc;
   doc["firmware"] = config::kFirmwareVersion;
-  JsonObject flow = doc.createNestedObject("flow");
+  JsonObject flow = doc["flow"].to<JsonObject>();
   flow["armed"] = s_armed;
   flow["phase"] = phaseName(s_phase);
   flow["message"] = s_message;
@@ -335,12 +335,12 @@ void handleGet() {
   flow["power"] = s_power;
   flow["liveG"] = (s_phase == Phase::kPump || s_phase == Phase::kDrain) ? liveGrams() : 0.0f;
   flow["scale"] = scale::available();
-  JsonArray powers = flow.createNestedArray("powers");
+  JsonArray powers = flow["powers"].to<JsonArray>();
   for (uint8_t i = 0; i < s_powerCount; i++) powers.add(s_powers[i]);
-  JsonArray results = flow.createNestedArray("results");
+  JsonArray results = flow["results"].to<JsonArray>();
   for (uint8_t i = 0; i < s_resultCount; i++) {
     const FlowResult& r = s_results[i];
-    JsonObject o = results.createNestedObject();
+    JsonObject o = results.add<JsonObject>();
     o["power"] = r.power;
     o["pumpMs"] = r.pumpMs;
     o["grams"] = r.grams;
@@ -349,13 +349,13 @@ void handleGet() {
     o["scale"] = r.scale;
   }
 
-  JsonObject log = doc.createNestedObject("log");
+  JsonObject log = doc["log"].to<JsonObject>();
   log["on"] = s_logOn;
   log["logging"] = s_logging || s_finishing;
-  JsonArray shots = log.createNestedArray("shots");
+  JsonArray shots = log["shots"].to<JsonArray>();
   for (uint8_t i = 0; i < s_shotCount; i++) {
     const ShotSummary& s = s_shots[i];
-    JsonObject o = shots.createNestedObject();
+    JsonObject o = shots.add<JsonObject>();
     o["file"] = s.number;
     o["seconds"] = s.seconds;
     o["pumpedG"] = s.pumpedG;
@@ -365,7 +365,7 @@ void handleGet() {
     o["avgBar"] = s.avgBar;
   }
 
-  JsonObject live = doc.createNestedObject("live");
+  JsonObject live = doc["live"].to<JsonObject>();
   live["brewSwitchOn"] = shot::brewSwitchOn();
   live["pumpPower"] = pump::appliedPower();
   live["pressureBar"] = pressure::bar();
@@ -373,13 +373,13 @@ void handleGet() {
   live["pumpedG"] = predict::pumpedG();
   live["predictedG"] = predict::weightG();
 
-  JsonObject model = doc.createNestedObject("model");
+  JsonObject model = doc["model"].to<JsonObject>();
   model["ready"] = predict::ready();
   model["stallBar"] = config::kPredictStallBar;
   model["retainG"] = config::kPredictRetainG;
-  JsonArray table = model.createNestedArray("table");
+  JsonArray table = model["table"].to<JsonArray>();
   for (uint8_t i = 0; i < config::kPredictFlowTableRows; i++) {
-    JsonObject o = table.createNestedObject();
+    JsonObject o = table.add<JsonObject>();
     o["power"] = config::kPredictFlowTable[i].power;
     o["gPerS"] = config::kPredictFlowTable[i].gPerS;
   }
@@ -387,7 +387,7 @@ void handleGet() {
 }
 
 void handlePost() {
-  DynamicJsonDocument doc(1024);
+  JsonDocument doc;
   const String body = s_server->arg("plain");
   if (deserializeJson(doc, body.c_str(), body.length()) || !doc.is<JsonObject>()) { sendError(400, "Body must be a JSON object"); return; }
   const char* action = doc["action"] | "";

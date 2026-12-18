@@ -106,7 +106,7 @@ void listOne(const char* fileName, size_t sizeBytes, void* context) {
 
 // Saves the selected name as a setting ("" = Classic).
 bool rememberChoice(const char* name) {
-  DynamicJsonDocument doc(128);
+  JsonDocument doc;
   doc[settings::kProfileKey] = name;
   char json[96];
   const size_t n = serializeJson(doc, json, sizeof(json));
@@ -121,7 +121,7 @@ bool isValidName(const char* name) {
 }
 
 const char* parse(const char* json, size_t length, Profile& out) {
-  DynamicJsonDocument doc(config::kProfileJsonBytes);
+  JsonDocument doc;
   if (json == nullptr || deserializeJson(doc, json, length)) return fail("not valid JSON");
   if (!doc.is<JsonObject>()) return fail("not a JSON object");
 
@@ -159,15 +159,15 @@ const char* parse(const char* json, size_t length, Profile& out) {
 }
 
 size_t toJson(const Profile& p, char* out, size_t outSize) {
-  DynamicJsonDocument doc(config::kProfileJsonBytes);
+  JsonDocument doc;
   doc["name"] = p.name;
   doc["temperatureC"] = p.temperatureC;
   doc["stopAtWeightG"] = p.stopAtWeightG;
   doc["atWeight"] = p.rampDownAtWeight ? "rampDown" : "dump";
-  JsonArray steps = doc.createNestedArray("steps");
+  JsonArray steps = doc["steps"].to<JsonArray>();
   for (uint8_t i = 0; i < p.stepCount; i++) {
     const Step& s = p.steps[i];
-    JsonObject o = steps.createNestedObject();
+    JsonObject o = steps.add<JsonObject>();
     if (s.name[0]) o["name"] = s.name;
     if (s.pumpOff) {
       o["pump"] = "off";

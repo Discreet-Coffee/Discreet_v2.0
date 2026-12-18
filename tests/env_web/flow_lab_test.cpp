@@ -35,7 +35,7 @@ static void tick(bool brewOn) {
   scale::update(now); pressure::update(shot::pressureReadable(), now); shot::update(now); flow_lab::update(now);
 }
 static void run(long ms, bool brewOn) { for (long i = 0; i < ms; i++) tick(brewOn); }
-static DynamicJsonDocument status(WebServer& s) { DynamicJsonDocument d(16384); deserializeJson(d, s.request(HTTP_GET, "/api/flowtest").body); return d; }
+static JsonDocument status(WebServer& s) { JsonDocument d; deserializeJson(d, s.request(HTTP_GET, "/api/flowtest").body); return d; }
 
 int main() {
   char tmpl[] = "/tmp/flowlabXXXXXX"; fakeState().root = mkdtemp(tmpl);

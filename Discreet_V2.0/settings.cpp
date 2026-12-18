@@ -149,7 +149,7 @@ void applyDocument(const JsonDocument& doc, Settings& target, bool* fixed) {
 
 // True if the text is a JSON object holding at least one setting we know.
 bool isUsableSettingsText(const char* text, size_t length) {
-  DynamicJsonDocument doc(config::kConfigJsonBytes);
+  JsonDocument doc;
   if (deserializeJson(doc, text, length)) return false;
   if (!doc.is<JsonObject>()) return false;
   for (uint8_t i = 0; i < kSpecCount; i++) {
@@ -162,7 +162,7 @@ bool isUsableSettingsText(const char* text, size_t length) {
 //  JSON out, and the safe write to the card
 // ---------------------------------------------------------------------------
 size_t buildJson(const Settings& s, char* out, size_t outSize, bool legacyKeys) {
-  DynamicJsonDocument doc(config::kConfigJsonBytes);
+  JsonDocument doc;
   for (uint8_t i = 0; i < kSpecCount; i++) {
     const Spec& spec = kSpecs[i];
     const char* key = legacyKeys ? spec.legacyKey : spec.key;
@@ -208,7 +208,7 @@ LoadSource load() {
     char buffer[config::kConfigJsonBytes];
     uint8_t used = 0;
     if (storage::readFirstValid(paths, 3, isUsableSettingsText, buffer, sizeof(buffer), &used)) {
-      DynamicJsonDocument doc(config::kConfigJsonBytes);
+      JsonDocument doc;
       // Parse from a const pointer so the text is copied. Parsing a writable buffer would
       // change it in place, and the buffer is written back to the card below.
       deserializeJson(doc, static_cast<const char*>(buffer));
@@ -249,7 +249,7 @@ uint32_t            saveCount() { return s_saveCount; }
 //  Saving
 // ---------------------------------------------------------------------------
 SaveResult saveFromJson(const char* json, size_t length) {
-  DynamicJsonDocument doc(config::kConfigJsonBytes);
+  JsonDocument doc;
   if (json == nullptr || deserializeJson(doc, json, length) || !doc.is<JsonObject>()) {
     return SaveResult::kInvalidJson;
   }
