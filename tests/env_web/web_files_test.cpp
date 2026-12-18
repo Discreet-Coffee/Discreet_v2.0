@@ -70,6 +70,25 @@ int main() {
     web_files::setUploadStarting(nullptr);
     web_files::setUploadBlocker(nullptr); }
 
+
+  // S3 (Skorch, 2026-12-18): on the machine's own network (anyone nearby can join it) the card's
+  // settings files can't be listed, downloaded or deleted. On the home Wi-Fi nothing changes.
+  printf("Settings files on the machine's own network:\n");
+  { wipe(); put("/config.json", "{\"wifiPassword\":\"secret\"}"); put("/config.bak", "{}"); put("/CONFIG.TMP", "{}"); put("/a.js", "1");
+    fakeSoftApIp() = IPAddress(192, 168, 4, 1); fakeRequestLocalIp() = IPAddress(192, 168, 1, 22);
+    CHECK(server.request(HTTP_GET, "/config.json").code == 200 && server.request(HTTP_GET, "/api/files").body.find("config.json") != std::string::npos, "home Wi-Fi (own network also on): served and listed as before");
+    fakeRequestLocalIp() = IPAddress(192, 168, 4, 1);
+    auto r = server.request(HTTP_GET, "/config.json"); CHECK(r.code == 404 && r.body.find("secret") == std::string::npos, "own network: config.json not served");
+    CHECK(server.request(HTTP_GET, "/Config.JSON").code == 404 && server.request(HTTP_GET, "/config.bak").code == 404 && server.request(HTTP_GET, "/CONFIG.TMP").code == 404, "nor its backup and temporary copies, in any case");
+    CHECK(server.request(HTTP_GET, "/a.js").code == 200, "other files are served");
+    r = server.request(HTTP_GET, "/api/files"); DynamicJsonDocument doc(512);
+    CHECK(!deserializeJson(doc, r.body) && doc.size() == 1 && r.body.find("config") == std::string::npos, "the list leaves them out");
+    CHECK(server.request(HTTP_DELETE, "/api/files", {{"name", "config.json"}}).code == 400 && has("/config.json"), "can't be deleted");
+    CHECK(server.request(HTTP_DELETE, "/api/files", {{"name", "a.js"}}).code == 200, "other files can");
+    fakeRequestLocalIp() = IPAddress(192, 168, 1, 22);
+    CHECK(server.request(HTTP_GET, "/api/files").body.find("config.json") != std::string::npos, "back on the home Wi-Fi: listed again");
+    fakeSoftApIp() = IPAddress(); }
+
   system(("rm -rf " + fakeState().root).c_str());
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All web file checks passed\n", failures); return failures ? 1 : 0;
 }

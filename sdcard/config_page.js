@@ -32,6 +32,8 @@ async function loadConfig() {
   const config = await api.getConfig();
   $('wifiSsid').value = config.wifiSsid || '';
   $('wifiPassword').value = config.wifiPassword || '';
+  // On the machine's own network the saved password is not sent (anyone can join it): blank keeps it
+  $('wifiPassword').placeholder = config.wifiPasswordHidden ? 'Hidden on the machine\'s own Wi-Fi. Leave blank to keep it' : '';
   NUMBER_FIELDS.forEach((key) => { if (config[key] !== undefined) $(key).value = config[key]; });
   $('pidOnly').checked = !!config.pidOnly;
 }

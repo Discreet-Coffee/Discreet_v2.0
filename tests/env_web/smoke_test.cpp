@@ -72,7 +72,27 @@ int main(int argc, char** argv) {
     const char* nw = "{\"wifiSsid\":\"NewNet\",\"wifiPassword\":\"newpass123\"}"; settings::saveFromJson(nw, strlen(nw)); const int b1 = wifiBegins();
     wifi_mode::tryNew(); runLoop(500); CHECK(wifiBegins() == b1 + 1 && wifiApOn(), "the new Wi-Fi is tried straight away, own network still on");
     wifiUp() = true; runLoop(3000); CHECK(wifi_mode::tryState() == wifi_mode::TryState::kJoined && wifiApOn(), "joined; own network kept a little longer for the screen");
-    runLoop(16000); CHECK(!wifiApOn() && wifi_mode::mode() == wifi_mode::Mode::kHome && std::string(settings::active().wifiSsid) == "NewNet", "then closed: on the new Wi-Fi, saved in the settings"); }
+    runLoop(16000); CHECK(!wifiApOn() && wifi_mode::mode() == wifi_mode::Mode::kHome && std::string(settings::active().wifiSsid) == "NewNet", "then closed: on the new Wi-Fi, saved in the settings");
+    // S3 (Skorch, 2026-12-18): on the own network /api/config sends the home Wi-Fi password blank,
+    // and a blank one saved from there keeps it. On the home Wi-Fi nothing changes.
+    { WebServer web; web_api::registerRoutes(web);
+      fakeSoftApIp() = IPAddress(192, 168, 4, 1); fakeRequestLocalIp() = IPAddress(192, 168, 1, 22);
+      auto r = web.request(HTTP_GET, "/api/config");
+      CHECK(r.code == 200 && r.body.find("\"wifiPassword\":\"newpass123\"") != String::npos && r.body.find("Hidden") == String::npos, "home Wi-Fi: /api/config sends the password as before");
+      fakeRequestLocalIp() = IPAddress(192, 168, 4, 1);
+      r = web.request(HTTP_GET, "/api/config");
+      CHECK(r.code == 200 && r.body.find("newpass123") == String::npos && r.body.find("\"wifiPassword\":\"\"") != String::npos && r.body.find("\"wifiPasswordHidden\":true") != String::npos && r.body.find("\"wifiSsid\":\"NewNet\"") != String::npos, "own network: the password is sent blank (the name still shows)");
+      r = web.request(HTTP_POST, "/api/config", {}, "{\"wifiSsid\":\"NewNet\",\"wifiPassword\":\"\",\"pidKp\":81}");
+      CHECK(r.code == 200 && std::string(settings::active().wifiPassword) == "newpass123" && settings::active().pidKp == 81, "own network: saving with it blank keeps the password, the rest saves");
+      r = web.request(HTTP_POST, "/api/config", {}, "{\"password\":\"\"}");
+      CHECK(std::string(settings::active().wifiPassword) == "newpass123", "also under the old key name");
+      r = web.request(HTTP_POST, "/api/config", {}, "{\"wifiPassword\":\"typednew99\"}");
+      CHECK(std::string(settings::active().wifiPassword) == "typednew99", "own network: a password typed in is saved (setting up Wi-Fi still works)");
+      fakeRequestLocalIp() = IPAddress(192, 168, 1, 22);
+      r = web.request(HTTP_POST, "/api/config", {}, "{\"wifiPassword\":\"\"}");
+      CHECK(std::string(settings::active().wifiPassword).empty(), "home Wi-Fi: a blank password is saved blank, as before");
+      fakeSoftApIp() = IPAddress(); }
+  }
   }
   idx++; if (only == 0 || only == idx) {
   printf("Boot with a damaged settings file:\n");

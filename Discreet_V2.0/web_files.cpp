@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "config.h"
+#include "own_network.h"
 #include "storage.h"
 
 namespace web_files {
@@ -24,7 +25,8 @@ String nameFromPath(const String& path) {
 // ---- serving ----
 void streamFileOrError(WebServer& server, const String& path) {
   const String name = nameFromPath(path);
-  if (!storage::isSafeFileName(name.c_str())) {
+  if (!storage::isSafeFileName(name.c_str()) ||
+      (isSettingsFileName(name.c_str()) && requestFromOwnNetwork(server))) {   // S3: not on the own network
     server.send(404, "text/plain", "File Not Found");
     return;
   }
@@ -59,7 +61,10 @@ void appendJsonText(String& out, const char* text) {
   out += '"';
 }
 
+bool s_listHidesSettings = false;   // this listing is for the own network (S3): leave config.* out
+
 void collectEntry(const char* name, size_t sizeBytes, void* context) {
+  if (s_listHidesSettings && isSettingsFileName(name[0] == '/' ? name + 1 : name)) return;
   String& json = *static_cast<String*>(context);
   if (json.length() > 1) json += ",";
   json += "{\"name\":";
@@ -77,6 +82,7 @@ void handleList(WebServer& server) {
     return;
   }
   String json = "[";
+  s_listHidesSettings = requestFromOwnNetwork(server);
   storage::forEachFile(collectEntry, &json);
   json += "]";
   server.send(200, "application/json", json);
@@ -89,7 +95,8 @@ void handleDelete(WebServer& server) {
     return;
   }
   const String name = nameFromPath(server.arg("name"));
-  if (!storage::isSafeFileName(name.c_str())) {
+  if (!storage::isSafeFileName(name.c_str()) ||
+      (isSettingsFileName(name.c_str()) && requestFromOwnNetwork(server))) {   // S3: not on the own network
     server.send(400, "text/plain", "Invalid file name");
     return;
   }

@@ -2,6 +2,7 @@
 #pragma once
 #include <Arduino.h>
 #include <FS.h>
+#include <WiFi.h>
 #include <functional>
 #include <map>
 #include <string>
@@ -11,7 +12,9 @@ enum HTTPUploadStatus { UPLOAD_FILE_START, UPLOAD_FILE_WRITE, UPLOAD_FILE_END, U
 struct HTTPUpload { HTTPUploadStatus status; String filename; String name; String type; size_t totalSize; size_t currentSize; uint8_t buf[1436]; };
 struct FakeResponse { int code = 0; String type; String body; std::map<String, String> headers; bool dropped = false; };
 // The connection to the browser. stop() drops it, as on the ESP32.
-struct FakeClient { bool stopped = false; void stop() { stopped = true; } };
+// The address the request came in at (the own network's, or the home Wi-Fi's), set by a test
+inline IPAddress& fakeRequestLocalIp() { static IPAddress a(192, 168, 1, 22); return a; }
+struct FakeClient { bool stopped = false; void stop() { stopped = true; } IPAddress localIP() const { return fakeRequestLocalIp(); } };
 class WebServer {
  public:
   FakeClient& client() { return client_; }

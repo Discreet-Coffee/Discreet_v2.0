@@ -8,6 +8,7 @@
 #include "control.h"
 #include "faults.h"
 #include "machine_status.h"
+#include "own_network.h"
 #include "profile.h"
 #include "scale.h"
 #include "settings.h"
@@ -151,17 +152,46 @@ void handleCommand(WebServer& server) {
   sendOk(server);
 }
 
+// On the machine's own network (S3, own_network.h) the home Wi-Fi password is sent blank, with
+// "wifiPasswordHidden": true so the Config page can say so.
 void handleGetConfig(WebServer& server) {
   char buffer[config::kConfigJsonBytes];
   if (settings::toJson(buffer, sizeof(buffer), false) == 0) {
     sendError(server, 500, "Could not build the settings");
     return;
   }
-  server.send(200, "application/json", buffer);
+  if (!requestFromOwnNetwork(server)) {
+    server.send(200, "application/json", buffer);
+    return;
+  }
+  DynamicJsonDocument doc(config::kConfigJsonBytes);
+  deserializeJson(doc, buffer);
+  doc[settings::kWifiPasswordKey] = "";
+  doc["wifiPasswordHidden"] = true;
+  char hidden[config::kConfigJsonBytes];
+  if (serializeJson(doc, hidden, sizeof(hidden)) == 0 || doc.overflowed()) {
+    sendError(server, 500, "Could not build the settings");
+    return;
+  }
+  server.send(200, "application/json", hidden);
 }
 
+// On the own network the password was sent blank, so a blank one saved from there keeps the old one.
 void handleSaveConfig(WebServer& server) {
-  const String body = server.arg("plain");
+  String body = server.arg("plain");
+  if (requestFromOwnNetwork(server)) {
+    DynamicJsonDocument doc(config::kConfigJsonBytes);
+    if (!deserializeJson(doc, body) && doc.is<JsonObject>()) {
+      bool changed = false;
+      for (const char* key : {settings::kWifiPasswordKey, settings::kWifiPasswordLegacyKey}) {
+        if (doc[key].is<const char*>() && strlen(doc[key].as<const char*>()) == 0) {
+          doc.remove(key);
+          changed = true;
+        }
+      }
+      if (changed) { body = ""; serializeJson(doc, body); }
+    }
+  }
   StaticJsonDocument<96> reply;
   int code = 200;
   switch (settings::saveFromJson(body.c_str(), body.length())) {

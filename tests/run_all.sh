@@ -23,7 +23,7 @@ b shot -I$M -I$D $M/shot_test.cpp $D/shot.cpp $D/scale.cpp $D/predict.cpp $D/pum
 b control -I$M -I$D $M/control_test.cpp $D/control.cpp $D/wifi_mode.cpp $D/pump.cpp $D/temperature.cpp $D/scale.cpp $D/predict.cpp $D/shot.cpp $D/valve.cpp $D/pressure.cpp $M/fakes_scale.cpp $M/settings_fake.cpp $M/profile_fake.cpp && suite control "$OUT/control"
 b storage -I$S -I$D $S/storage_test.cpp $D/storage.cpp && suite storage_power_cut "$OUT/storage"
 b settings -I$S -I$AJ -I$D $S/settings_test.cpp $D/settings.cpp $D/storage.cpp && suite settings "$OUT/settings"
-b web_files -I$W -I$AJ -I$D $W/web_files_test.cpp $D/web_files.cpp $D/storage.cpp && suite web_files "$OUT/web_files"
+b web_files -I$W -I$M -I$AJ -I$D $W/web_files_test.cpp $D/web_files.cpp $D/storage.cpp && suite web_files "$OUT/web_files"
 b memory_watch -I$M -I$D $M/memory_watch_test.cpp $D/memory_watch.cpp $M/fakes_scale.cpp $M/settings_fake.cpp && suite memory_watch "$OUT/memory_watch"
 b wifi_mode -I$M -I$D $M/wifi_mode_test.cpp $D/wifi_mode.cpp && suite wifi_mode "$OUT/wifi_mode"
 b profile -I$W -I$AJ -I$D $W/profile_test.cpp $D/profile.cpp $D/storage.cpp $D/settings.cpp && suite profiles "$OUT/profile"
