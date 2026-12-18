@@ -23,6 +23,9 @@ void begin();                       // after settings::load()
 // the very start of setup() so the pin is never left floating, and when a Wi-Fi
 // update or a file upload starts (the main loop stops while either runs).
 void heaterOff();
+// For the loop guard (loop_guard.h), from its own task: the relay off, nothing else changed,
+// so the loop sets it again at its next PID step once it carries on.
+void heaterOffNow();
 void update(uint32_t nowMs);        // every pass of the main loop
 
 double displayC();

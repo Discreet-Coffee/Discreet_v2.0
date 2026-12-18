@@ -31,6 +31,9 @@ void presetPowerFor(double targetBar);
 // Dimmer to zero, keeping the stored power (used when a Wi-Fi update starts).
 // The Pause and Resume commands were removed on 2026-12-03 (nothing sent them).
 void pause();
+// For the loop guard (loop_guard.h), from its own task: the dimmer off, nothing else changed,
+// so a shot that carries on sets the power again on its next pass.
+void offNow();
 
 uint8_t power();            // the stored power (the regulator works from this)
 uint8_t appliedPower();     // what the pump is actually being driven at now: 0 when stopped,

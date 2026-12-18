@@ -23,6 +23,7 @@
 #include "config.h"
 #include "faults.h"
 #include "flow_lab.h"
+#include "loop_guard.h"
 #include "memory_watch.h"
 #include "network.h"
 #include "pressure.h"
@@ -102,10 +103,12 @@ void setup() {
   scale::begin();
 
   delay(config::kReadyDelayMs);             // pause before anything starts happening
+  loop_guard::begin();                      // from now on: heater and pump off if the loop ever freezes
 }
 
 void loop() {
   const uint32_t now = millis();
+  loop_guard::alive(now);                   // tells the guard this pass happened (loop_guard.h)
 
   network::update();
   web_server::handleClient();

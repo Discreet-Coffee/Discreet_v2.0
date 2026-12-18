@@ -125,6 +125,8 @@ void readAndControl(uint32_t nowMs) {
 
 }  // namespace
 
+void heaterOffNow() { digitalWrite(pins::kHeaterSsr, LOW); }
+
 void heaterOff() {
   digitalWrite(pins::kHeaterSsr, LOW);   // off level first ...
   pinMode(pins::kHeaterSsr, OUTPUT);     // ... then drive it

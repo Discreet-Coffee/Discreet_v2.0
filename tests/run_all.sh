@@ -14,6 +14,7 @@ b buzzer -I$M -I$D $M/buzzer_test.cpp $D/buzzer.cpp && suite buzzer "$OUT/buzzer
 b faults -I$M -I$D $M/faults_test.cpp $D/faults.cpp $D/buzzer.cpp && suite faults "$OUT/faults"
 b hw -I$M -I$D $M/hw_test.cpp $D/valve.cpp $D/pump.cpp $D/pressure.cpp $D/faults.cpp $D/buzzer.cpp && suite valve_pump_pressure "$OUT/hw"
 b temperature -I$M -I$D $M/temperature_test.cpp $D/temperature.cpp $D/faults.cpp $D/buzzer.cpp $M/settings_fake.cpp $M/profile_fake.cpp && suite temperature "$OUT/temperature"
+b loop_guard -I$M -I$D $M/loop_guard_test.cpp $D/loop_guard.cpp $D/temperature.cpp $D/pump.cpp $D/faults.cpp $D/buzzer.cpp $M/settings_fake.cpp $M/profile_fake.cpp && suite loop_guard "$OUT/loop_guard"
 b scale -I$M -I$D $M/scale_test.cpp $D/scale.cpp $D/predict.cpp $M/fakes_scale.cpp $M/settings_fake.cpp && suite scale "$OUT/scale"
 b predict -I$M -I$D $M/predict_test.cpp $D/predict.cpp $D/scale.cpp $M/fakes_scale.cpp $M/settings_fake.cpp && suite predicted_weight "$OUT/predict"
 b load_cell -I$M -I$D $M/load_cell_test.cpp $D/load_cell.cpp $M/settings_fake.cpp && suite load_cell "$OUT/load_cell"
@@ -28,7 +29,7 @@ b wifi_mode -I$M -I$D $M/wifi_mode_test.cpp $D/wifi_mode.cpp && suite wifi_mode 
 b profile -I$W -I$AJ -I$D $W/profile_test.cpp $D/profile.cpp $D/storage.cpp $D/settings.cpp && suite profiles "$OUT/profile"
 b web_api -I$W -I$M -I$AJ -I$D $W/web_api_test.cpp $D/web_api.cpp $D/profile.cpp $D/storage.cpp $D/control.cpp $D/wifi_mode.cpp $D/machine_status.cpp $D/memory_watch.cpp $D/temperature.cpp $D/pressure.cpp $D/pump.cpp $D/shot.cpp $D/valve.cpp $D/scale.cpp $D/predict.cpp $M/fakes_scale.cpp $M/settings_fake.cpp && suite web_api "$OUT/web_api"
 b flow_lab -I$W -I$M -I$AJ -I$D $W/flow_lab_test.cpp $D/flow_lab.cpp $D/predict.cpp $D/storage.cpp $D/pressure.cpp $D/pump.cpp $D/shot.cpp $D/valve.cpp $D/scale.cpp $M/fakes_scale.cpp $M/settings_fake.cpp $M/profile_fake.cpp && suite flow_test_TEMPORARY "$OUT/flow_lab"
-b smoke -I$W -I$M -I$AJ -I$D $W/smoke_test.cpp $D/buzzer.cpp $D/faults.cpp $D/load_cell.cpp $D/ble_scale.cpp $D/network.cpp $D/pressure.cpp $D/pump.cpp $D/scale.cpp $D/settings.cpp $D/shot.cpp $D/storage.cpp $D/temperature.cpp $D/valve.cpp $D/web_server.cpp $D/web_api.cpp $D/web_files.cpp $D/control.cpp $D/wifi_mode.cpp $D/machine_status.cpp $D/memory_watch.cpp $D/profile.cpp $D/predict.cpp $D/flow_lab.cpp
+b smoke -I$W -I$M -I$AJ -I$D $W/smoke_test.cpp $D/buzzer.cpp $D/faults.cpp $D/load_cell.cpp $D/ble_scale.cpp $D/network.cpp $D/pressure.cpp $D/pump.cpp $D/scale.cpp $D/settings.cpp $D/shot.cpp $D/storage.cpp $D/temperature.cpp $D/valve.cpp $D/web_server.cpp $D/web_api.cpp $D/web_files.cpp $D/control.cpp $D/wifi_mode.cpp $D/machine_status.cpp $D/memory_watch.cpp $D/profile.cpp $D/predict.cpp $D/flow_lab.cpp $D/loop_guard.cpp
 for n in 1 2 3 4 5 6; do suite "whole_firmware_scenario_$n" "$OUT/smoke" $n; done
 b dump_json -I$W -I$M -I$AJ -I$D $W/dump_json.cpp $D/web_api.cpp $D/profile.cpp $D/storage.cpp $D/control.cpp $D/wifi_mode.cpp $D/machine_status.cpp $D/memory_watch.cpp $D/temperature.cpp $D/pressure.cpp $D/pump.cpp $D/shot.cpp $D/valve.cpp $D/scale.cpp $D/predict.cpp $M/fakes_scale.cpp $M/settings_fake.cpp && (cd "$OUT" && ./dump_json && cp status.json limits.json "$W/")
 suite web_page_scripts bash -c "cd '$W' && node js_test.js"

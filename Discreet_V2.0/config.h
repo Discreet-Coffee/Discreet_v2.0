@@ -51,6 +51,14 @@ constexpr uint32_t kBrewSwitchOffMinMs    = 10;     // NEW. TUNE
 // second). Useful for comparing with the prototype. 0 = never.
 constexpr uint32_t kLoopRateReportMs      = 0;      // TUNE. Off (Skorch, 2026-12-01). 10000 = every 10 s
 
+// The loop guard (loop_guard.h, Skorch 2026-12-18, audit S1): if the main loop has not finished a
+// pass for this long, a separate task switches the heater and the pump off until it carries on.
+constexpr uint32_t kLoopStallMs           = 1000;   // TUNE
+constexpr uint32_t kLoopGuardCheckMs      = 100;    // the guard looks this often
+constexpr uint32_t kLoopGuardStackBytes   = 2048;
+constexpr uint8_t  kLoopGuardCore         = 1;      // the loop's core, where the dimmer's interrupt runs
+constexpr uint8_t  kLoopGuardPriority     = 2;      // above the loop (1), so a loop that spins still lets it run
+
 // ---------------------------------------------------------------------------
 //  3. Temperature and heater
 // ---------------------------------------------------------------------------
