@@ -76,6 +76,8 @@ int main() {
       int lines = 0; for (char c : f) if (c == '\n') lines++;
       CHECK(f.find("power,pumpSeconds,grams,gPerS,avgBar,maxBar,weighedBy") != std::string::npos && f.find("\n150,10.00,") != std::string::npos &&
             f.find("\n255,10.00,") != std::string::npos && lines == 5, "each result is on the card in flowtest.csv as it happens (a heading, the columns, 3 powers)"); }
+    { bool pumped = false; for (long ms = 0; ms < 120000; ms++) { tick(true); if (DimHistory::last() > 0) pumped = true; }
+      CHECK(!pumped && !faults::isActive(FaultCode::kMaxShotTime), "the brew switch left on 2 minutes after All done: pump held off, no E8 (bench 2026-12-18)"); }
     run(300, false); CHECK(!shot::brewSwitchOn(), "brew switch off"); }
 
   printf("A sweep longer than 90 s is not stopped by the shot limit:\n");

@@ -186,10 +186,12 @@ void runFlush(uint32_t nowMs) {
 }
 
 // A test run (flow_lab.h): the test drives the pump. E2 and the test's own time limit stop it.
+// Once the test has finished, the pump is held off and the limit no longer applies (shot.h).
 void runTest(uint32_t nowMs) {
   s_elapsedMs = nowMs - s_clockStartMs;
   s_seconds = s_elapsedMs / 1000;
   if (faults::isActive(FaultCode::kPressureSensor)) abortShot(FaultCode::kPressureSensor, nowMs);
+  else if (s_testRunner->finished && s_testRunner->finished()) pump::stop();
   else if (s_elapsedMs >= s_testMaxMs)             abortShot(FaultCode::kMaxShotTime, nowMs);
   else                                              s_testRunner->run(nowMs);
 }

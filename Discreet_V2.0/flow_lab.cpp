@@ -197,7 +197,9 @@ void end() {
   s_phase = Phase::kIdle;
 }
 
-const shot::TestRunner kRunner = {wants, start, run, end, plannedMs};
+bool finished() { return s_phase == Phase::kDone; }   // all done: the shot code holds the pump off
+
+const shot::TestRunner kRunner = {wants, start, run, end, plannedMs, finished};
 
 const char* phaseName(Phase p) {
   switch (p) {

@@ -53,13 +53,16 @@ bool flushMode();
 // hold, profile, weight stop or E1; E2 still stops it), and end() when the brew switch
 // goes off, after which the pump is stopped. The 90 s limit (E8) is replaced by the
 // test's own limit, maxMs(): a sweep of several powers runs longer than a shot, with the
-// pump resting between powers. nullptr = none.
+// pump resting between powers. Once finished() is true (the test has nothing left to run) the
+// pump is held off and that limit no longer applies, so a brew switch left on after "All done"
+// does not end in E8 (seen on the bench 2026-12-18). nullptr = none.
 struct TestRunner {
   bool (*wants)();
   void (*start)(uint32_t nowMs);
   void (*run)(uint32_t nowMs);
   void (*end)();
   uint32_t (*maxMs)();
+  bool (*finished)();
 };
 void setTestRunner(const TestRunner* runner);
 bool testRunning();
