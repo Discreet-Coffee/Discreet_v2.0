@@ -186,13 +186,14 @@ window.addEventListener('load', () => alertsView.start());
 //   - your Wi-Fi is back: an amber box asks whether to switch back. SWITCH BACK closes
 //     "Discreet Coffee" (command wifiUseHome); STAY keeps it (wifiStayOwn)
 // ============================================================================
+// S2 (Skorch, 2026-12-18): the own network keeps its public default password; each message warns.
 const wifiView = (() => {
   const POLL_MS = 3000;
   const STORE_KEY = 'discreetWifiOk';
   const TEXT = {
-    notSet: ['Running its own Wi-Fi', 'No Wi-Fi is set up on the machine, so it runs its own network, Discreet Coffee (password discreetcoffee). Everything works on it. To use your home Wi-Fi, put its name and password on the Config page, save, and restart the machine.'],
-    cantJoin: ['Could not join your Wi-Fi', 'The machine could not join your Wi-Fi, so it started its own network, Discreet Coffee (password discreetcoffee). Everything works on it. It keeps trying your Wi-Fi. If it never joins, check the name and password on the Config page.'],
-    dropped: ['Your Wi-Fi dropped', 'The machine lost your Wi-Fi, so it started its own network, Discreet Coffee (password discreetcoffee). Everything works on it. It keeps trying your Wi-Fi and will ask before switching back.'],
+    notSet: ['Running its own Wi-Fi', 'No Wi-Fi is set up on the machine, so it runs its own network, Discreet Coffee (password discreetcoffee). Everything works on it. Warning: that password is the public default, so anyone nearby can join it (your home Wi-Fi password stays hidden there). To use your home Wi-Fi, put its name and password on the Config page, save, and restart the machine.'],
+    cantJoin: ['Could not join your Wi-Fi', 'The machine could not join your Wi-Fi, so it started its own network, Discreet Coffee (password discreetcoffee). Everything works on it. Warning: that password is the public default, so anyone nearby can join it (your home Wi-Fi password stays hidden there). It keeps trying your Wi-Fi. If it never joins, check the name and password on the Config page.'],
+    dropped: ['Your Wi-Fi dropped', 'The machine lost your Wi-Fi, so it started its own network, Discreet Coffee (password discreetcoffee). Everything works on it. Warning: that password is the public default, so anyone nearby can join it (your home Wi-Fi password stays hidden there). It keeps trying your Wi-Fi and will ask before switching back.'],
   };
   let box, title, advice, ok, yes, no, shown = '';
 
