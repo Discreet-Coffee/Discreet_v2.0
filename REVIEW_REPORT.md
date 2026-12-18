@@ -522,6 +522,10 @@ None of these were changed. Each needs your decision, and most need a test on th
 - *Recommendation:* **B**, or A if you want the smallest change. Either needs a test on the
   machine: Wi-Fi updates, big uploads, a Bluetooth scale connecting, and page loads on weak Wi-Fi.
 
+- **Decided (Skorch, 2026-12-18): B, the guard task.** Built in `accd76f`: `loop_guard` (heater relay
+  and pump off after 1 s with no pass of the loop, kept off while it is stuck, no restart). Host
+  suite `loop_guard`. Not yet tested on the machine (Wi-Fi update, big upload, scale connecting).
+
 **S2. The Wi-Fi update password is public (MN-01).**
 - *Today:* the update password `discreet` is in the public repo (your 2026-12-01 decision was
   "Leave"). That was before V2.2.0, when the machine started running its own open-password
@@ -532,6 +536,11 @@ None of these were changed. Each needs your decision, and most need a test on th
   - B. Accept updates only on your home Wi-Fi, never on the machine's own network.
   - C. Accept updates only for 10 minutes after a button press on the screen or web page.
 - *Recommendation:* **B** now (small), then A.
+
+- **Decided (Skorch, 2026-12-18): none of these.** Both passwords stay as they are (a forgotten
+  per-machine password would mean reflashing by cable). Instead every own-network message (web
+  page `5b05adc`, screen `9f25036`) warns that its password is the public default. **The risk
+  stays:** anyone who joins "Discreet Coffee" while it runs can still send an update.
 
 **S3. The home Wi-Fi password can be read (MN-02).** This is not about the heater, but it is
 your password.
@@ -544,6 +553,11 @@ your password.
   - Change the old Settings page so it does not send the password back.
 
   The screen is not affected: it never reads it.
+
+- **Decided (Skorch, 2026-12-18): only on the machine's own network** (on the home Wi-Fi it doesn't
+  matter). Built in `524f033`: there `/api/config` sends the password blank (a blank save keeps
+  it) and `config.json`, `.bak`, `.tmp` are not served, listed or deletable. The Config page
+  says so. (The old Settings page this mentions was removed on 2026-12-02.)
 
 **S4. Flush mode has no time limit (MC-04).** Left on, the pump runs as long as the brew switch is
 on, also with an empty tank. Recommendation: a cap (for example 60 s), then stop with an
@@ -615,9 +629,10 @@ In order of value. None of these were done tonight. The safety items are in sect
 (S2), and the Wi-Fi password exposure (S3). Each is small to build once you choose.
 
 **Quick wins (small, safe, each about 5 to 20 lines):**
-1. **ArduinoJson spelling (D-104, option A).** If no builder still uses ArduinoJson 6, rename the
+1. **ArduinoJson spelling (D-104, option A). Done 2026-12-18 (`2bc6ff8`, Skorch: "go to 7 and see what breaks"): 0 warnings.** If no builder still uses ArduinoJson 6, rename the
    60 old-style calls. It is the same code on the device (the fingerprint build can prove it),
-   and the warnings go from 60 to 0.
+   and the warnings go from 60 to 0. (Not fingerprinted in the end: the build came out 496 bytes
+   bigger, so it is not byte-identical; the 26 host suites all pass on 7.4.3.)
 2. **MN-07:** refuse settings and Wi-Fi saves during a shot (409, as profiles already do).
 3. **MN-09 / MC-07:** saving Wi-Fi details should not end steam mode. Use a setter that saves
    without counting as a settings save, as `setWeightOn` does.
