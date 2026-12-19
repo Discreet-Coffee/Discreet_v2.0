@@ -258,6 +258,7 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
 
 **Heater** (talked through 2026-12-19, nothing built)
 26. **Proportional heater control, to test later** (Skorch, 2026-12-19). Idea from a fellow builder's version 1 changes: a 2 s window, the heater on for the PID's share of it (0 to 100%, 20 ms steps = 1%), instead of fully on at output 127 and above. Skorch sees a very steady temperature at idle, but the heater switches on and off during a shot, where the PID output is hovering around 127. Downsides: the PID gains (set for the 127 switch) will need re-tuning hot, the heater switches up to every 2 s (possible light flicker), the heater light blinks. About 30 lines in `temperature.cpp`; E3, E6, E7, updates, uploads and the loop guard must still cut it at once, mid-window. The section 4 decision ("No") stands until Skorch tests it.
+27. **Shelved ideas from the same builder's list** (2026-12-19, nothing built; ask Skorch before any): (a) average the last 4 thermocouple readings (the MAX6675 steps in 0.25 C); (b) a pressure offset setting (bar taken off every reading, not below 0): less needed, as V2 shows no pressure without AC at the dimmer; (c) pin the Wi-Fi update callback port (espota) so one firewall rule covers it; (d) PID autotune, only after item 26; (e) browser caching of the SD card's JS/CSS (24 h), careful: an uploaded page could stay stale.
 
 **Sharing**
 11. ~~A "V2 is here" link on the old Discreet repository's README.~~ Done 2026-12-04, with the website link.
