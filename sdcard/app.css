@@ -132,6 +132,11 @@ canvas.chart { display: block; width: 100%; max-width: 100%; height: 190px; marg
 .steps-list { font-size: 13px; line-height: 1.7; margin: 0; padding-left: 0; list-style: none; }
 .footer-line { color: var(--dim); font-size: 12px; text-align: center; padding: 4px 8px; word-break: break-word; white-space: pre-line; }
 a.link-btn { text-decoration: none; }
+/* Tuning, PID and Advanced (2026-12-20): the same tiles as the screen */
+.spacer { display: none; }
+.nav-tile .nav-what { margin: 18px 0 14px; }
+.cal-tile .info-line { white-space: pre-line; }
+.cal-tile .small:empty { display: none; }
 
 /* ---- Profiles ---- */
 .plist { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
@@ -283,7 +288,7 @@ body.wide .ctitle { font-size: 15px; font-weight: 500; }
 body.wide .card { padding: 12px 16px; }
 body.wide .btn { font-size: 18px; font-weight: 600; }
 body.wide .footer-line { position: absolute; left: 16px; top: 506px; width: 500px; text-align: left; font-size: 14px; padding: 0; }
-body.wide #tunInfo { top: 497px; }   /* the tuning page sits 9px lower; keeps both lines on the page */
+body.wide .cfg-info { top: 497px; }   /* under the tiles; keeps both lines on the page */
 
 /* ---- Brew: three dials on top; graph, timer and buttons below ---- */
 body.wide #page-brew .grid2 { display: block; }
@@ -311,12 +316,19 @@ body.wide .b-btns .big-btn { min-height: 66px; font-size: 26px; }
 body.wide .b-btns .btns2 { gap: 8px; }
 body.wide .b-btns .btns2 .btn { min-height: 52px; }
 
-/* ---- Controls and Tuning: 4 x 2 tiles; Defaults: the same grid ---- */
-body.wide #ctlGrid, body.wide #tunGrid {
+/* ---- Controls, Tuning, PID and Advanced: 4 x 2 tiles ---- */
+body.wide #ctlGrid, body.wide .cfg-grid {
   display: grid; grid-template-columns: repeat(4, 242px); grid-auto-rows: 244px;
   column-gap: 11px; row-gap: 8px; padding: 8px;
 }
-body.wide #tunGrid { grid-auto-rows: 232px; row-gap: 12px; }
+body.wide .cfg-grid { grid-auto-rows: 232px; row-gap: 12px; }
+body.wide .spacer { display: block; visibility: hidden; }
+body.wide .nav-tile .nav-what { flex: 1; display: flex; align-items: center; justify-content: center; margin: 0; font-size: 17px; }
+body.wide .nav-tile .big-btn, body.wide .nav-tile .btns2 .btn { min-height: 80px; }
+body.wide .cal-tile { gap: 6px; }
+body.wide .cal-tile .info-line { font-size: 13px; line-height: 18px; }
+body.wide .cal-tile .btns2 { margin-top: auto; grid-template-columns: 90px 1fr; gap: 8px; }
+body.wide .cal-tile .btn { min-height: 52px; font-size: 16px; }
 body.wide .tile { display: flex; flex-direction: column; padding: 12px 14px; }
 body.wide .tile .btns2 { margin-top: auto; gap: 14px; }
 body.wide .tile .btn.pm { min-height: 56px; font-size: 32px; font-weight: 500; }
@@ -326,33 +338,14 @@ body.wide .ring.small-ring .big { font-size: 36px; }
 body.wide .tile .dname { white-space: normal; font-size: 20px; margin-top: 8px; }
 body.wide .tile > .btn:last-child { margin-top: auto; }
 body.wide .mode-word { margin: 30px 0 4px; }
-body.wide .back-btn { display: none; }
-body.wide #tunGrid .save-card { grid-column: auto; }
-
-body.wide #page-defaults {
-  display: grid; grid-template-columns: repeat(4, 242px); grid-template-rows: 232px 232px 1fr;
-  column-gap: 11px; row-gap: 12px; padding: 8px;
-}
-body.wide #defGrid { display: contents; }
-body.wide .d-cal { grid-row: 2; grid-column: 1 / 3; }
-body.wide .d-cal .btns2 { margin-top: auto; grid-template-columns: 150px 200px; gap: 12px; }
-body.wide .d-cal .info-line { font-size: 14px; }
-body.wide #defGrid .dark-tile { grid-row: 2; grid-column: 3; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; }
+body.wide .cfg-grid .save-card { grid-column: auto; }
+body.wide .dark-tile { grid-column: auto; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; }
 body.wide .dark-tile .dark-sub { flex: 0; text-align: center; margin: 64px 0 0; font-size: 18px; }
 body.wide .dark-tile .switch { margin: auto auto 16px; width: 110px; height: 56px; }
 body.wide .dark-tile .switch span { border-radius: 28px; }
 body.wide .dark-tile .switch span::before { width: 48px; height: 48px; }
 body.wide .dark-tile .switch input:checked + span::before { transform: translateX(54px); }
-body.wide #defGrid .save-card { grid-row: 2; grid-column: 4; }
 body.wide .save-card .big-btn { min-height: 80px; }
-body.wide .d-wifi {
-  grid-row: 3; grid-column: 3 / 5; flex-direction: row; justify-content: flex-end; align-items: center;
-  padding: 0; background: none; border: 0; box-shadow: none;
-}
-body.wide .d-wifi .ctitle, body.wide .d-wifi .sub { display: none; }
-body.wide .d-wifi .btns3 { grid-template-columns: 110px 110px 110px; }
-body.wide .d-wifi .btn { min-height: 32px; font-size: 14px; border-radius: 12px; }
-body.wide #defInfo { position: static; grid-row: 3; grid-column: 1 / 3; align-self: center; }
 
 /* ---- Profiles: the list on the left, the chosen profile on the right ---- */
 body.wide #page-profiles .card { position: absolute; display: flex; flex-direction: column; }

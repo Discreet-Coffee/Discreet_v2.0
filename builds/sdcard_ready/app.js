@@ -4,14 +4,16 @@
 // Two layouts, chosen by the window's shape (fitLayout): a phone layout for
 // narrow or upright windows, and the touchscreen's own 1024 x 600 layout,
 // scaled to fit, for wide landscape windows (computers, tablets held sideways).
-// Light or dark colours, chosen on the Defaults page and kept by this browser.
+// Light or dark colours, chosen on the Tuning page and kept by this browser.
 //
 //   Brew      pressure gauge, weight, temperature, shot timer, live graph, and
 //             PROFILES / BREW / STEAM / TARE / FLUSH
 //   Controls  + and - tiles for the Classic shot settings (greyed out, except
 //             brew temperature, while a pressure profile is in use)
-//   Defaults  saved brew and steam temperature and brew weight, scale
-//             calibration, and the way into Tuning (PID, offsets, graph time)
+//   Tuning    saved brew and steam temperature and brew weight, SAVE; the ways into
+//             PID (Kp, Ki, Kd, PID only) and ADVANCED (offsets, graph time, scale
+//             calibration, the OPV check, brew by weight); Wi-Fi and files; dark mode.
+//             The same pages as the touchscreen (2026-12-20), each with BACK
 //   Profiles  the pressure profiles on the machine, and the profile editor
 //
 // It reads /api/status 4 times a second (as the screen does), and only while
@@ -92,7 +94,7 @@ const discreet = (() => {
     return { text: d.source === 1 ? 'BLE SCALE' : d.source === 2 ? 'LOAD CELL' : d.source === 3 ? 'PREDICT' : 'SCALE', colour: 'green' };
   }
 
-  // the line at the bottom of Defaults and Tuning: the machine's version, then its memory
+  // the line at the bottom of Tuning, PID and Advanced: the machine's version, then its memory
   // readings (lowest and spare are the worst since the machine started)
   function versionLine(d) {
     let t = 'Machine' + (d && d.firmware ? ' ' + d.firmware : '');
@@ -330,7 +332,8 @@ const discreet = (() => {
   }
 
   // ======================================================== pages and tabs ====
-  const TAB_OF = { brew: 'brew', controls: 'controls', defaults: 'defaults', tuning: 'defaults', profiles: 'profiles', editor: 'profiles' };
+  const TAB_OF = { brew: 'brew', controls: 'controls', tuning: 'tuning', pid: 'tuning', advanced: 'tuning', profiles: 'profiles', editor: 'profiles' };
+  const CFG_PAGES = ['tuning', 'pid', 'advanced'];
   function showPage(p, fromHistory) {
     if (!$('page-' + p)) p = 'brew';
     page = p;
@@ -338,7 +341,7 @@ const discreet = (() => {
     document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === TAB_OF[p]));
     if (!fromHistory && location.hash !== '#' + p) history.pushState(null, '', '#' + p);
     window.scrollTo(0, 0);
-    if ((p === 'defaults' || p === 'tuning') && !cfg.dirty) loadConfig();
+    if (CFG_PAGES.includes(p) && !cfg.dirty) loadConfig();
     if (p === 'profiles') profilesOnShow();
     if (p === 'brew') drawChart();
   }
@@ -571,8 +574,8 @@ const discreet = (() => {
     setProfilesButton($('btnProfiles2'));
   }
 
-  // ================================================== Defaults and Tuning ====
-  // The saved settings these two pages edit (nine, plus the PID ONLY and TUNE PREDICT switches). Save writes them all at once.
+  // ============================================ Tuning, PID and Advanced ====
+  // The saved settings these three pages edit (nine, plus the PID ONLY and TUNE PREDICT switches). Save writes them all at once.
   const FIELDS = {
     brewTempC:     { title: 'BREW TEMP °C', step: 1, dec: 0, colour: 'red' },
     steamTempC:    { title: 'STEAM TEMP °C', step: 1, dec: 0, colour: 'red' },
@@ -587,7 +590,7 @@ const discreet = (() => {
   const cfg = { loaded: false, dirty: false, v: {}, saveStage: 0, saveStageAt: 0, saving: false };
   const fieldTiles = {};
   const saveCards = [];
-  let graphTile = null, pidSwitch = null, tuneSwitch = null;
+  let graphTile = null, pidSwitch = null, tuneSwitch = null, trimLine = null, calStatusEl = null;
 
   function fieldStep(key, dir) {
     if (!cfg.loaded) return;
@@ -607,6 +610,7 @@ const discreet = (() => {
     });
     if (pidSwitch) pidSwitch.checked = !!cfg.v.pidOnly;
     if (tuneSwitch) tuneSwitch.checked = !!cfg.v.predictTune;
+    if (trimLine) setText(trimLine, cfg.loaded ? 'trim learnt: ' + (cfg.v.predictTrimG > 0 ? '+' : '') + Number(cfg.v.predictTrimG).toFixed(1) + ' g' : '');
   }
 
   function saveCard(grid) {
@@ -622,15 +626,52 @@ const discreet = (() => {
   function setSave(text, colour) { saveCards.forEach((s) => { s.save.textContent = text; s.save.className = 'btn big-btn ' + colour; }); }
   function setSaveState(text) { saveCards.forEach((s) => setText(s.state, text)); }
 
+  // A tile that opens another page (or a link): a title, a line saying what is there, one button.
+  function navTile(grid, title, what, label, go, href) {
+    const c = el('div', 'card tile nav-tile', grid);
+    el('div', 'ctitle', c, title);
+    el('div', 'sub center nav-what', c, what);
+    const b = el(href ? 'a' : 'button', 'btn blue big-btn' + (href ? ' link-btn' : ''), c, label);
+    if (href) b.href = href; else { b.type = 'button'; b.dataset.go = go; }
+    return c;
+  }
+  function backTile(grid) {
+    const c = el('div', 'card tile nav-tile', grid);
+    el('div', 'ctitle', c, 'BACK');
+    const b = el('button', 'btn big-btn', c, '‹  TUNING'); b.type = 'button'; b.dataset.go = 'tuning';
+  }
+  function spacer(grid) { el('div', 'tile spacer', grid); }     // an empty slot in the screen's layout
+  function switchTile(grid, title, what, key) {
+    const c = el('div', 'card tile', grid);
+    el('div', 'ctitle', c, title);
+    el('div', 'sub center', c, what).style.margin = '28px 0 10px';
+    const lab = el('label', 'switch', c);
+    const sw = el('input', '', lab); sw.type = 'checkbox';
+    el('span', '', lab);
+    sw.addEventListener('change', () => { if (!cfg.loaded) { sw.checked = !!cfg.v[key]; return; } cfg.v[key] = sw.checked; markDirty(); });
+    return sw;
+  }
+
+  // TUNING:    Brew temp - Steam temp - Brew weight    - Save
+  //            PID >     - ADVANCED > - Wi-Fi + files  - Dark mode
+  // PID:       Kp        - Ki         - Kd             - Save
+  //            PID only  -            -                - BACK
+  // ADVANCED:  Temp offset - Weight offset - Graph time - Save
+  //            Scale       - OPV           - Brew by weight - BACK
   function buildDefaults() {
-    const dg = $('defGrid'), tg = $('tunGrid');
-    ['brewTempC', 'steamTempC', 'targetWeightG'].forEach((k) => { fieldTiles[k] = dialTile(dg, FIELDS[k].title, FIELDS[k].colour, (dir) => fieldStep(k, dir), 120); });
-    const tc = el('div', 'card tile stack', dg);
-    el('div', 'ctitle', tc, 'TUNING');
-    el('div', 'sub center', tc, 'PID, offsets, graph time').style.margin = '22px 0';
-    const ob = el('button', 'btn blue big-btn', tc, 'OPEN TUNING'); ob.type = 'button'; ob.dataset.go = 'tuning';
+    const tg = $('tunGrid'), pg = $('pidGrid'), ag = $('advGrid');
+    ['brewTempC', 'steamTempC', 'targetWeightG'].forEach((k) => { fieldTiles[k] = dialTile(tg, FIELDS[k].title, FIELDS[k].colour, (dir) => fieldStep(k, dir), 120); });
+    saveCard(tg);
+    navTile(tg, 'PID', 'Kp, Ki, Kd and PID only mode', 'PID', 'pid');
+    navTile(tg, 'ADVANCED', 'Offsets, scale, OPV and brew by weight', 'ADVANCED', 'advanced');
+    const wf = el('div', 'card tile nav-tile', tg);
+    el('div', 'ctitle', wf, 'WI-FI AND FILES');
+    el('div', 'sub center nav-what', wf, 'The machine\'s Wi-Fi, and the files on its SD card');
+    const wb = el('div', 'btns2', wf);
+    const w1 = el('a', 'btn blue link-btn', wb, 'WI-FI'); w1.href = '/config.html';
+    const w2 = el('a', 'btn link-btn', wb, 'FILES'); w2.href = '/upload.html';
     // dark mode: this browser only (the machine and the touchscreen are not changed)
-    const dk = el('div', 'card tile dark-tile', dg);
+    const dk = el('div', 'card tile dark-tile', tg);
     el('div', 'ctitle', dk, 'DARK MODE');
     el('div', 'sub center dark-sub', dk, 'this browser only');
     const dl = el('label', 'switch', dk);
@@ -638,33 +679,44 @@ const discreet = (() => {
     el('span', '', dl);
     dsw.checked = document.documentElement.classList.contains('dark');
     dsw.addEventListener('change', () => setDark(dsw.checked));
-    saveCard(dg);
 
-    ['pidKp', 'pidKi', 'pidKd'].forEach((k) => { fieldTiles[k] = dialTile(tg, FIELDS[k].title, FIELDS[k].colour, (dir) => fieldStep(k, dir), 120); });
-    const sc = el('div', 'card tile', tg);
-    el('div', 'ctitle', sc, 'PID ONLY');
-    el('div', 'sub center', sc, 'PIDonly setting').style.margin = '40px 0 10px';
-    const lab = el('label', 'switch', sc);
-    pidSwitch = el('input', '', lab); pidSwitch.type = 'checkbox';
-    el('span', '', lab);
-    pidSwitch.addEventListener('change', () => { if (!cfg.loaded) { pidSwitch.checked = !!cfg.v.pidOnly; return; } cfg.v.pidOnly = pidSwitch.checked; markDirty(); });
-    ['tempOffsetC', 'weightOffsetG'].forEach((k) => { fieldTiles[k] = dialTile(tg, FIELDS[k].title, FIELDS[k].colour, (dir) => fieldStep(k, dir), 120); });
-    // predicted weight tuning (V2.3.0): ask after each predicted shot, and the trim it has learnt
-    const pt = el('div', 'card tile', tg);
-    el('div', 'ctitle', pt, 'TUNE PREDICT');
-    el('div', 'sub center', pt, 'ask what the cup weighed after each predicted shot').style.margin = '24px 0 10px';
-    const plab = el('label', 'switch', pt);
-    tuneSwitch = el('input', '', plab); tuneSwitch.type = 'checkbox';
-    el('span', '', plab);
-    tuneSwitch.addEventListener('change', () => { if (!cfg.loaded) { tuneSwitch.checked = !!cfg.v.predictTune; return; } cfg.v.predictTune = tuneSwitch.checked; markDirty(); });
-    fieldTiles.predictTrimG = dialTile(tg, FIELDS.predictTrimG.title, FIELDS.predictTrimG.colour, (dir) => fieldStep('predictTrimG', dir), 120);
-    graphTile = dialTile(tg, 'GRAPH TIME sec', 'teal', (dir) => {
+    ['pidKp', 'pidKi', 'pidKd'].forEach((k) => { fieldTiles[k] = dialTile(pg, FIELDS[k].title, FIELDS[k].colour, (dir) => fieldStep(k, dir), 120); });
+    saveCard(pg);
+    pidSwitch = switchTile(pg, 'PID ONLY', 'PID only mode', 'pidOnly');
+    spacer(pg); spacer(pg);
+    backTile(pg);
+
+    ['tempOffsetC', 'weightOffsetG'].forEach((k) => { fieldTiles[k] = dialTile(ag, FIELDS[k].title, FIELDS[k].colour, (dir) => fieldStep(k, dir), 120); });
+    graphTile = dialTile(ag, 'GRAPH TIME sec', 'teal', (dir) => {
       graphSecs = clamp(graphSecs + dir * GRAPH.step, GRAPH.min, GRAPH.max);
       try { localStorage.setItem(GRAPH.key, String(graphSecs)); } catch (e) { /* not kept */ }
       resetSeries();
       refreshGraphTile();
     }, 150);
-    saveCard(tg);
+    saveCard(ag);
+    // scale calibration (load cell): tare, put 400 g on, calibrate (the handlers are set in start())
+    const cal = el('div', 'card tile stack cal-tile', ag);
+    el('div', 'ctitle', cal, 'SCALE (load cell)');
+    el('div', 'info-line', cal, '1  Empty it: TARE\n2  400 g on it (a mug of water), wait 3 s: CALIBRATE');
+    calStatusEl = el('div', 'small', cal, '');
+    const cb = el('div', 'btns2', cal);
+    const ct = el('button', 'btn blue', cb, 'TARE'); ct.type = 'button';
+    ct.addEventListener('click', () => { command('tare'); calSay('Tared. Now put exactly 400 g on the scale.'); });
+    const cg = el('button', 'btn green', cb, 'CALIBRATE'); cg.type = 'button';
+    cg.addEventListener('click', calibrate);
+    navTile(ag, 'PRESSURE / OPV', 'Checks the pressure sensor against your OPV, or finds your OPV', 'TEST OPV', null, '/opv.html');
+    // brew by weight: ask the cup weight after a predicted shot (saved with SAVE), the trim it has
+    // learnt, and CALIBRATE (the flow test page, still being made)
+    const bw = el('div', 'card tile', ag);
+    el('div', 'ctitle', bw, 'BREW BY WEIGHT');
+    el('div', 'sub center', bw, 'ask the cup weight after a predicted shot').style.margin = '6px 0 0';
+    const plab = el('label', 'switch', bw);
+    tuneSwitch = el('input', '', plab); tuneSwitch.type = 'checkbox';
+    el('span', '', plab);
+    tuneSwitch.addEventListener('change', () => { if (!cfg.loaded) { tuneSwitch.checked = !!cfg.v.predictTune; return; } cfg.v.predictTune = tuneSwitch.checked; markDirty(); });
+    trimLine = el('div', 'sub small center', bw, '');
+    const bc = el('a', 'btn link-btn', bw, 'CALIBRATE'); bc.href = '/flowtest.html';
+    backTile(ag);
     refreshGraphTile();
     refreshFields();
   }
@@ -727,13 +779,12 @@ const discreet = (() => {
     if (!cfg.loaded) t = 'Loading configuration from the machine...';
     else if (cfg.dirty) t = 'Unsaved changes - press SAVE to write them to the machine.';
     else t = versionLine(d);
-    setText($('defInfo'), t);
-    setText($('tunInfo'), t);
+    ['tunInfo', 'pidInfo', 'advInfo'].forEach((id) => setText($(id), t));
   }
 
   // ---- scale calibration (load cell): tare, put 400 g on, calibrate ----
   const CAL_WEIGHT_G = 400;
-  function calSay(text, colour) { setText($('calStatus'), text); $('calStatus').style.color = colour ? css(colour) : ''; }
+  function calSay(text, colour) { setText(calStatusEl, text); calStatusEl.style.color = colour ? css(colour) : ''; }
   async function calibrate() {
     calSay('Calibrating... keep the scale still');
     try { await api.calibrate(CAL_WEIGHT_G); } catch (e) { calSay('Not calibrated: ' + e.message, 'red'); return; }
@@ -1084,7 +1135,7 @@ const discreet = (() => {
     wasShot = shotActive;
     if (Date.now() - lastSample >= SAMPLE_MS) { lastSample = Date.now(); sample(shotActive); }
     flushTick();
-    if (page === 'defaults' || page === 'tuning') refreshInfo();
+    if (CFG_PAGES.includes(page)) refreshInfo();
   }
 
   // ================================================================ start ====
@@ -1119,8 +1170,6 @@ const discreet = (() => {
     $('tuneCup').addEventListener('input', tuneShowDiff);
     $('tuneSave').addEventListener('click', () => tuneSend(false));
     $('tuneSkip').addEventListener('click', () => tuneSend(true));
-    $('calTare').addEventListener('click', () => { command('tare'); calSay('Tared. Now put exactly 400 g on the scale.'); });
-    $('calGo').addEventListener('click', calibrate);
 
     $('pNew').addEventListener('click', () => { const p = template(3); p.name = 'New profile'; editorOpen(p, true); });
     $('pTpl').addEventListener('click', () => $('tplOv').classList.remove('hidden'));

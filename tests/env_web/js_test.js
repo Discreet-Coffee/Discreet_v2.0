@@ -84,7 +84,7 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     const ids = [...js.matchAll(/\$\('([A-Za-z0-9_-]+)'\)/g)].map((m) => m[1]);
     const missing = [...new Set(ids)].filter((id) => !made.includes(id) && !html.includes('id="' + id + '"'));
     check(ids.length > 50 && missing.length === 0, 'every id the page code uses is in index.html: missing ' + missing.join(', '));
-    ['brew', 'controls', 'defaults', 'tuning', 'profiles', 'editor'].forEach((p) => check(html.includes('id="page-' + p + '"'), 'page ' + p + ' is there'));
+    ['brew', 'controls', 'tuning', 'pid', 'advanced', 'profiles', 'editor'].forEach((p) => check(html.includes('id="page-' + p + '"'), 'page ' + p + ' is there'));
     check(html.includes('id="alertStrip"') && /<script src="alerts\.js"/.test(html) && /<script src="api\.js"/.test(html), 'the page loads api.js and alerts.js'); }
   // ---- alerts (alerts.js): E10 has CONTINUE WITH SHOT, and closes by itself ----
   { const all = [];
