@@ -10,6 +10,8 @@
   const MIN = 6, MAX = 12, STEP = 0.5;      // Skorch: 12 bar is the highest OPV fitted
   let opv = 12, known = true, rows = [], busy = false, last = null;
   let nextStep = null;                 // the result card's button: { label, go }
+  let noteText = '', noteUntil = 0;     // a note of the page's own over the machine's message, for 4 s
+  const note = (t) => { noteText = t; noteUntil = Date.now() + 4000; $('status').textContent = t; };
 
   const call = async (method, body, query) => {
     const r = await fetch('/api/opvcheck' + (query || ''), method === 'GET' ? {} :
@@ -25,9 +27,12 @@
   function setKnown(k) {
     known = k;
     $('known').classList.toggle('sel', k); $('unsure').classList.toggle('sel', !k);
-    $('opvRow').classList.toggle('hidden', !k); $('findHint').classList.toggle('hidden', k);
+    $('opvRow').classList.toggle('hidden', !k); $('stepOpv').classList.toggle('hidden', !k); $('findHint').classList.toggle('hidden', k);
+    $('stepsMore').start = k ? 4 : 3; $('stepsEnd').start = k ? 5 : 4;
+    $('stepEnd').textContent = k ? 'It stops 1 bar past your OPV, beeps twice and asks if water came out.'
+                                 : 'Tap WATER the moment water drips from the OPV\'s pipe. It lights up after the flush.';
   }
-  const useAsOpv = (bar) => ({ label: 'USE ' + f1(bar) + ' BAR AS MY OPV', go: () => { setKnown(true); setOpv(bar); $('status').textContent = 'Brew switch off, then START to check it'; } });
+  const useAsOpv = (bar) => ({ label: 'USE ' + f1(bar) + ' BAR AS MY OPV', go: () => { setKnown(true); setOpv(bar); note('Brew switch off, then START to check it'); } });
 
   // The result, and the next step (a button), from the last check and its answer.
   function result(j) {
@@ -59,7 +64,7 @@
       }
       return yes ? { html: '<b class="ok">Water between ' + f1(j.opvBar + 1) + ' and ' + t + ' bar.</b> The sensor reads about 1 bar high, or your OPV is set a little higher than ' + o + ' bar.' }
                  : { html: '<b class="bad">No water even at ' + t + ' bar.</b> Are you sure your OPV is ' + o + ' bar? Try NOT SURE to find it.',
-                     next: { label: 'NOT SURE: FIND MY OPV', go: () => { setKnown(false); $('status').textContent = 'Brew switch off, then START'; } } };
+                     next: { label: 'NOT SURE: FIND MY OPV', go: () => { setKnown(false); note('Brew switch off, then START'); } } };
     }
     return { html: '' };
   }
@@ -95,13 +100,19 @@
     if (j.rowCount < rows.length) rows = [];                 // a new run
     rows = rows.concat(j.rows || []);
     const running = ['flush', 'dump', 'settle', 'climb'].includes(j.phase);
-    $('status').textContent = j.message || (j.armed ? '' : 'Blind basket in, then START');
+    $('status').textContent = Date.now() < noteUntil ? noteText
+      : j.armed ? 'Now turn the brew switch on, and leave it on' : (j.phase !== 'idle' && j.message) || '';
     $('now').textContent = 'Brew switch ' + (j.brewSwitchOn ? 'on' : 'off') + (running ? '   ' + j.pressureBar.toFixed(1) + ' bar' : '');
     const asking = (j.phase === 'hold' || j.phase === 'done') && (j.result === 'target' || j.result === 'notReached');
     $('ask').classList.toggle('hidden', !asking || !j.known || j.answer > 0);
-    $('water').classList.toggle('hidden', j.known || j.phase !== 'climb');
+    // not sure: WATER is there from the start, greyed until the pump starts climbing after the flush
+    const w = $('water');
+    w.disabled = j.known || j.phase !== 'climb';
+    w.textContent = w.disabled && running ? 'WAIT...' : 'WATER';
+    w.classList.toggle('blue', !w.disabled);
     const r = result(j);
     $('resultCard').classList.toggle('hidden', !r.html);
+    $('water').classList.toggle('hidden', known || (asking && j.known) || !!r.html);
     $('result').innerHTML = r.html;
     nextStep = r.next || null;
     $('next').classList.toggle('hidden', !nextStep);
@@ -119,7 +130,7 @@
   }
 
   async function act(body) {
-    try { await call('POST', body); } catch (e) { $('status').textContent = 'Not done: ' + e.message; return; }
+    try { await call('POST', body); } catch (e) { note('Not done: ' + e.message); return; }
     refresh();
   }
 
@@ -128,12 +139,13 @@
   $('minus').addEventListener('click', () => setOpv(opv - STEP));
   $('plus').addEventListener('click', () => setOpv(opv + STEP));
   $('start').addEventListener('click', () => { rows = []; act(known ? { action: 'start', opvBar: opv, known, aboveBar: 1 } : { action: 'start', known }); });
-  $('water').addEventListener('click', () => { $('water').classList.add('hidden'); act({ action: 'water' }); });
+  $('water').addEventListener('click', () => { $('water').disabled = true; act({ action: 'water' }); });
   $('stop').addEventListener('click', () => act({ action: 'stop' }));
   $('yes').addEventListener('click', () => act({ action: 'answer', water: true }));
   $('no').addEventListener('click', () => act({ action: 'answer', water: false }));
   $('next').addEventListener('click', () => { if (nextStep) nextStep.go(); });
 
+  setKnown(true);
   // Start from the last check's settings, if there was one.
   busy = true;
   call('GET', null, '?from=0').then((j) => { setOpv(Math.min(MAX, j.opvBar || 12)); setKnown(j.known !== false); show(j); })

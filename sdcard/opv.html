@@ -21,6 +21,9 @@
     #chart { width: 100%; height: auto; display: block; }
     .status { font-size: 15px; font-weight: 700; text-align: center; min-height: 1.2em; }
     .result { font-size: 15px; line-height: 1.5; }
+    .steps { margin: 0; padding-left: 22px; font-size: 15px; line-height: 1.45; }
+    .steps li { margin: 2px 0; } .steps .warn { color: var(--amber); font-weight: 700; }
+    #water:disabled { background: var(--btn); color: var(--dim); }
     .result b.ok { color: var(--green); } .result b.bad { color: var(--red); }
   </style>
 </head>
@@ -38,19 +41,41 @@
         <button class="btn sel" id="known" type="button">I KNOW MY OPV</button>
         <button class="btn" id="unsure" type="button">NOT SURE</button>
       </div>
+      <!-- the steps, top to bottom (Skorch, 2026-12-20) -->
+      <ol class="steps">
+        <li class="warn">Lift the OPV's pipe in the water tank above the water line, so you can see the water.</li>
+        <li>Put the blind basket in.</li>
+        <li id="stepOpv">Set your OPV:</li>
+      </ol>
       <div class="opv-row" id="opvRow">
         <button class="btn pm" id="minus" type="button">-</button>
         <div class="opv-val"><span id="opv">12</span> <small>bar</small></div>
         <button class="btn pm" id="plus" type="button">+</button>
       </div>
-      <div class="sub small center hidden" id="findHint">We'll find it. Tap <b>WATER</b> the moment water drips from the OPV's pipe.</div>
-      <div class="sub small center"><b>Lift the OPV's pipe in the water tank above the water line</b>, so you can see the water come out.</div>
+      <div class="sub center hidden" id="findHint">No need to set it: we'll find it.</div>
+      <ol class="steps" id="stepsMore" start="4">
+        <li>Tap START, then turn the brew switch on.</li>
+      </ol>
       <div class="btns2">
         <button class="btn green big-btn" id="start" type="button">START</button>
         <button class="btn outline-red big-btn" id="stop" type="button">STOP</button>
       </div>
-      <button class="btn blue hidden" id="water" type="button" style="min-height:90px;font-size:26px">WATER</button>
+      <ol class="steps" id="stepsEnd" start="5">
+        <li id="stepEnd"></li>
+      </ol>
       <div class="status" id="status"></div>
+      <button class="btn hidden" id="water" type="button" style="min-height:90px;font-size:26px" disabled>WATER</button>
+      <div class="stack hidden" id="ask">
+        <div class="ctitle center">DID YOU SEE WATER FROM THE OPV?</div>
+        <div class="btns2">
+          <button class="btn green big-btn" id="yes" type="button">YES</button>
+          <button class="btn red big-btn" id="no" type="button">NO</button>
+        </div>
+      </div>
+      <div class="stack hidden" id="resultCard">
+        <div class="result" id="result"></div>
+        <button class="btn blue big-btn hidden" id="next" type="button"></button>
+      </div>
     </div>
 
     <div class="card stack">
@@ -58,21 +83,8 @@
       <div class="sub small" id="now"></div>
     </div>
 
-    <div class="card stack hidden" id="ask">
-      <div class="ctitle">DID YOU SEE WATER FROM THE OPV?</div>
-      <div class="btns2">
-        <button class="btn green big-btn" id="yes" type="button">YES</button>
-        <button class="btn red big-btn" id="no" type="button">NO</button>
-      </div>
-    </div>
-
-    <div class="card stack hidden" id="resultCard">
-      <div class="result" id="result"></div>
-      <button class="btn blue big-btn hidden" id="next" type="button"></button>
-    </div>
-
-    <div class="sub small">Blind basket in. START fills the OPV's pipe (pump flat out for 5 s), lets the pressure
-      out, then climbs: to 1 bar past your OPV, or with NOT SURE until you tap WATER (14 bar at most).
+    <div class="sub small">START fills the OPV's pipe (pump flat out for 5 s), lets the pressure out, then
+      climbs: to 1 bar past your OPV, or with NOT SURE until you tap WATER (14 bar at most).
       Needs the valve relay (version 2 board).</div>
   </main>
 </body>
