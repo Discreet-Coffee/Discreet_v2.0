@@ -40,8 +40,8 @@
   <ol>
     <li><b>Blind basket</b> in the portafilter, locked in. Watch the OPV's outlet (the pipe back to the tank).</li>
     <li>Choose a power (120 is gentle) and tap <b>ARM OPV TEST</b>. Then turn the <b>brew switch on and leave it on</b>.</li>
-    <li><b>One beep</b> = the sensor reads its top (12 bar). The pump carries on until the rise says 13 bar (at most 1.5 s), then <b>two beeps</b> and it stops.
-        If the pressure goes flat before that, it stops there (two beeps).</li>
+    <li><b>One beep</b> = the sensor reads its top (12 bar). The pump carries on 10 s more. <b>Two beeps</b> = about 13 bar, going by the rise so far.
+        <b>Three beeps</b> = the pump has stopped (also if the pressure goes flat first, or after 30 s). The pressure error (E2) is off during the test.</li>
     <li>Tap <b>WATER SEEN</b> the moment water comes from the OPV. If none came, tap <b>NO WATER</b>.</li>
     <li>Leave the brew switch on 20 s more (it watches if the pressure holds), then off. Saved as <code>opvtest_N.csv</code>.</li>
   </ol>

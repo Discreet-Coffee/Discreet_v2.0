@@ -17,6 +17,7 @@ uint32_t s_lastReadMs = 0;       // when the shown pressure was last read (only 
 uint32_t s_stuckSinceMs = 0;      // 0 = not stuck
 uint32_t s_okSinceMs = 0;         // 0 = not counting
 bool     s_stuck = false;
+bool     s_stuckCheck = true;      // false only during the OPV test (setStuckCheck)
 
 // E2: during a shot, the reading pinned at the top of the scale for too long.
 // The brew solenoid dumps the boiler pressure to almost 0 when a shot starts, so
@@ -55,6 +56,7 @@ void stopWatching() {
 
 void begin() {
   s_bar = 0;
+  s_stuckCheck = true;
   s_lastReadMs = 0;
   stopWatching();
 }
@@ -71,12 +73,17 @@ void update(bool readable, uint32_t nowMs) {
   if (nowMs - s_lastReadMs >= config::kPressureIntervalMs) {
     s_lastReadMs = nowMs;
     s_raw = analogRead(pins::kPressureSensor);
-    watchSensor(s_raw, nowMs);
+    if (s_stuckCheck) watchSensor(s_raw, nowMs);
     s_bar = s_raw * (config::kPressureFullScaleBar / config::kAdcMaxCount);
     s_bar = round(s_bar * 100) / 100.0;          // two decimals
   }
 }
 
 double bar() { return s_bar; }
+
+void setStuckCheck(bool on) {
+  if (!on) stopWatching();
+  s_stuckCheck = on;
+}
 
 }  // namespace pressure

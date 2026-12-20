@@ -31,11 +31,12 @@
 //  3. OPV TEST (2026-12-20): what the pressure sensor reads when the over-pressure valve
 //     (12 bar) opens. A blind basket, the pump at one power (default 120), the pressure
 //     read 20 times a second. The pump stops when the pressure goes flat with the pump on
-//     (the OPV opened below the sensor's top), or, once the sensor reads its top (one beep),
-//     when the rise so far says 13 bar is reached (at most 1.5 s on, before E2), or after
-//     20 s; two beeps. The page's WATER SEEN button times the OPV opening. The readings go
+//     (the OPV opened below the sensor's top), or 10 s after the sensor reads its top (one
+//     beep; two beeps when the rise so far says 13 bar), or after 30 s; three beeps when it
+//     stops. E2 is not watched during the run (Skorch: the reading sits at its top on purpose);
+//     it is back on when the brew switch goes off. The page's WATER SEEN button times the OPV opening. The readings go
 //     on for 20 s with the pump off, then /opvtest_N.csv is written (and again on brew
-//     switch off). One run per ARM. E2 still applies.
+//     switch off). One run per ARM.
 //
 //  GET  /api/flowtest   everything the page shows (?opvFrom=N: the OPV readings from N on)
 //  POST /api/flowtest   {"action":"arm","powers":[100,120],"seconds":10} | {"action":"stop"} (also mid-sweep)

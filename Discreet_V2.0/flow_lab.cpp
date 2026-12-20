@@ -229,6 +229,7 @@ uint16_t    s_opvRowCount = 0;
 double      s_fitN = 0, s_fitT = 0, s_fitB = 0, s_fitTT = 0, s_fitTB = 0;   // least squares sums (t in s)
 int32_t     s_opvTopMs = kNotYet;        // the sensor first read its top (ms since the pump started)
 int32_t     s_opvStopDueMs = kNotYet;    // past the top: when the pump is due to stop
+int32_t     s_opv13Ms = kNotYet;         // past the top: when the fit says 13 bar (two beeps; kNotYet = none, or done)
 int32_t     s_opvStopMs = kNotYet;       // the pump stopped
 int32_t     s_opvWaterMs = kNotYet;      // WATER SEEN pressed
 uint8_t     s_opvAnswer = 0;             // did the OPV open: 0 not said, 1 yes, 2 no
@@ -316,7 +317,8 @@ void opvStart(uint32_t nowMs) {
   s_opvLastRowMs = nowMs - config::kOpvRowEveryMs;
   s_opvRowCount = 0;
   s_fitN = s_fitT = s_fitB = s_fitTT = s_fitTB = 0;
-  s_opvTopMs = s_opvStopDueMs = s_opvStopMs = s_opvWaterMs = kNotYet;
+  s_opvTopMs = s_opvStopDueMs = s_opv13Ms = s_opvStopMs = s_opvWaterMs = kNotYet;
+  pressure::setStuckCheck(false);        // no E2 in this test: the reading sits at its top on purpose (Skorch)
   s_opvAnswer = 0;
   s_opvMaxBar = 0;
   s_opvStopBar = 0;
@@ -329,7 +331,8 @@ void opvStart(uint32_t nowMs) {
 
 void opvRun(uint32_t nowMs) {
   if (s_opvPhase == OpvPhase::kDone || s_opvPhase == OpvPhase::kIdle) return;
-  if (nowMs - s_opvLastRowMs < config::kOpvRowEveryMs) return;
+  const uint32_t every = s_opvPhase == OpvPhase::kHold ? config::kOpvHoldRowEveryMs : config::kOpvRowEveryMs;
+  if (nowMs - s_opvLastRowMs < every) return;
   s_opvLastRowMs = nowMs;
   const uint32_t t = opvSince(nowMs);
   const double bar = pressure::bar();
@@ -361,21 +364,18 @@ void opvRun(uint32_t nowMs) {
   if (s_opvPhase == OpvPhase::kPump && bar >= kOpvTopBar - 0.005) {
     s_opvTopMs = static_cast<int32_t>(t);
     buzzer::play({BeepKind::kGoodNews, 1});
-    const int32_t at13 = opvPredictMs(config::kOpvPredictBar);
-    if (at13 == kNotYet) { opvStopPump(nowMs, "sensor top, rose too fast to predict 13 bar", 2); return; }
-    int32_t due = at13 < s_opvTopMs ? s_opvTopMs : at13;
-    if (due > s_opvTopMs + static_cast<int32_t>(config::kOpvPastTopMaxMs)) due = s_opvTopMs + static_cast<int32_t>(config::kOpvPastTopMaxMs);
-    s_opvStopDueMs = due;
+    s_opv13Ms = opvPredictMs(config::kOpvPredictBar);                 // kNotYet if it rose too fast to fit
+    s_opvStopDueMs = s_opvTopMs + static_cast<int32_t>(config::kOpvPastTopMs);
     s_opvPhase = OpvPhase::kPastTop;
-    snprintf(s_opvMessage, sizeof(s_opvMessage), "Sensor at its top (12 bar). Pumping %.1f s more, to about 13 bar: watch the OPV",
-             (due - s_opvTopMs) / 1000.0);
-    Serial.printf("[opv test] sensor top at %ld ms, stop due at %ld ms\n", static_cast<long>(s_opvTopMs), static_cast<long>(due));
+    snprintf(s_opvMessage, sizeof(s_opvMessage), "Sensor at its top (12 bar). Pumping 10 s more: watch the OPV. Two beeps = about 13 bar");
+    Serial.printf("[opv test] sensor top at %ld ms, 13 bar due at %ld ms\n", static_cast<long>(s_opvTopMs), static_cast<long>(s_opv13Ms));
   }
   if (s_opvPhase == OpvPhase::kPastTop) {
-    if (static_cast<int32_t>(t) >= s_opvStopDueMs) {
-      const bool capped = s_opvStopDueMs - s_opvTopMs >= static_cast<int32_t>(config::kOpvPastTopMaxMs);
-      opvStopPump(nowMs, capped ? "1.5 s past the sensor top" : "predicted 13 bar", 2);
+    if (s_opv13Ms != kNotYet && static_cast<int32_t>(t) >= s_opv13Ms) {
+      buzzer::play({BeepKind::kGoodNews, 2});
+      s_opv13Ms = kNotYet;
     }
+    if (static_cast<int32_t>(t) >= s_opvStopDueMs) opvStopPump(nowMs, "10 s past the sensor top", 3);
     return;
   }
   // Flat: the pump on, but the pressure hardly rising over the last second.
@@ -383,12 +383,13 @@ void opvRun(uint32_t nowMs) {
   if (t >= config::kOpvFlatEarliestMs && bar >= config::kOpvFlatMinBar && s_opvRowCount > kBack &&
       s_opvRowCount < config::kOpvRows) {
     const double before = s_opvRows[s_opvRowCount - 1 - kBack].bar100 / 100.0;
-    if (bar - before < config::kOpvFlatRiseBar) { opvStopPump(nowMs, "the pressure went flat", 2); return; }
+    if (bar - before < config::kOpvFlatRiseBar) { opvStopPump(nowMs, "the pressure went flat", 3); return; }
   }
-  if (t >= config::kOpvMaxPumpMs) opvStopPump(nowMs, "20 s limit", 2);
+  if (t >= config::kOpvMaxPumpMs) opvStopPump(nowMs, "30 s limit", 3);
 }
 
 void opvEnd() {
+  pressure::setStuckCheck(true);
   if (s_opvPhase == OpvPhase::kPump || s_opvPhase == OpvPhase::kPastTop || s_opvPhase == OpvPhase::kHold) {
     if (s_opvStopMs == kNotYet) {
       pump::stop();
@@ -403,7 +404,7 @@ void opvEnd() {
   }
 }
 
-uint32_t opvMaxMs() { return config::kOpvMaxPumpMs + config::kOpvPastTopMaxMs + config::kOpvHoldMs + 10000; }
+uint32_t opvMaxMs() { return config::kOpvMaxPumpMs + config::kOpvPastTopMs + config::kOpvHoldMs + 10000; }
 
 const char* opvPhaseName(OpvPhase p) {
   switch (p) {
@@ -612,10 +613,10 @@ void handleGet() {
   opv["predict12Ms"] = opvPredictMs(12.0);
   opv["predict13Ms"] = opvPredictMs(config::kOpvPredictBar);
   opv["rowCount"] = s_opvRowCount;
-  {                                          // the readings from ?opvFrom=N on, at most 120 at a time
+  {                                          // the readings from ?opvFrom=N on, at most 40 at a time (memory: H7 seen at 120)
     const long from = atol(s_server->arg("opvFrom").c_str());   // "" = 0
     JsonArray rows = opv["rows"].to<JsonArray>();
-    for (long i = from < 0 ? 0 : from, n = 0; i < s_opvRowCount && n < 120; i++, n++) {
+    for (long i = from < 0 ? 0 : from, n = 0; i < s_opvRowCount && n < 40; i++, n++) {
       JsonArray r = rows.add<JsonArray>();
       r.add(s_opvRows[i].tCs / 100.0);
       r.add(s_opvRows[i].bar100 / 100.0);
@@ -727,6 +728,7 @@ void begin(WebServer& server) {
 }
 
 void update(uint32_t nowMs) {
+  if (!shot::testRunning()) pressure::setStuckCheck(true);   // E2 back on whenever no test is running
   const bool brewOn = shot::brewSwitchOn();
   const ShotState st = shot::state();
 
