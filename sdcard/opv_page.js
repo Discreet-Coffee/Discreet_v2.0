@@ -1,12 +1,13 @@
 // ============================================================================
 // opv_page.js  -  the OPV check page (opv.html; the machine side is opv_check.h).
-// Pick "I know my OPV" or "Not sure", set the OPV, START, then the brew switch on.
+// "I know my OPV": set it, START, brew switch on; it stops 1 bar past and asks.
+// "Not sure": START, brew switch on, tap WATER when water drips: that is the OPV.
 // The graph shows the reading, the OPV and the target; past what the sensor can
 // read (11.5 bar) the rise at power 150 is carried on as a dashed line.
 // ============================================================================
 (() => {
   const $ = (id) => document.getElementById(id);
-  const MIN = 6, MAX = 15, STEP = 0.5;
+  const MIN = 6, MAX = 12, STEP = 0.5;      // Skorch: 12 bar is the highest OPV fitted
   let opv = 12, known = true, rows = [], busy = false, last = null;
   let nextStep = null;                 // the result card's button: { label, go }
 
@@ -21,7 +22,12 @@
   const f1 = (v) => (Math.round(v * 10) / 10).toString();
 
   function setOpv(v) { opv = Math.min(MAX, Math.max(MIN, v)); $('opv').textContent = f1(opv); }
-  function setKnown(k) { known = k; $('known').classList.toggle('sel', k); $('unsure').classList.toggle('sel', !k); }
+  function setKnown(k) {
+    known = k;
+    $('known').classList.toggle('sel', k); $('unsure').classList.toggle('sel', !k);
+    $('opvRow').classList.toggle('hidden', !k); $('findHint').classList.toggle('hidden', k);
+  }
+  const useAsOpv = (bar) => ({ label: 'USE ' + f1(bar) + ' BAR AS MY OPV', go: () => { setKnown(true); setOpv(bar); $('status').textContent = 'Brew switch off, then START to check it'; } });
 
   // The result, and the next step (a button), from the last check and its answer.
   function result(j) {
@@ -29,25 +35,33 @@
     const again = (bar, above, label) => ({ label, go: () => { setOpv(bar); rows = []; act({ action: 'start', opvBar: bar, known, aboveBar: above }); } });
     if (j.result === 'noDrop') return { html: '<b class="bad">The pressure did not drop after the flush.</b> This check needs the valve relay (version 2 board).' };
     if (j.result === 'stopped') return { html: 'Stopped before the end.' };
+    if (!j.known) {
+      const spring = ' This mod needs a 12 bar spring, so pressure profiles can go past 9 bar.';
+      if (j.result === 'water') {
+        const b = j.foundBar, near = Math.min(MAX, Math.max(MIN, Math.round(b * 2) / 2));
+        const note = b < 11 ? spring : b > 13 ? ' Higher than the usual 12 bar spring.' + spring : '';
+        return { html: '<b class="ok">Your OPV opens at about ' + f1(b) + ' bar.</b>' + note, next: useAsOpv(near) };
+      }
+      if (j.result === 'target') return { html: '<b class="bad">No water by ' + t + ' bar (predicted).</b> Your OPV is set higher than that, likely the original spring (12 to 15 bar).' + spring };
+      if (j.result === 'notReached') return { html: 'No tap in 30 s. The pressure levelled at ' + f1(j.stopBar) + ' bar: if water was coming out, that is about your OPV.', next: useAsOpv(Math.min(MAX, Math.max(MIN, Math.round(j.stopBar * 2) / 2))) };
+      return { html: '' };
+    }
     if (!j.answer) return { html: '' };
     const yes = j.answer === 1;
     if (j.result === 'notReached') {
       return { html: yes ? 'The OPV opened by ' + f1(j.stopBar) + ' bar on the sensor, below the target.'
                          : '<b class="bad">The pump could not get past ' + f1(j.stopBar) + ' bar.</b> Check the blind basket is locked in, and try again.' };
     }
-    if (j.known) {
+    {
       if (j.aboveBar < 2) {
         return yes ? { html: '<b class="ok">The sensor reads right.</b> Water by ' + t + ' bar' + (j.predicted ? ' (predicted)' : '') + ', just past your ' + o + ' bar OPV.' }
                    : { html: '<b class="bad">No water by ' + t + ' bar.</b> Try once more, going 1 bar further.' + off, next: again(j.opvBar, 2, 'GO 1 BAR FURTHER') };
       }
       return yes ? { html: '<b class="ok">Water between ' + f1(j.opvBar + 1) + ' and ' + t + ' bar.</b> The sensor reads about 1 bar high, or your OPV is set a little higher than ' + o + ' bar.' }
                  : { html: '<b class="bad">No water even at ' + t + ' bar.</b> Are you sure your OPV is ' + o + ' bar? Try NOT SURE to find it.',
-                     next: { label: 'NOT SURE', go: () => { setKnown(false); $('status').textContent = 'Set a guess, then START'; } } };
+                     next: { label: 'NOT SURE: FIND MY OPV', go: () => { setKnown(false); $('status').textContent = 'Brew switch off, then START'; } } };
     }
-    if (yes) return { html: 'Your OPV opens at about ' + t + ' bar or less.' + (j.opvBar - 1 >= MIN ? ' Try lower to narrow it down.' + off : ''),
-                      next: j.opvBar - 1 >= MIN ? again(j.opvBar - 1, 1, 'TRY ' + f1(j.opvBar - 1) + ' BAR') : null };
-    return { html: 'Your OPV opens above about ' + t + ' bar.' + (j.opvBar + 1 <= MAX ? ' Try higher.' + off : ''),
-             next: j.opvBar + 1 <= MAX ? again(j.opvBar + 1, 1, 'TRY ' + f1(j.opvBar + 1) + ' BAR') : null };
+    return { html: '' };
   }
 
   function draw(j) {
@@ -61,8 +75,9 @@
     const step = tMax > 40 ? 10 : 5;
     for (let t = 0; t <= tMax; t += step) g.fillText(t + 's', x(t) - 6, H - 5);
     const hline = (b, col, label) => { g.strokeStyle = col; g.fillStyle = col; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(L, y(b)); g.lineTo(W, y(b)); g.stroke(); g.setLineDash([]); g.fillText(label, W - 60, y(b) - 4); };
-    hline(j.opvBar, colour('--red', '#E8462F'), 'OPV ' + f1(j.opvBar));
-    hline(j.targetBar, colour('--amber', '#F2A33A'), 'target ' + f1(j.targetBar));
+    if (j.known) hline(j.opvBar, colour('--red', '#E8462F'), 'OPV ' + f1(j.opvBar));
+    else if (j.result === 'water') hline(j.foundBar, colour('--red', '#E8462F'), 'OPV ' + f1(j.foundBar));
+    hline(j.targetBar, colour('--amber', '#F2A33A'), (j.known ? 'target ' : 'max ') + f1(j.targetBar));
     const blue = colour('--blue', '#3AA7F5');
     if (j.lineSlope > 0 && j.climbMs >= 0) {                                  // the rise at 150, carried on past the sensor
       const a = j.climbMs / 1000, b = (j.stopMs >= 0 ? j.stopMs : rows.length ? rows[rows.length - 1][0] * 1000 : 0) / 1000;
@@ -83,7 +98,8 @@
     $('status').textContent = j.message || (j.armed ? '' : 'Blind basket in, then START');
     $('now').textContent = 'Brew switch ' + (j.brewSwitchOn ? 'on' : 'off') + (running ? '   ' + j.pressureBar.toFixed(1) + ' bar' : '');
     const asking = (j.phase === 'hold' || j.phase === 'done') && (j.result === 'target' || j.result === 'notReached');
-    $('ask').classList.toggle('hidden', !asking || j.answer > 0);
+    $('ask').classList.toggle('hidden', !asking || !j.known || j.answer > 0);
+    $('water').classList.toggle('hidden', j.known || j.phase !== 'climb');
     const r = result(j);
     $('resultCard').classList.toggle('hidden', !r.html);
     $('result').innerHTML = r.html;
@@ -111,7 +127,8 @@
   $('unsure').addEventListener('click', () => setKnown(false));
   $('minus').addEventListener('click', () => setOpv(opv - STEP));
   $('plus').addEventListener('click', () => setOpv(opv + STEP));
-  $('start').addEventListener('click', () => { rows = []; act({ action: 'start', opvBar: opv, known, aboveBar: 1 }); });
+  $('start').addEventListener('click', () => { rows = []; act(known ? { action: 'start', opvBar: opv, known, aboveBar: 1 } : { action: 'start', known }); });
+  $('water').addEventListener('click', () => { $('water').classList.add('hidden'); act({ action: 'water' }); });
   $('stop').addEventListener('click', () => act({ action: 'stop' }));
   $('yes').addEventListener('click', () => act({ action: 'answer', water: true }));
   $('no').addEventListener('click', () => act({ action: 'answer', water: false }));
@@ -119,7 +136,7 @@
 
   // Start from the last check's settings, if there was one.
   busy = true;
-  call('GET', null, '?from=0').then((j) => { setOpv(j.opvBar || 12); setKnown(j.known !== false); show(j); })
+  call('GET', null, '?from=0').then((j) => { setOpv(Math.min(MAX, j.opvBar || 12)); setKnown(j.known !== false); show(j); })
     .catch(() => {}).finally(() => { busy = false; });
   setInterval(refresh, 400);
 })();

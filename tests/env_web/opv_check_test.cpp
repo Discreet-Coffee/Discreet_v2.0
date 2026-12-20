@@ -72,7 +72,9 @@ int main() {
   };
 
   printf("Starting:\n");
-  CHECK(post("{\"action\":\"start\",\"opvBar\":20}") == 400, "an OPV over 15 bar is refused");
+  CHECK(post("{\"action\":\"start\",\"opvBar\":20}") == 400, "an OPV over 12 bar is refused");
+  CHECK(post("{\"action\":\"start\",\"opvBar\":12.5}") == 400, "12.5 bar is refused (12 is the highest fitted)");
+  CHECK(post("{\"action\":\"water\"}") == 409, "WATER is refused with no check climbing");
   CHECK(post("{\"action\":\"answer\",\"water\":true}") == 409, "no answer before a check has run");
   run(100, true); CHECK(post("{\"action\":\"start\",\"opvBar\":12}") == 409, "not with the brew switch on"); run(300, false);
 
@@ -97,7 +99,7 @@ int main() {
 
   printf("Going 2 bar past (a second run after no water):\n");
   { CHECK(post("{\"action\":\"start\",\"opvBar\":12,\"aboveBar\":3}") == 400, "3 bar past is refused");
-    CHECK(post("{\"action\":\"start\",\"opvBar\":15,\"aboveBar\":2}") == 400, "past 16 bar is refused");
+    CHECK(post("{\"action\":\"start\",\"opvBar\":15,\"aboveBar\":2}") == 400, "past 14 bar is refused");
     g_true = 0; g_opvTrue = 16.0; g_offset = 0;
     CHECK(post("{\"action\":\"start\",\"opvBar\":12,\"known\":true,\"aboveBar\":2}") == 200, "12 bar, 2 past");
     runCheck(40000); auto d = get();
@@ -109,11 +111,50 @@ int main() {
 
   printf("A 9 bar OPV: 190 to 7 bar, then 150, stop on the reading at 10 bar:\n");
   { g_true = 0; g_opvTrue = 11.0; g_offset = 0;
-    post("{\"action\":\"start\",\"opvBar\":9,\"known\":false}");
+    post("{\"action\":\"start\",\"opvBar\":9,\"known\":true}");
     Trace tr = runCheck(30000); auto d = get();
     CHECK(d["result"] == "target" && d["predicted"] == false && (float)d["stopBar"] >= 10.0f && (float)d["stopBar"] < 10.2f, "stopped at 10 bar on the reading");
     CHECK(tr.powers.size() == 3 && tr.powers[1] == 190 && tr.powers[2] == 150, "190, then 150");
-    CHECK((int)d["climbMs"] > 0 && d["known"] == false, "150 from 7 bar; 'Not sure' kept");
+    CHECK((int)d["climbMs"] > 0 && d["known"] == true, "150 from 7 bar");
+    run(300, false); }
+
+  // "Not sure": runs until the reading passes `bar` (true pressure), plus extraMs, then taps WATER.
+  auto tapAfter = [&](double bar, long extraMs) {
+    long i = 0; while (get()["phase"] != "climb" && i < 20000) { run(50, true); i += 50; }
+    while (g_true < bar && i++ < 60000) tick(true);
+    run(extraMs, true);
+    return post("{\"action\":\"water\"}");
+  };
+
+  printf("Not sure, a 9 bar OPV: 190 to 8 bar, the pressure levels at 9, WATER tapped:\n");
+  { g_true = 0; g_opvTrue = 9.0; g_offset = 0;
+    CHECK(post("{\"action\":\"start\",\"opvBar\":12,\"known\":true}") == 200, "a known start first...");
+    run(2000, true); CHECK(post("{\"action\":\"water\"}") == 409, "...takes no WATER tap"); post("{\"action\":\"stop\"}"); run(300, false);
+    g_true = 0;
+    CHECK(post("{\"action\":\"start\",\"known\":false}") == 200, "a Not sure start needs no OPV");
+    CHECK(get()["targetBar"] == 14.0, "the cap is 14 bar");
+    run(2000, true); CHECK(post("{\"action\":\"water\"}") == 409, "no tap during the flush");
+    CHECK(tapAfter(9.0, 2000) == 200, "WATER tapped 2 s after it levelled at 9");
+    auto d = get();
+    CHECK(d["result"] == "water" && d["answer"] == 1 && (int)d["tapMs"] > 0, "result water, answered yes");
+    CHECK(fabs((float)d["foundBar"] - 9.0f) < 0.15f, "the OPV opens at about 9 bar");
+    CHECK(DimHistory::last() == 0, "the pump stopped at the tap");
+    run(21000, true); CHECK(file(get()["file"].as<int>()).find("WATER tapped") != std::string::npos, "the file says when WATER was tapped");
+    run(300, false); }
+
+  printf("Not sure, a 12 bar OPV, the reading at its top: the line gives the pressure 0.5 s before the tap:\n");
+  { g_true = 0; g_opvTrue = 12.0; g_offset = 0;
+    post("{\"action\":\"start\",\"known\":false}");
+    CHECK(tapAfter(12.0, 600) == 200, "WATER tapped 0.6 s after 12 bar");
+    auto d = get();
+    CHECK(fabs((float)d["foundBar"] - 12.1f) < 0.2f, "about 12.1 bar (12 plus 0.1 s at 1 bar/s)");
+    run(300, false); }
+
+  printf("Not sure, no water: it stops at the predicted 14 bar:\n");
+  { g_true = 0; g_opvTrue = 16.0; g_offset = 0;
+    post("{\"action\":\"start\",\"known\":false}"); runCheck(40000); auto d = get();
+    CHECK(d["result"] == "target" && d["predicted"] == true && d["answer"] == 0, "stopped on the line at 14, nothing tapped");
+    CHECK(g_true >= 13.8 && g_true < 14.3, "the true pressure was about 14 bar");
     run(300, false); }
 
   printf("The sensor reads 1 bar high: it reaches 12 early, and 13 is reached on the line before the OPV opens:\n");

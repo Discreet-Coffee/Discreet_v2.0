@@ -5,7 +5,9 @@
 //  Defaults page). The OPV (over-pressure valve) opens at a known pressure, 12 bar on
 //  most machines, so pushing just past it with a blind basket shows whether the
 //  sensor agrees: water from the OPV's pipe by the time the sensor says 1 bar more.
-//  With "Not sure" the same run tells you roughly which OPV spring is fitted.
+//  With "Not sure" there is no target: the climb goes on (190 to 8 bar, then 150) until
+//  WATER is tapped on the page, and the reading 0.5 s before the tap (the line's past
+//  11.5 bar) is the OPV; no tap: it stops at 14 bar predicted (no machine ships over 12).
 //
 //  One START, then the brew switch on and left on:
 //    1. the pump flat out (255) for 5 s, so the OPV's pipe is full of water;
@@ -22,7 +24,7 @@
 //
 //  GET  /api/opvcheck?from=N   the run, and its readings from N on (40 at a time)
 //  POST /api/opvcheck          {"action":"start","opvBar":12,"known":true,"aboveBar":1} | {"action":"stop"}
-//                              | {"action":"answer","water":true}
+//                              | {"action":"answer","water":true} | {"action":"water"} (Not sure: water seen now)
 // ============================================================================
 #pragma once
 

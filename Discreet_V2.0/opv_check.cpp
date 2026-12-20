@@ -21,7 +21,7 @@ namespace opv_check {
 namespace {
 
 enum class Phase : uint8_t { kIdle, kFlush, kDump, kSettle, kClimb, kHold, kDone };
-enum class Result : uint8_t { kNone, kTarget, kNotReached, kNoDrop, kStopped };
+enum class Result : uint8_t { kNone, kTarget, kNotReached, kNoDrop, kStopped, kWater };   // kWater: tapped ("Not sure")
 
 struct Row {
   uint16_t tCs;          // hundredths of a second since the brew switch went on
@@ -57,9 +57,13 @@ uint8_t  s_answer = 0;               // "Did you see water?": 0 not said, 1 yes,
 char     s_message[120] = "";
 uint8_t  s_file = 0;                 // N of /opvtest_N.csv (0 = not written)
 uint8_t  s_fileNo = 0;               // the last N used
+int32_t  s_tapMs = kNotYet;          // "Not sure": WATER was tapped
+float    s_foundBar = 0;             // ...and the OPV opened at about this
 
-double targetBar() { return s_opvBar + s_aboveBar; }
+double targetBar() { return s_known ? s_opvBar + s_aboveBar : config::kOpvMaxTargetBar; }
 bool   predicted() { return targetBar() > config::kOpvTrustBar; }   // past what the reading can show
+// The rise at kOpvPower is fitted from here (past 150's first jump to about 10 bar).
+double fitFromBar() { return s_fastUntilBar > config::kOpvFastUntilBar ? s_fastUntilBar : config::kOpvFastUntilBar; }
 uint32_t since(uint32_t nowMs) { return nowMs - s_startMs; }
 
 void say(const char* text) { snprintf(s_message, sizeof(s_message), "%s", text); }
@@ -88,6 +92,7 @@ const char* resultName(Result r) {
     case Result::kNotReached: return "notReached";
     case Result::kNoDrop:     return "noDrop";
     case Result::kStopped:    return "stopped";
+    case Result::kWater:      return "water";
   }
   return "";
 }
@@ -131,6 +136,10 @@ void writeFile() {
            config::kOpvPower, static_cast<long>(s_climbMs), static_cast<long>(s_topMs), static_cast<long>(s_stopMs),
            static_cast<double>(s_stopBar), s_answer == 1 ? "yes" : (s_answer == 2 ? "no" : "not said"));
   writeText(f, line);
+  if (s_tapMs != kNotYet) {
+    snprintf(line, sizeof(line), "# WATER tapped at %ld ms: the OPV opened at about %.2f bar\n", static_cast<long>(s_tapMs), static_cast<double>(s_foundBar));
+    writeText(f, line);
+  }
   snprintf(line, sizeof(line), "# rise at power %u: %.2f bar/s, line reads %.2f bar at 0 s\n", config::kOpvPower, ok ? m : 0.0, ok ? b : 0.0);
   writeText(f, line);
   writeText(f, "seconds,pumpPower,pressureBar\n");
@@ -160,6 +169,23 @@ void stopPump(uint32_t t, Result why, const char* text, bool beep) {
   Serial.printf("[opv check] stopped at %lu ms, %.2f bar: %s\n", static_cast<unsigned long>(t), static_cast<double>(s_stopBar), resultName(why));
 }
 
+// "Not sure": the pressure when the OPV opened, from a WATER tap at time t (ms since the start).
+// The reading kOpvReactionMs before the tap; past what the sensor can trust, the line's.
+float pressureAtTap(uint32_t t) {
+  const uint32_t at = t > config::kOpvReactionMs ? t - config::kOpvReactionMs : 0;
+  double bar = 0;
+  for (uint16_t i = 0; i < s_rowCount; i++) {
+    if (s_rows[i].tCs * 10u > at) break;
+    bar = s_rows[i].bar100 / 100.0;
+  }
+  double m, b;
+  if (bar >= config::kOpvTrustBar && fit(m, b)) {
+    const double line = m * at / 1000.0 + b;
+    if (line > bar) bar = line;
+  }
+  return static_cast<float>(bar);
+}
+
 void addRow(uint32_t t, double bar) {
   if (s_rowCount >= config::kOpvRows) return;
   Row& r = s_rows[s_rowCount++];
@@ -184,8 +210,10 @@ void start(uint32_t nowMs) {
   s_answer = 0;
   s_result = Result::kNone;
   s_file = 0;
-  s_fastUntilBar = config::kOpvFastUntilBar;
-  if (s_opvBar - config::kOpvFastUnderOpvBar < s_fastUntilBar) s_fastUntilBar = s_opvBar - config::kOpvFastUnderOpvBar;
+  s_tapMs = kNotYet;
+  s_foundBar = 0;
+  s_fastUntilBar = s_known ? config::kOpvFastUntilBar : config::kOpvFindFastUntilBar;
+  if (s_known && s_opvBar - config::kOpvFastUnderOpvBar < s_fastUntilBar) s_fastUntilBar = s_opvBar - config::kOpvFastUnderOpvBar;
   pressure::setStuckCheck(false);        // the reading sits at its top on purpose (Skorch)
   valve::close();
   toPhase(Phase::kFlush, 0);
@@ -219,7 +247,7 @@ void run(uint32_t nowMs) {
   switch (s_phase) {
     case Phase::kSettle:
       if (inPhase < config::kOpvSettleMs) break;
-      if (bar > s_opvBar - config::kOpvDroppedMarginBar) {
+      if (bar > (s_known ? s_opvBar - config::kOpvDroppedMarginBar : config::kOpvFindDroppedBar)) {
         stopPump(t, Result::kNoDrop, "The pressure did not drop, so the check cannot run. Brew switch off", false);
         break;
       }
@@ -227,11 +255,11 @@ void run(uint32_t nowMs) {
       pump::runAt(s_fast ? config::kOpvFastPower : config::kOpvPower);
       if (!s_fast) s_climbMs = static_cast<int32_t>(t);
       toPhase(Phase::kClimb, t);
-      say("Climbing: watch the OPV's pipe");
+      say(s_known ? "Climbing: watch the OPV's pipe" : "Climbing: tap WATER the moment water comes from the OPV's pipe");
       break;
 
     case Phase::kClimb: {
-      if (!s_fast && bar >= s_fastUntilBar && bar <= config::kOpvFitToBar) {   // the rise at kOpvPower
+      if (!s_fast && bar >= fitFromBar() && bar <= config::kOpvFitToBar) {   // the rise at kOpvPower
         const double ts = t / 1000.0;
         s_fitN += 1; s_fitT += ts; s_fitB += bar; s_fitTT += ts * ts; s_fitTB += ts * bar;
       }
@@ -252,10 +280,12 @@ void run(uint32_t nowMs) {
       }
       if (reached) {
         char text[96];
-        snprintf(text, sizeof(text), "%.1f bar%s. Did you see water from the OPV?", targetBar(), predicted() ? " (predicted)" : "");
+        if (s_known) snprintf(text, sizeof(text), "%.1f bar%s. Did you see water from the OPV?", targetBar(), predicted() ? " (predicted)" : "");
+        else snprintf(text, sizeof(text), "No water by %.0f bar (predicted)", targetBar());
         stopPump(t, Result::kTarget, text, true);
       } else if (inPhase >= config::kOpvMaxClimbMs) {
-        stopPump(t, Result::kNotReached, "Could not reach the target in 30 s. Did you see water from the OPV?", true);
+        stopPump(t, Result::kNotReached, s_known ? "Could not reach the target in 30 s. Did you see water from the OPV?"
+                                                 : "No tap in 30 s", true);
       }
       break;
     }
@@ -329,6 +359,8 @@ void handleGet() {
   doc["stopMs"] = s_stopMs;
   doc["stopBar"] = s_stopBar;
   doc["answer"] = s_answer;
+  doc["tapMs"] = s_tapMs;
+  doc["foundBar"] = s_foundBar;
   doc["file"] = s_file;
   double m = 0, b = 0;
   const bool ok = fit(m, b);
@@ -357,11 +389,11 @@ void handlePost() {
   if (strcmp(action, "start") == 0) {
     if (shot::brewSwitchOn()) { sendError(409, "Turn the brew switch off first"); return; }
     const double opv = doc["opvBar"] | 12.0;
-    if (!(opv >= config::kOpvMinBar && opv <= config::kOpvMaxBar)) { sendError(400, "OPV must be 6 to 15 bar"); return; }
+    if (!(opv >= config::kOpvMinBar && opv <= config::kOpvMaxBar)) { sendError(400, "OPV must be 6 to 12 bar"); return; }
     const bool known = doc["known"] | true;
     const double above = doc["aboveBar"] | config::kOpvAboveBar;
     if (!(above >= config::kOpvAboveBar && above <= config::kOpvMaxAboveBar) || opv + above > config::kOpvMaxTargetBar) {
-      sendError(400, "aboveBar must be 1 to 2, and the OPV plus it 16 bar at most");
+      sendError(400, "aboveBar must be 1 to 2, and the OPV plus it 14 bar at most");
       return;
     }
     s_opvBar = opv;
@@ -379,6 +411,15 @@ void handlePost() {
       s_armed = false;
       if (s_phase == Phase::kIdle) say("");
     }
+  } else if (strcmp(action, "water") == 0) {          // "Not sure": water seen at the pipe
+    if (!s_running || s_known || s_phase != Phase::kClimb) { sendError(409, "Only while a Not sure check is climbing"); return; }
+    const uint32_t t = since(millis());
+    s_tapMs = static_cast<int32_t>(t);
+    s_foundBar = pressureAtTap(t);
+    s_answer = 1;
+    char text[64];
+    snprintf(text, sizeof(text), "Your OPV opens at about %.1f bar", static_cast<double>(s_foundBar));
+    stopPump(t, Result::kWater, text, true);
   } else if (strcmp(action, "answer") == 0) {
     if (s_phase != Phase::kHold && s_phase != Phase::kDone) { sendError(409, "No check has finished yet"); return; }
     s_answer = (doc["water"] | false) ? 1 : 2;

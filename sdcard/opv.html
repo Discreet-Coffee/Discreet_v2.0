@@ -38,16 +38,18 @@
         <button class="btn sel" id="known" type="button">I KNOW MY OPV</button>
         <button class="btn" id="unsure" type="button">NOT SURE</button>
       </div>
-      <div class="opv-row">
+      <div class="opv-row" id="opvRow">
         <button class="btn pm" id="minus" type="button">-</button>
         <div class="opv-val"><span id="opv">12</span> <small>bar</small></div>
         <button class="btn pm" id="plus" type="button">+</button>
       </div>
+      <div class="sub small center hidden" id="findHint">We'll find it. Tap <b>WATER</b> the moment water drips from the OPV's pipe.</div>
       <div class="sub small center"><b>Lift the OPV's pipe in the water tank above the water line</b>, so you can see the water come out.</div>
       <div class="btns2">
         <button class="btn green big-btn" id="start" type="button">START</button>
         <button class="btn outline-red big-btn" id="stop" type="button">STOP</button>
       </div>
+      <button class="btn blue hidden" id="water" type="button" style="min-height:90px;font-size:26px">WATER</button>
       <div class="status" id="status"></div>
     </div>
 
@@ -70,7 +72,8 @@
     </div>
 
     <div class="sub small">Blind basket in. START fills the OPV's pipe (pump flat out for 5 s), lets the pressure
-      out, then climbs to 1 bar past your OPV and stops. Needs the valve relay (version 2 board).</div>
+      out, then climbs: to 1 bar past your OPV, or with NOT SURE until you tap WATER (14 bar at most).
+      Needs the valve relay (version 2 board).</div>
   </main>
 </body>
 </html>

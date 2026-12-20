@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.3.6";
+constexpr const char* kFirmwareVersion = "V2.3.7";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -293,17 +293,23 @@ constexpr double   kOpvFastUnderOpvBar    = 2.0;
 constexpr uint8_t  kOpvPower              = 150;     // ...then this (Skorch: 140 and 145 could not hold 10 bar)
 constexpr double   kOpvAboveBar           = 1.0;     // stop this far past the OPV (12 -> 13, 9 -> 10)
 constexpr double   kOpvMaxAboveBar        = 2.0;     // a second run after "no water" goes this far past (Skorch)
-constexpr double   kOpvMaxTargetBar       = 16.0;    // the page's graph goes to 16 bar
+constexpr double   kOpvMaxTargetBar       = 14.0;    // never past this (Skorch: no machine ships over 12 bar, so 14 tells us)
 constexpr double   kOpvTrustBar           = 11.5;    // above this the reading is not trusted (it tops out at 12):
 constexpr double   kOpvFitToBar           = 11.95;   // the rise at kOpvPower, fitted up to here, is carried on
 constexpr double   kOpvMinBar             = 6.0;     // the OPV pressures the page accepts
-constexpr double   kOpvMaxBar             = 15.0;
+constexpr double   kOpvMaxBar             = 12.0;    // (Skorch: the highest OPV fitted is 12 bar)
 constexpr uint32_t kOpvMaxClimbMs         = 30000;   // the climb stops after this, target reached or not
 constexpr uint32_t kOpvHoldMs             = 20000;   // readings carry on this long after the pump stops
 constexpr uint32_t kOpvRowEveryMs         = 50;      // 20 readings a second (the sensor is read every 50 ms)
 constexpr uint32_t kOpvHoldRowEveryMs     = 250;     // 4 a second while it holds, to save memory
 constexpr uint16_t kOpvRows               = 900;     // enough for the longest run
-static_assert(kOpvMaxBar + kOpvAboveBar <= kOpvMaxTargetBar, "a first run must fit on the page's graph");
+static_assert(kOpvMaxBar + kOpvAboveBar <= kOpvMaxTargetBar, "a first run stays under the cap");
+static_assert(kOpvMaxBar + kOpvMaxAboveBar <= kOpvMaxTargetBar, "a second run stays under the cap");
+// "Not sure": no target; the climb goes on until WATER is tapped on the page, or the cap.
+constexpr double   kOpvFindFastUntilBar   = 8.0;     // 190 until this (a 9 bar OPV levels off at 9 whatever the power)
+constexpr double   kOpvFindDroppedBar     = 5.0;     // the reading must be under this after the release
+constexpr uint32_t kOpvReactionMs         = 500;     // from water at the pipe to the tap reaching the machine
+
 constexpr uint32_t kShotLogEveryMs        = 200;     // test shots: one line of the log this often
 constexpr uint16_t kShotLogRows           = 460;     // 92 s at 200 ms (the 90 s limit, E8, ends a shot first)
 
