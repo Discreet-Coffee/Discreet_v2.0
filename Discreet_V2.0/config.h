@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.3.7";
+constexpr const char* kFirmwareVersion = "V2.3.8";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -306,9 +306,11 @@ constexpr uint16_t kOpvRows               = 900;     // enough for the longest r
 static_assert(kOpvMaxBar + kOpvAboveBar <= kOpvMaxTargetBar, "a first run stays under the cap");
 static_assert(kOpvMaxBar + kOpvMaxAboveBar <= kOpvMaxTargetBar, "a second run stays under the cap");
 // "Not sure": no target; the climb goes on until WATER is tapped on the page, or the cap.
-constexpr double   kOpvFindFastUntilBar   = 8.0;     // 190 until this (a 9 bar OPV levels off at 9 whatever the power)
+constexpr double   kOpvFindFastUntilBar   = 3.0;     // 190 until this, then 150: a slower climb to watch (Skorch)
 constexpr double   kOpvFindDroppedBar     = 5.0;     // the reading must be under this after the release
 constexpr uint32_t kOpvReactionMs         = 500;     // from water at the pipe to the tap reaching the machine
+constexpr uint32_t kOpvFindPastTopMs      = 6000;    // no WATER tap this long after the sensor tops out: stop (Skorch; the
+                                                      // OPV caps the real pressure, as in the flush)
 
 constexpr uint32_t kShotLogEveryMs        = 200;     // test shots: one line of the log this often
 constexpr uint16_t kShotLogRows           = 460;     // 92 s at 200 ms (the 90 s limit, E8, ends a shot first)

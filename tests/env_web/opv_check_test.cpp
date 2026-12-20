@@ -150,12 +150,29 @@ int main() {
     CHECK(fabs((float)d["foundBar"] - 12.1f) < 0.2f, "about 12.1 bar (12 plus 0.1 s at 1 bar/s)");
     run(300, false); }
 
-  printf("Not sure, no water: it stops at the predicted 14 bar:\n");
+  printf("Not sure, no water: it stops 6 s after the sensor tops out:\n");
   { g_true = 0; g_opvTrue = 16.0; g_offset = 0;
-    post("{\"action\":\"start\",\"known\":false}"); runCheck(40000); auto d = get();
-    CHECK(d["result"] == "target" && d["predicted"] == true && d["answer"] == 0, "stopped on the line at 14, nothing tapped");
-    CHECK(g_true >= 13.8 && g_true < 14.3, "the true pressure was about 14 bar");
+    post("{\"action\":\"start\",\"known\":false}"); Trace tr = runCheck(40000); auto d = get();
+    const int top = d["topMs"], stop = d["stopMs"];
+    CHECK(d["result"] == "target" && d["answer"] == 0 && stop - top >= 5990 && stop - top <= 6100, "stopped 6 s past the top, nothing tapped");
+    CHECK(tr.powers.size() == 3 && tr.powers[1] == 190 && tr.powers[2] == 150 && (int)d["climbMs"] > 0, "190, then 150 from 3 bar");
     run(300, false); }
+
+  printf("RESET part way through a climb, the brew switch still on:\n");
+  { g_true = 0; g_opvTrue = 12.0; g_offset = 0;
+    post("{\"action\":\"start\",\"known\":false}"); run(9000, true);
+    CHECK(get()["phase"] == "climb" && DimHistory::last() > 0, "climbing");
+    CHECK(post("{\"action\":\"reset\"}") == 200, "RESET");
+    auto d = get();
+    CHECK(d["phase"] == "idle" && d["result"] == "" && d["rowCount"] == 0 && d["answer"] == 0 && d["armed"] == false, "back to the start");
+    run(100, true); CHECK(DimHistory::last() == 0, "the pump is off");
+    Trace tr = runCheck(70000);
+    CHECK(tr.powers.empty() && !faults::isActive(FaultCode::kMaxShotTime), "it stays off with the brew switch on, and no E8");
+    run(300, false);
+    CHECK(post("{\"action\":\"start\",\"opvBar\":12}") == 200, "a new START after the brew switch goes off");
+    CHECK(post("{\"action\":\"reset\"}") == 200 && get()["armed"] == false, "RESET before the brew switch also disarms");
+    run(3000, true); CHECK(!shot::testRunning(), "so that brew-switch-on is a normal shot"); run(300, false); }
+
 
   printf("The sensor reads 1 bar high: it reaches 12 early, and 13 is reached on the line before the OPV opens:\n");
   { g_true = 0; g_opvTrue = 12.0; g_offset = 1.0;

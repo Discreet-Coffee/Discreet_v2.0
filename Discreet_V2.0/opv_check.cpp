@@ -273,6 +273,8 @@ void run(uint32_t nowMs) {
       if (!predicted()) {
         s_overTarget = bar >= targetBar() ? s_overTarget + 1 : 0;
         reached = s_overTarget >= 2;                               // two in a row: one can be noise
+      } else if (!s_known) {                                       // Not sure: time past the top (Skorch)
+        reached = s_topMs != kNotYet && static_cast<int32_t>(t) - s_topMs >= static_cast<int32_t>(config::kOpvFindPastTopMs);
       } else if (bar >= config::kOpvTrustBar) {
         const int32_t due = lineReachesMs(targetBar());
         if (due != kNotYet) reached = static_cast<int32_t>(t) >= due;
@@ -281,7 +283,7 @@ void run(uint32_t nowMs) {
       if (reached) {
         char text[96];
         if (s_known) snprintf(text, sizeof(text), "%.1f bar%s. Did you see water from the OPV?", targetBar(), predicted() ? " (predicted)" : "");
-        else snprintf(text, sizeof(text), "No water by %.0f bar (predicted)", targetBar());
+        else snprintf(text, sizeof(text), "No water by %.0f s past 12 bar", config::kOpvFindPastTopMs / 1000.0);
         stopPump(t, Result::kTarget, text, true);
       } else if (inPhase >= config::kOpvMaxClimbMs) {
         stopPump(t, Result::kNotReached, s_known ? "Could not reach the target in 30 s. Did you see water from the OPV?"
@@ -323,7 +325,8 @@ uint32_t maxMs() {
   return config::kOpvFlushMs + config::kOpvDumpMs + config::kOpvSettleMs + config::kOpvMaxClimbMs + config::kOpvHoldMs + 10000;
 }
 
-bool finished() { return s_phase == Phase::kDone; }
+// Done, or reset part way (the pump stays off until the brew switch goes off).
+bool finished() { return s_phase == Phase::kDone || (s_running && s_phase == Phase::kIdle); }
 
 const shot::TestRunner kRunner = {wants, start, run, end, maxMs, finished};
 
@@ -411,6 +414,23 @@ void handlePost() {
       s_armed = false;
       if (s_phase == Phase::kIdle) say("");
     }
+  } else if (strcmp(action, "reset") == 0) {          // back to the start: the pump off, the last result gone
+    if (s_running && s_phase != Phase::kIdle && s_phase != Phase::kDone) {
+      pump::stop();
+      valve::close();
+      if (s_stopMs == kNotYet) { s_stopMs = static_cast<int32_t>(since(millis())); s_result = Result::kStopped; }
+      writeFile();                                     // keep what was logged
+    }
+    s_armed = false;
+    s_phase = Phase::kIdle;                            // finished() while the brew switch is still on
+    s_result = Result::kNone;
+    s_rowCount = 0;
+    s_answer = 0;
+    s_tapMs = kNotYet;
+    s_foundBar = 0;
+    s_climbMs = s_topMs = s_stopMs = kNotYet;
+    s_fitN = s_fitT = s_fitB = s_fitTT = s_fitTB = 0;
+    say("");
   } else if (strcmp(action, "water") == 0) {          // "Not sure": water seen at the pipe
     if (!s_running || s_known || s_phase != Phase::kClimb) { sendError(409, "Only while a Not sure check is climbing"); return; }
     const uint32_t t = since(millis());

@@ -47,7 +47,7 @@
         const note = b < 11 ? spring : b > 13 ? ' Higher than the usual 12 bar spring.' + spring : '';
         return { html: '<b class="ok">Your OPV opens at about ' + f1(b) + ' bar.</b>' + note, next: useAsOpv(near) };
       }
-      if (j.result === 'target') return { html: '<b class="bad">No water by ' + t + ' bar (predicted).</b> Your OPV is set higher than that, likely the original spring (12 to 15 bar).' + spring };
+      if (j.result === 'target') return { html: '<b class="bad">No water 6 s after 12 bar.</b> Your OPV is set above about 14 bar, likely the original spring (12 to 15 bar).' + spring };
       if (j.result === 'notReached') return { html: 'No tap in 30 s. The pressure levelled at ' + f1(j.stopBar) + ' bar: if water was coming out, that is about your OPV.', next: useAsOpv(Math.min(MAX, Math.max(MIN, Math.round(j.stopBar * 2) / 2))) };
       return { html: '' };
     }
@@ -134,8 +134,12 @@
     refresh();
   }
 
-  $('known').addEventListener('click', () => setKnown(true));
-  $('unsure').addEventListener('click', () => setKnown(false));
+  // Switching between the two clears the last result (not while a check runs).
+  const idle = () => last && !last.armed && !['flush', 'dump', 'settle', 'climb'].includes(last.phase);
+  const pick = (k) => { if (k === known) return; setKnown(k); if (idle() && last.result) { rows = []; act({ action: 'reset' }); } };
+  $('known').addEventListener('click', () => pick(true));
+  $('unsure').addEventListener('click', () => pick(false));
+  $('reset').addEventListener('click', () => { rows = []; noteUntil = 0; act({ action: 'reset' }); });
   $('minus').addEventListener('click', () => setOpv(opv - STEP));
   $('plus').addEventListener('click', () => setOpv(opv + STEP));
   $('start').addEventListener('click', () => { rows = []; act(known ? { action: 'start', opvBar: opv, known, aboveBar: 1 } : { action: 'start', known }); });
