@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.3.4";
+constexpr const char* kFirmwareVersion = "V2.3.5";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -282,7 +282,7 @@ constexpr float    kFlowTestMaxScaleG     = 900.0f;  // stop the sweep before th
 constexpr double   kFlowTestCutBar        = 10.0;    // pump cut above this (a portafilter left in)
 // The OPV test (flow_lab.h, TEMPORARY, Skorch 2026-12-20): a blind basket and the pump at one
 // power, to see what the sensor reads when the over-pressure valve (12 bar) opens.
-constexpr uint8_t  kOpvTestDefaultPower   = 130;
+constexpr uint8_t  kOpvTestDefaultPower   = 150;     // Skorch 20 Dec: 140 and 145 could not hold 10 bar, 150 climbs slowly
 constexpr uint32_t kOpvRowEveryMs         = 50;      // 20 readings a second (the sensor is read every 50 ms)
 constexpr uint16_t kOpvRows               = 900;     // 45 s of readings
 constexpr uint32_t kOpvMaxPumpMs          = 30000;   // the pump stops after this whatever happens

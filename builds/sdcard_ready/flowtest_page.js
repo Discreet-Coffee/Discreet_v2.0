@@ -144,7 +144,7 @@
   function refresh() {
     if (busy) return;
     busy = true;
-    get().then(draw).catch(() => say('No answer from the machine (is it on V2.3.4?)')).finally(() => { busy = false; });
+    get().then(draw).catch(() => say('No answer from the machine (is it on V2.3.5?)')).finally(() => { busy = false; });
   }
 
   $('arm').addEventListener('click', () => {

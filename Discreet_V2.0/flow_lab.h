@@ -30,7 +30,7 @@
 //
 //  3. OPV TEST (2026-12-20): what the pressure sensor reads when the over-pressure valve
 //     (12 bar) opens. A blind basket; the pump at 190 until the reading reaches 10 bar, then
-//     at the chosen power (default 130; Skorch: slow powers took too long to get there). The
+//     at the chosen power (default 150; Skorch: slow powers took too long to get there). The
 //     pressure is read 20 times a second. The rise at the chosen power (10 bar to the top) is
 //     fitted, so the page can carry the line on past 12 bar. The pump stops 10 s after the
 //     sensor reads its top (one beep, the only one), or after 30 s in all. E2 is not watched during the run (Skorch: the reading sits at its top on purpose);
