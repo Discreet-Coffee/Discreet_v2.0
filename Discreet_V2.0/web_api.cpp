@@ -7,6 +7,7 @@
 #include "config.h"
 #include "control.h"
 #include "faults.h"
+#include "flow_lab.h"
 #include "machine_status.h"
 #include "own_network.h"
 #include "profile.h"
@@ -242,9 +243,10 @@ void handleCalibrate(WebServer& server) {
 }
 
 // POST /api/predict {"cupG":41.0} or {"skip":true} (2026-12-11): the answer to "what did the cup
-// weigh?" after a shot that stopped on predicted weight with tuning on. Half the difference
-// from the weight it aimed for goes into the trim: 5 g over makes the prediction 2.5 g heavier,
-// so the next shot stops a little sooner.
+// weigh?" after a predicted shot with "ask the cup weight" on. Half the difference from the
+// prediction goes into the trim: 5 g over makes the prediction 2.5 g heavier, so the next shot
+// stops a little sooner. The answer is also kept with the logged shot (flow_lab.h), for the
+// test-shot fit on calibrate.html.
 void handlePredict(WebServer& server) {
   JsonDocument doc;
   if (!readBody(server, doc)) return;
@@ -254,7 +256,7 @@ void handlePredict(WebServer& server) {
   const double cupG = doc["cupG"].as<double>();
   const double errorG = cupG - shot::tuneAskTargetG();
   if (!(cupG > 0 && cupG <= config::kProfileMaxWeightG * 2) || fabs(errorG) > config::kPredictTuneMaxErrorG) {
-    sendError(server, 400, "That is more than 30 g from the target: was it the right cup? Not used");
+    sendError(server, 400, "That is more than 30 g from the prediction: was it the right cup? Not used");
     return;
   }
   const double oldTrim = settings::active().predictTrimG;
@@ -264,6 +266,7 @@ void handlePredict(WebServer& server) {
   if (newTrim > sp.maxValue) newTrim = sp.maxValue;
   newTrim = round(newTrim * 10.0) / 10.0;
   const bool saved = settings::setPredictTrimG(static_cast<float>(newTrim));
+  flow_lab::noteCupG(static_cast<float>(cupG));            // the logged shot, if logging is on
   shot::clearTuneAsk();
   Serial.printf("[predict] cup %.1f g for %.1f g: trim %.1f -> %.1f g\n", cupG, shot::tuneAskTargetG(), oldTrim, newTrim);
   JsonDocument reply;
@@ -370,6 +373,7 @@ String statusJson() {
   JsonObject ask = doc["predictAsk"].to<JsonObject>();   // tuning: ask what the cup weighed (POST /api/predict)
   ask["pending"] = shot::tuneAskPending();
   ask["targetG"] = shot::tuneAskTargetG();
+  ask["predictedG"] = shot::tuneAskTargetG();             // the same: the name says what it is (2026-12-20)
 
   JsonObject set = doc["settings"].to<JsonObject>();
   set["pidKp"]          = s.settings.pidKp;
@@ -385,6 +389,7 @@ String statusJson() {
   set["weightOn"]       = s.settings.weightOn;
   set["predictTrimG"]   = s.settings.predictTrimG;
   set["predictTune"]    = s.settings.predictTune;
+  set["predictOn"]      = s.settings.predictOn;
 
   JsonObject live = doc["live"].to<JsonObject>();
   live["preinfusionS"]           = s.live.preinfusionS;

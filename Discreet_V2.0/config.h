@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.3.8";
+constexpr const char* kFirmwareVersion = "V2.3.9";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -238,16 +238,13 @@ constexpr uint16_t kProfileJsonBytes      = 6144;   // memory for reading or wri
 constexpr float    kProfileLowTargetBar   = 4.0f;   // at or below: boost like a Classic pre-infusion, above: like extraction
 
 // ---------------------------------------------------------------------------
-//  14. Predicted weight (predict.h). NEW (2026-12-11)
+//  14. Predicted weight (predict.h). NEW (2026-12-11), reworked 2026-12-20
 //  With no scale, the weight in the cup is worked out from the pump power, the
-//  pressure and the time. All PLACEHOLDERS until Skorch's measurements are in:
-//    - the table: the flow test on flowtest.html (open flow at each power): MEASURED 2026-12-18
-//    - kPredictStallBar and kPredictRetainG: the test shots on the same page
+//  pressure and the time. These are Skorch's numbers, built in for everyone; a
+//  builder's own from calibrate.html are kept in /predict.json on the card and
+//  used instead (flow_lab.h). Predicted weight is off until the user switches it
+//  on (settings predictOn, Skorch 2026-12-20).
 // ---------------------------------------------------------------------------
-// False: the prediction is worked out and shown on the flow test page, but a shot
-// never stops on it (no scale = no weight stop, as before). Set true once the
-// numbers below are measured.
-constexpr bool     kPredictReady          = false;   // TUNE: true after the measurements
 
 // Open flow (no portafilter, so almost no pressure) at each pump power, in grams of
 // water per second. Rows in rising power order; straight lines between them; no flow
@@ -262,14 +259,24 @@ constexpr FlowStep kPredictFlowTable[] = {
     {170, 6.93f}, {180, 7.37f}, {190, 7.75f}, {200, 8.03f}, {220, 8.33f}, {255, 8.35f},
 };
 constexpr uint8_t  kPredictFlowTableRows  = sizeof(kPredictFlowTable) / sizeof(kPredictFlowTable[0]);
-constexpr double   kPredictStallBar       = 15.0;    // pressure at which the pump moves no water. TUNE (test shots)
-constexpr float    kPredictRetainG        = 22.0f;   // water kept by the puck and the space above it. TUNE (test shots)
+constexpr double   kPredictStallBar       = 15.0;    // pressure at which the pump moves no water
+// Held back = kPredictRetainG + kPredictHighLossGPerS for every second above kPredictHighBar.
+// Fitted to Skorch's six logged shots, 18 to 20 Dec 2026 (pumped minus cup, rms 1.1 g).
+constexpr float    kPredictRetainG        = 14.6f;   // water kept by the puck and the space above it
+constexpr double   kPredictHighBar        = 7.0;     // above this pressure...
+constexpr float    kPredictHighLossGPerS  = 2.05f;   // ...the pump counts this much too much each second
+constexpr const char* kPredictFile        = "/predict.json";   // a builder's own calibration (flow_lab.h)
+constexpr uint8_t  kPredictFitMinShots    = 4;       // shots with a cup weight before the test shots can be fitted
+constexpr uint32_t kPredictAskMinPumpMs   = 5000;    // a shot this short is not asked about (a flush by hand, a mistake)
 constexpr uint32_t kPredictReadingMs      = 100;     // the weight stop looks at the prediction this often
 // Tuning by the user (Skorch, 2026-12-11): after a predicted shot they say what the cup weighed.
 constexpr double   kPredictTuneShare      = 0.5;     // this share of the difference goes into the trim (half: Skorch)
 constexpr double   kPredictTuneMaxErrorG  = 30.0;    // an answer further off than this is refused (the wrong cup?)
 
-// The flow test (flow_lab.h, TEMPORARY: removed once the numbers above are measured)
+// The pump test (flow_lab.h, on calibrate.html): open flow at each power, into a jug on a scale
+// The pump test's own list (calibrate.html START): the powers Skorch measured, 10 s each
+constexpr uint8_t  kFlowTestPowers[]      = {100, 120, 130, 140, 150, 160, 170, 180, 190, 200, 220, 255};
+constexpr uint8_t  kFlowTestDefaultSeconds = 10;
 constexpr uint8_t  kFlowTestMinPower      = 80;
 constexpr uint8_t  kFlowTestMaxPower      = 255;
 constexpr uint8_t  kFlowTestMaxSteps      = 16;      // powers in one sweep
@@ -316,6 +323,7 @@ constexpr uint32_t kShotLogEveryMs        = 200;     // test shots: one line of 
 constexpr uint16_t kShotLogRows           = 460;     // 92 s at 200 ms (the 90 s limit, E8, ends a shot first)
 
 static_assert(kPredictFlowTableRows >= 2, "the flow table needs at least two rows");
+static_assert(kPredictFlowTableRows <= 16, "the flow table holds at most 16 rows (predict::kMaxRows)");
 static_assert(kPredictStallBar > kProfileMaxBar, "the stall pressure must be above any pressure a shot aims for");
 
 // ---------------------------------------------------------------------------

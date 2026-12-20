@@ -69,6 +69,12 @@ uint32_t s_testMaxMs = 0;                // its time limit (E8), fixed when it s
 
 bool switchIsOn() { return digitalRead(pins::kDimmerSync) == LOW; }
 
+// The weight offset stops a real scale early, for the drips still to come. Predicted weight
+// already counts them (it was fitted to the cup's final weight), so it stops at the target.
+double weightOffsetFor(ScaleSource source) {
+  return source == ScaleSource::kPredict ? 0.0 : settings::active().weightOffsetG;
+}
+
 // Pre-infusion is lengthened to 8 s if bloom is on and it was set shorter than 5 s.
 // The setting itself is left alone.
 int effectivePreinfusionS() {
@@ -150,6 +156,13 @@ void startShot(uint32_t nowMs) {
 }
 
 void endShot() {
+  // The cup question (shot.h): a real shot weighed by predicted weight, with the switch on.
+  if (!s_testShot && !s_flushShot && s_state != ShotState::kHold && s_state != ShotState::kIdle &&
+      s_elapsedMs >= config::kPredictAskMinPumpMs && scale::source() == ScaleSource::kPredict &&
+      settings::active().predictTune) {
+    s_tuneAsk = true;
+    s_tuneAskTargetG = predict::weightG();          // the pump has stopped: this is the shot's prediction
+  }
   // The pump is left as it was, as in the prototype (the screen keeps showing the last pump power).
   if (s_testShot) {                                 // a test run: the test is told, and the pump stopped
     s_testRunner->end();
@@ -382,12 +395,8 @@ void update(uint32_t nowMs) {
         const double targetG = s_useProfile ? s_shotProfile.stopAtWeightG : settings::active().targetWeightG;
         const bool weightStop = !s_useProfile || s_shotProfile.stopAtWeightG > 0;
         if (!s_aborted && weightStop &&
-            scale::cutOffReached(nowMs, targetG, settings::active().weightOffsetG)) {
+            scale::cutOffReached(nowMs, targetG, weightOffsetFor(scale::source()))) {
           s_weightReached = true;
-          if (scale::source() == ScaleSource::kPredict && settings::active().predictTune) {
-            s_tuneAsk = true;                     // ask what the cup weighed (shot.h)
-            s_tuneAskTargetG = targetG;
-          }
           // a profile can choose to let the pressure fall by itself instead of releasing it
           s_valvePending = !(s_useProfile && s_shotProfile.rampDownAtWeight);
           s_valveDueFromMs = nowMs;

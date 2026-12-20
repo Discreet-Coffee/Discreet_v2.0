@@ -70,7 +70,7 @@ int main() {
     CHECK(server.request(HTTP_POST, "/api/wifi", {}, "{\"ssid\":\"OpenNet\",\"password\":\"\"}").code == 200, "/api/wifi: no password (an open network) is allowed");
     a = server.request(HTTP_POST, "/api/calibrate", {}, "{\"knownWeightG\":100}"); fakeLoadCellValid(true); CHECK(a.code == 202 || a.code == 409, "calibrate answers 202 started or 409 with a reason");
     a = server.request(HTTP_POST, "/api/calibrate", {}, "{\"knownWeightG\":\"heavy\"}"); CHECK(a.code == 400, "calibrate needs a number");
-    a = server.request(HTTP_GET, "/api/limits"); JsonDocument lim; CHECK(a.code == 200 && !deserializeJson(lim, a.body) && lim["settings"].size() == 13 && lim["live"].size() == 4, "limits: 13 saved (weightOn, predictTrimG and predictTune added 2026-12-11) and 4 live settings");
+    a = server.request(HTTP_GET, "/api/limits"); JsonDocument lim; CHECK(a.code == 200 && !deserializeJson(lim, a.body) && lim["settings"].size() == 14 && lim["live"].size() == 4, "limits: 14 saved (weightOn, predictTrimG and predictTune 2026-12-11, predictOn 2026-12-20) and 4 live settings");
     CHECK(lim["settings"][0]["key"] == "pidKp" && lim["settings"][0]["default"] == 75 && lim["settings"][0]["min"] == 0 && lim["settings"][0]["max"] == 500, "Kp default, min and max come from the table");
     CHECK(lim["settings"][9]["key"] == "loadCellFactor" && lim["settings"][9]["allowZero"] == false && lim["wifi"]["ssidMaxLength"] == 32 && lim["wifi"]["passwordMaxLength"] == 63, "load cell factor may not be zero; Wi-Fi length limits");
     a = server.request(HTTP_GET, "/api/calibration"); JsonDocument c; CHECK(a.code == 200 && !deserializeJson(c, a.body) && !c["state"].isNull() && !c["message"].isNull() && !c["factor"].isNull(), "calibration status");
@@ -155,25 +155,43 @@ int main() {
     predict::overrideReadyForTests(true); fakeLoadCellValid(false); scale::forgetLoadCell(); fakeBle(false, 0);
     settings::fakeActive().predictTune = true; settings::fakeActive().predictTrimG = 0; settings::fakeActive().targetWeightG = 36;
     // a predicted shot at 9 bar until it stops at the weight
-    pinInputs()[pins::kDimmerSync] = 0; analogValues()[pins::kPressureSensor] = (int)(9.0 / 12.0 * 4095);
+    pinInputs()[pins::kDimmerSync] = 0; analogValues()[pins::kPressureSensor] = (int)(6.0 / 12.0 * 4095);
     bool reached = false;
     for (long i = 0; i < 89000 && !reached; i++) { fakeNow()++; pinInputs()[pins::kDimmerSync] = (fakeNow() % 10 != 9) ? 0 : 1;
       scale::update(fakeNow()); pressure::update(shot::pressureReadable(), fakeNow()); shot::update(fakeNow()); reached = shot::state() == ShotState::kWeightReached; }
     CHECK(reached && scale::source() == ScaleSource::kPredict, "the shot stopped on predicted weight");
-    JsonDocument st; deserializeJson(st, web_api::statusJson());
-    CHECK(st["predictAsk"]["pending"] == true && st["predictAsk"]["targetG"] == 36 && st["settings"]["predictTune"] == true, "tuning on: the status asks what the cup weighed");
-    CHECK(ts.request(HTTP_POST, "/api/predict", {}, "{\"cupG\":80}").code == 400 && shot::tuneAskPending(), "more than 30 g off: refused, still asking");
-    auto a = ts.request(HTTP_POST, "/api/predict", {}, "{\"cupG\":41}");
-    JsonDocument rep; deserializeJson(rep, a.body);
-    CHECK(a.code == 200 && fabs((double)rep["trimG"] - 2.5) < 0.01 && fabs(settings::active().predictTrimG - 2.5f) < 0.01, "5 g over: half of it, +2.5 g, goes into the trim");
-    CHECK(!shot::tuneAskPending() && ts.request(HTTP_POST, "/api/predict", {}, "{\"cupG\":41}").code == 409, "answered: not asked again");
+    CHECK(predict::weightG() >= 36.0 && predict::weightG() < 37.6, "at the target itself, not target minus the drip offset (predicted weight counts the drips); up to 0.3 s past it while 3 readings confirm");
+    CHECK(!shot::tuneAskPending(), "not asked while the brew switch is still on");
     pinInputs()[pins::kDimmerSync] = 1; for (int i = 0; i < 300; i++) { fakeNow()++; shot::update(fakeNow()); }
+    JsonDocument st; deserializeJson(st, web_api::statusJson());
+    CHECK(st["predictAsk"]["pending"] == true && fabs((double)st["predictAsk"]["predictedG"] - predict::weightG()) < 0.05 && st["settings"]["predictTune"] == true, "brew switch off: the status asks, with the weight it predicted");
+    CHECK(ts.request(HTTP_POST, "/api/predict", {}, "{\"cupG\":80}").code == 400 && shot::tuneAskPending(), "more than 30 g off: refused, still asking");
+    char five[40]; snprintf(five, sizeof(five), "{\"cupG\":%.2f}", shot::tuneAskTargetG() + 5.0);
+    auto a = ts.request(HTTP_POST, "/api/predict", {}, five);
+    JsonDocument rep; deserializeJson(rep, a.body);
+    CHECK(a.code == 200 && fabs((double)rep["trimG"] - 2.5) < 0.06 && fabs(settings::active().predictTrimG - 2.5f) < 0.06, "5 g over: half of it, +2.5 g, goes into the trim");
+    CHECK(!shot::tuneAskPending() && ts.request(HTTP_POST, "/api/predict", {}, "{\"cupG\":41}").code == 409, "answered: not asked again");
+    // a predicted shot stopped by the brew switch, before its weight: asked too (2026-12-20)
+    settings::fakeActive().predictTrimG = 0; settings::fakeActive().targetWeightG = 90;   // it will not get there
+    pinInputs()[pins::kDimmerSync] = 0;
+    for (long i = 0; i < 15000; i++) { fakeNow()++; pinInputs()[pins::kDimmerSync] = (fakeNow() % 10 != 9) ? 0 : 1;
+      scale::update(fakeNow()); pressure::update(shot::pressureReadable(), fakeNow()); shot::update(fakeNow()); }
+    const double predictedAtOff = predict::weightG();
+    pinInputs()[pins::kDimmerSync] = 1; for (int i = 0; i < 300; i++) { fakeNow()++; shot::update(fakeNow()); }
+    CHECK(shot::tuneAskPending() && shot::tuneAskTargetG() >= predictedAtOff && shot::tuneAskTargetG() < predictedAtOff + 1.0, "stopped by hand after 15 s: asked, against what it predicted when the pump stopped");
+    CHECK(ts.request(HTTP_POST, "/api/predict", {}, "{\"skip\":true}").code == 200 && !shot::tuneAskPending(), "SKIP: no change");
+    settings::fakeActive().targetWeightG = 36;
+    // under 5 s of pumping: not asked
+    pinInputs()[pins::kDimmerSync] = 0;
+    for (long i = 0; i < 3000; i++) { fakeNow()++; pinInputs()[pins::kDimmerSync] = (fakeNow() % 10 != 9) ? 0 : 1; scale::update(fakeNow()); shot::update(fakeNow()); }
+    pinInputs()[pins::kDimmerSync] = 1; for (int i = 0; i < 300; i++) { fakeNow()++; shot::update(fakeNow()); }
+    CHECK(!shot::tuneAskPending(), "a 3 s shot: not asked");
     settings::fakeActive().predictTune = false;
     pinInputs()[pins::kDimmerSync] = 0; reached = false;
     for (long i = 0; i < 89000 && !reached; i++) { fakeNow()++; pinInputs()[pins::kDimmerSync] = (fakeNow() % 10 != 9) ? 0 : 1;
       scale::update(fakeNow()); pressure::update(shot::pressureReadable(), fakeNow()); shot::update(fakeNow()); reached = shot::state() == ShotState::kWeightReached; }
-    CHECK(reached && !shot::tuneAskPending(), "tuning off: never asks");
     pinInputs()[pins::kDimmerSync] = 1; for (int i = 0; i < 300; i++) { fakeNow()++; shot::update(fakeNow()); }
+    CHECK(reached && !shot::tuneAskPending(), "tuning off: never asks");
     predict::overrideReadyForTests(false); fakeLoadCellValid(true); settings::fakeActive().predictTrimG = 0; }
 
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All web API checks passed\n", failures); return failures ? 1 : 0;

@@ -416,3 +416,16 @@ body.wide #spOv .pmv .btn { font-size: 30px; font-weight: 500; }
 .tune-row .btn { width: 56px; font-size: 24px; }
 .tune-row input { width: 110px; font-size: 28px; text-align: center; padding: 6px; }
 .tune-diff { font-size: 18px; font-weight: 700; }
+
+/* ---- the Predicted weight tile (2026-12-20): two switches and a small CALIBRATE ---- */
+.pw-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; margin-top: 8px; cursor: pointer; }
+.pw-row.off { opacity: .4; pointer-events: none; }
+.switch.sm { width: 64px; height: 34px; margin: 0; flex: none; }
+.switch.sm span { border-radius: 17px; }
+.switch.sm span::before { width: 28px; height: 28px; left: 3px; top: 3px; }
+.switch.sm input:checked + span::before { transform: translateX(30px); }
+.pw-cal { min-height: 40px; font-size: 15px; }
+.pw-steps { padding-left: 20px; list-style: decimal; }
+body.wide .pw-tile { gap: 2px; }
+body.wide .pw-tile .pw-row { font-size: 15px; line-height: 1.25; }
+body.wide .pw-tile > .btn:last-child { margin-top: auto; min-height: 48px; }

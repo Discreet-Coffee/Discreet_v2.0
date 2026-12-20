@@ -39,6 +39,7 @@ float getValue(const Settings& s, Id id) {
     case Id::kWeightOn:       return s.weightOn ? 1.0f : 0.0f;
     case Id::kPredictTrimG:   return s.predictTrimG;
     case Id::kPredictTune:    return s.predictTune ? 1.0f : 0.0f;
+    case Id::kPredictOn:      return s.predictOn ? 1.0f : 0.0f;
     case Id::kCount:          break;
   }
   return 0.0f;
@@ -59,6 +60,7 @@ void setValue(Settings& s, Id id, float v) {
     case Id::kWeightOn:       s.weightOn = (v != 0.0f); break;
     case Id::kPredictTrimG:   s.predictTrimG = v; break;
     case Id::kPredictTune:    s.predictTune = (v != 0.0f); break;
+    case Id::kPredictOn:      s.predictOn = (v != 0.0f); break;
     case Id::kCount:          break;
   }
 }
@@ -66,7 +68,7 @@ void setValue(Settings& s, Id id, float v) {
 Id idAt(uint8_t i) { return static_cast<Id>(i); }
 
 // The on/off settings, kept as true/false in the file.
-bool isSwitch(Id id) { return id == Id::kPidOnly || id == Id::kWeightOn || id == Id::kPredictTune; }
+bool isSwitch(Id id) { return id == Id::kPidOnly || id == Id::kWeightOn || id == Id::kPredictTune || id == Id::kPredictOn; }
 
 bool numberAcceptable(const Spec& spec, float v) {
   return !isnan(v) && !isinf(v) && v >= spec.minValue && v <= spec.maxValue &&

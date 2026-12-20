@@ -127,6 +127,7 @@ struct Settings {
   bool  weightOn       = true;    // NEW (2026-12-11): false = no weighing at all (no zeroing, no weight stop)
   float predictTrimG   = 0;       // NEW (2026-12-11): grams added to the predicted weight, learnt from the user's answers
   bool  predictTune    = false;   // NEW (2026-12-11): after each predicted shot, ask what the cup weighed
+  bool  predictOn      = false;   // NEW (2026-12-20): predicted weight may stop a shot (no scale). Off until the user switches it on
   char  wifiSsid[kWifiSsidMaxLen + 1]         = {0};
   char  wifiPassword[kWifiPasswordMaxLen + 1] = {0};
   char  profile[kProfileNameMaxLen + 1]       = {0};   // the selected profile; empty = Classic
@@ -186,7 +187,7 @@ struct MachineStatus {
   float       weightG      = 0;              // the weight to show: the scale's, or the predicted weight
   float       predictedG   = 0;              // the predicted weight (this or the last shot), whatever the source
   float       pumpedG      = 0;              // the water the pump pushed in that shot
-  bool        predictReady = false;          // predicted weight may stop a shot (config.h kPredictReady)
+  bool        predictReady = false;          // predicted weight may stop a shot (settings predictOn)
 
   // Faults
   FaultCode   activeFault  = FaultCode::kNone;

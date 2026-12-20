@@ -1,38 +1,67 @@
 // ============================================================================
-//  predict.h  -  predicted weight (PBW): the weight in the cup worked out from
-//                the pump, for machines with no scale (NEW, 2026-12-11)
+//  predict.h  -  predicted weight: the weight in the cup worked out from the
+//                pump, for machines with no scale (2026-12-11, reworked 2026-12-20)
 //
 //  While a shot pumps, this adds up how much water the pump has pushed:
 //
 //    flow now (g/s) = open flow at this pump power  x  (1 - pressure / stall pressure)
 //
-//  "Open flow at this pump power" comes from the table in config.h (section 14),
-//  measured with the flow test (flow_lab.h): the pump at one power for a few
-//  seconds with no portafilter, the water weighed. Between two rows the flow is
-//  read off a straight line. The pressure part is how a vibration pump behaves:
-//  the harder it pushes, the less it moves, and at the stall pressure it moves
-//  nothing.
+//  "Open flow at this pump power" comes from the flow table: the pump at one power
+//  for a few seconds with no portafilter, the water weighed (the pump test on
+//  calibrate.html). Between two rows the flow is read off a straight line.
 //
-//  The puck and the space above it soak up water before any reaches the cup, so
+//  Not all of that water reaches the cup. Skorch's logged shots (2026-12-20) fit
 //
-//    predicted weight in the cup = water pumped  -  water kept back  +  trim  (never below 0)
+//    held back = a fixed amount  +  so much per second spent above 7 bar
+//
+//  (about 15 g plus 2 g/s: the puck and the space above it, and the pump counting
+//  too much at high pressure). So
+//
+//    predicted weight in the cup = water pumped - held back + trim   (never below 0)
 //
 //  The trim is the user's tuning (settings predictTrimG): after a predicted shot
-//  they can say what the cup really weighed, and half the difference is added
-//  to it (web_api /api/predict, 2026-12-11).
+//  they say what the cup really weighed, and half the difference goes into it.
 //
-//  Only the pump power actually applied counts, so the overpressure cut, a bloom
-//  and the pump stopping at the weight all count as no flow.
+//  The numbers (the table, the stall pressure, the fixed amount and the loss per
+//  second) are a Calibration. Skorch's are built in (config.h section 14); a
+//  builder's own, from calibrate.html, are kept in /predict.json on the SD card
+//  (flow_lab.h loads and saves it), so a firmware update keeps them.
 //
-//  The numbers are placeholders until Skorch's measurements are in (config.h,
-//  kPredictReady). Until then the prediction is worked out and reported, but
-//  never used to stop a shot.
+//  Predicted weight is OFF until the user switches it on (settings predictOn,
+//  Skorch 2026-12-20): until then it is worked out and logged, but never stops a shot.
 // ============================================================================
 #pragma once
 
 #include <stdint.h>
 
 namespace predict {
+
+constexpr uint8_t kMaxRows = 16;
+
+struct FlowRow {
+  uint8_t power;
+  float   gPerS;
+};
+
+struct Calibration {
+  FlowRow rows[kMaxRows];
+  uint8_t rowCount = 0;
+  double  stallBar = 15.0;       // the pump moves nothing at this pressure
+  float   retainG = 0;           // held back whatever the shot (puck, the space above it)
+  double  highBar = 7.0;         // above this pressure...
+  float   highLossGPerS = 0;     // ...this much more is held back each second
+};
+
+// The built-in numbers (config.h, Skorch's machine).
+const Calibration& builtIn();
+
+// The numbers in use. setCalibration checks them first (rising powers, flows 0 to 20 g/s,
+// sensible amounts) and returns false, changing nothing, if they are not.
+const Calibration& calibration();
+bool setCalibration(const Calibration& c);
+bool valid(const Calibration& c);
+void useBuiltIn();
+bool usingBuiltIn();
 
 // The pump has just started (the shot clock starts): count from zero.
 void startShot(uint32_t nowMs);
@@ -45,17 +74,18 @@ void update(uint32_t nowMs, uint8_t power, double pressureBar);
 void setTrimG(float trimG);
 
 float pumpedG();      // water pushed by the pump since the shot started (1 ml = 1 g)
+float highSeconds();  // seconds spent above the high pressure so far this shot
 float weightG();      // the predicted weight in the cup
 
-// The model, on its own (for the tests and the flow test page).
+// The model, on its own (for the tests and the calibration page).
 float openFlowGPerS(uint8_t power);                  // from the table, no pressure
 float flowGPerS(uint8_t power, double pressureBar);  // with the pressure taken into account
 
-// True once the table holds real measurements (config.h kPredictReady): only then
+// True when the user has switched predicted weight on (settings predictOn): only then
 // may a shot stop on the predicted weight.
 bool ready();
 
-// For the host tests only: pretend the measurements are in (or not).
+// For the host tests only: pretend it is switched on (or off).
 void overrideReadyForTests(bool ready);
 
 }  // namespace predict

@@ -1,4 +1,4 @@
-// The TEMPORARY flow test and test shot log (flow_lab.h, 2026-12-11): delete this test with the module.
+// Calibrating predicted weight (flow_lab.h, 2026-12-11; kept for good 2026-12-20): the pump test, the test shot log, the fits and predict.json.
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <dimmable_light.h>
@@ -18,6 +18,7 @@
 #include "settings.h"
 #include "shot.h"
 #include "storage.h"
+namespace settings { Settings& fakeActive(); }
 void fakeLoadCellSample(float); void fakeLoadCellValid(bool); void fakeLoadCellReset(); void fakeBle(bool, float); int fakeLoadCellTares();
 static int failures = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s  (line %d)\n", msg, __LINE__); failures++; } } while (0)
@@ -144,6 +145,77 @@ int main() {
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}");
     g_cupG = 0; run(20000, true); run(3500, false);
     CHECK(status(server)["log"]["shots"].size() == 1, "logging off: no more files"); }
+
+  printf("Calibrating (2026-12-20): START uses the built-in list:\n");
+  { server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"clear\"}");
+    CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"arm\"}").code == 200, "START with no list");
+    auto d = status(server);
+    CHECK(d["flow"]["powers"].size() == sizeof(config::kFlowTestPowers) && d["flow"]["powers"][0] == 100 && d["flow"]["powers"][11] == 255 && d["flow"]["seconds"] == 10,
+          "Skorch's 12 powers, 10 s each");
+    server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"stop\"}"); }
+
+  printf("SAVE PUMP TEST: the averages per power become the flow table, kept in predict.json:\n");
+  { g_bar = 0.8; g_cupG = 0;
+    CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"saveFlow\"}").code == 409, "nothing measured yet: refused");
+    server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"arm\",\"powers\":[150,180,200,255],\"seconds\":3}");
+    run(60000, true); run(300, false);
+    auto d = status(server);
+    CHECK(d["flowFit"]["ok"] == true && d["flowFit"]["table"].size() == 4, "4 powers measured: a table is offered");
+    CHECK(fabs((float)d["flowFit"]["table"][2]["gPerS"] - 4.0f) < 0.2f, "about 4 g/s (the fake pump's flow)");
+    CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"saveFlow\"}").code == 200, "saved");
+    CHECK(!predict::usingBuiltIn() && predict::calibration().rowCount == 4 && predict::calibration().rows[0].power == 150, "now in use");
+    struct stat st; CHECK(stat((fakeState().root + "/predict.json").c_str(), &st) == 0, "predict.json is on the card");
+    predict::useBuiltIn();
+    WebServer again; flow_lab::begin(again);                     // as at the next start-up
+    CHECK(!predict::usingBuiltIn() && predict::calibration().rowCount == 4 && fabs(predict::openFlowGPerS(200) - (float)d["flowFit"]["table"][2]["gPerS"]) < 0.01,
+          "read back at start-up: an update or a restart keeps it");
+    FILE* fp = fopen((fakeState().root + "/predict.json").c_str(), "w"); fputs("{\"flow\":[[200,1],[100,2]]}", fp); fclose(fp);
+    predict::useBuiltIn(); WebServer bad; flow_lab::begin(bad);
+    CHECK(predict::usingBuiltIn(), "a broken predict.json is not used: the built-in numbers");
+    flow_lab::begin(server);                                     // the page's server again (the two above are gone)
+  }
+
+  printf("SAVE SHOT FIT: logged shots with their cup weights:\n");
+  { server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"clear\"}");
+    settings::fakeActive().targetWeightG = 100;                  // no weight stop: shots of different lengths
+    server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":true}");
+    g_bar = 9.0;
+    const long lengths[] = {12000, 18000, 24000, 30000};
+    for (int i = 0; i < 4; i++) { g_cupG = 0; run(lengths[i], true); run(3500, false); }
+    auto d = status(server); JsonArray s = d["log"]["shots"];
+    CHECK(s.size() == 4 && (float)s[3]["highS"] > (float)s[0]["highS"] + 15, "4 shots, each with its time above 7 bar");
+    // the cups as if 5 g + 0.5 g/s above 7 bar was held back: the fit must find exactly that
+    for (int i = 0; i < 4; i++) {
+      const float cup = (float)s[i]["pumpedG"] - 5.0f - 0.5f * (float)s[i]["highS"];
+      char body[80]; snprintf(body, sizeof(body), "{\"action\":\"cup\",\"shot\":%d,\"grams\":%.2f}", i, cup);
+      server.request(HTTP_POST, "/api/flowtest", {}, body);
+    }
+    d = status(server);
+    CHECK(d["shotFit"]["ok"] == true && d["shotFit"]["shots"] == 4, "4 shots with a cup weight: a fit is offered");
+    CHECK(fabs((float)d["shotFit"]["retainG"] - 5.0f) < 0.3f && fabs((float)d["shotFit"]["highLossGPerS"] - 0.5f) < 0.03f && (float)d["shotFit"]["rmsFitG"] < 0.2f,
+          "it finds 5 g + 0.5 g/s");
+    settings::fakeActive().predictTrimG = 3.0f;
+    CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"saveShots\"}").code == 200, "saved");
+    CHECK(fabs(predict::calibration().retainG - 5.0f) < 0.3f && fabs(predict::calibration().highLossGPerS - 0.5f) < 0.03f, "now in use");
+    CHECK(settings::active().predictTrimG == 0, "the trim goes back to 0: the fit holds what it had learnt");
+    server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"clear\"}");
+    CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"saveShots\"}").code == 409, "no shots: refused");
+    settings::fakeActive().targetWeightG = 36; }
+
+  printf("The cup-weight answer is kept with the last logged shot:\n");
+  { g_bar = 9.0; g_cupG = 0; run(20000, true); run(3500, false);
+    flow_lab::noteCupG(35.5f);
+    CHECK(fabs((float)status(server)["log"]["shots"][0]["cupG"] - 35.5f) < 0.01, "kept");
+    flow_lab::noteCupG(40.0f);
+    CHECK(fabs((float)status(server)["log"]["shots"][0]["cupG"] - 35.5f) < 0.01, "a second answer does not overwrite it");
+    g_cupG = 0; run(20000, true); run(1000, false); flow_lab::noteCupG(37.0f); run(2500, false);
+    CHECK(fabs((float)status(server)["log"]["shots"][1]["cupG"] - 37.0f) < 0.01, "answered before the log was finished: still kept with that shot");
+    server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}"); g_bar = 0.8; }
+
+  printf("BUILT-IN: back to Skorch's numbers:\n");
+  { CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"builtIn\"}").code == 200 && predict::usingBuiltIn(), "built-in numbers");
+    struct stat st; CHECK(stat((fakeState().root + "/predict.json").c_str(), &st) != 0, "predict.json deleted");
+    CHECK(status(server)["model"]["builtIn"] == true, "the page says so"); }
 
   CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"clear\"}").code == 200 && status(server)["flow"]["results"].size() == 0, "clear");
   CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"dance\"}").code == 400, "an unknown action is refused");

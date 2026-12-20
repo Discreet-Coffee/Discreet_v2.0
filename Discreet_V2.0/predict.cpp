@@ -4,21 +4,71 @@
 #include "predict.h"
 
 #include "config.h"
+#include "settings.h"
 
 namespace predict {
 
 namespace {
+
+Calibration makeBuiltIn() {
+  Calibration c;
+  c.rowCount = config::kPredictFlowTableRows;
+  for (uint8_t i = 0; i < c.rowCount; i++) {
+    c.rows[i].power = config::kPredictFlowTable[i].power;
+    c.rows[i].gPerS = config::kPredictFlowTable[i].gPerS;
+  }
+  c.stallBar = config::kPredictStallBar;
+  c.retainG = config::kPredictRetainG;
+  c.highBar = config::kPredictHighBar;
+  c.highLossGPerS = config::kPredictHighLossGPerS;
+  return c;
+}
+
+const Calibration kBuiltIn = makeBuiltIn();
+Calibration s_cal = kBuiltIn;
+bool     s_builtIn = true;
 double   s_pumpedG = 0;
+double   s_highMs = 0;
 uint32_t s_lastMs = 0;
 bool     s_running = false;
 bool     s_testReady = false;
 float    s_trimG = 0;
 bool     s_testOverride = false;
+
 }  // namespace
 
+const Calibration& builtIn() { return kBuiltIn; }
+const Calibration& calibration() { return s_cal; }
+bool usingBuiltIn() { return s_builtIn; }
+
+bool valid(const Calibration& c) {
+  if (c.rowCount < 2 || c.rowCount > kMaxRows) return false;
+  for (uint8_t i = 0; i < c.rowCount; i++) {
+    if (!(c.rows[i].gPerS >= 0 && c.rows[i].gPerS <= 20)) return false;
+    if (i > 0 && c.rows[i].power <= c.rows[i - 1].power) return false;   // rising powers only
+  }
+  if (!(c.stallBar > config::kProfileMaxBar && c.stallBar <= 30)) return false;
+  if (!(c.retainG >= 0 && c.retainG <= 80)) return false;
+  if (!(c.highBar >= 1 && c.highBar < c.stallBar)) return false;
+  if (!(c.highLossGPerS >= 0 && c.highLossGPerS <= 6)) return false;
+  return true;
+}
+
+bool setCalibration(const Calibration& c) {
+  if (!valid(c)) return false;
+  s_cal = c;
+  s_builtIn = false;
+  return true;
+}
+
+void useBuiltIn() {
+  s_cal = kBuiltIn;
+  s_builtIn = true;
+}
+
 float openFlowGPerS(uint8_t power) {
-  const config::FlowStep* t = config::kPredictFlowTable;
-  const uint8_t n = config::kPredictFlowTableRows;
+  const FlowRow* t = s_cal.rows;
+  const uint8_t n = s_cal.rowCount;
   if (power <= t[0].power) return power == t[0].power ? t[0].gPerS : 0.0f;   // below the first row the pump moves nothing
   for (uint8_t i = 1; i < n; i++) {
     if (power <= t[i].power) {
@@ -31,13 +81,14 @@ float openFlowGPerS(uint8_t power) {
 
 float flowGPerS(uint8_t power, double pressureBar) {
   double bar = pressureBar < 0 ? 0 : pressureBar;
-  double left = 1.0 - bar / config::kPredictStallBar;
+  double left = 1.0 - bar / s_cal.stallBar;
   if (left < 0) left = 0;
   return static_cast<float>(openFlowGPerS(power) * left);
 }
 
 void startShot(uint32_t nowMs) {
   s_pumpedG = 0;
+  s_highMs = 0;
   s_lastMs = nowMs;
   s_running = true;
 }
@@ -49,18 +100,21 @@ void update(uint32_t nowMs, uint8_t power, double pressureBar) {
   // The power has been on for the whole gap since the last pass (a slow pass, for
   // example a card write, still pumped water), so the whole gap counts.
   s_pumpedG += static_cast<double>(flowGPerS(power, pressureBar)) * dtMs / 1000.0;
+  if (pressureBar > s_cal.highBar) s_highMs += dtMs;
 }
 
 void setTrimG(float trimG) { s_trimG = trimG; }
 
 float pumpedG() { return static_cast<float>(s_pumpedG); }
+float highSeconds() { return static_cast<float>(s_highMs / 1000.0); }
 
 float weightG() {
-  const double cup = s_pumpedG - config::kPredictRetainG + s_trimG;
+  const double heldBack = s_cal.retainG + s_cal.highLossGPerS * (s_highMs / 1000.0);
+  const double cup = s_pumpedG - heldBack + s_trimG;
   return cup > 0 ? static_cast<float>(cup) : 0.0f;
 }
 
-bool ready() { return s_testOverride ? s_testReady : config::kPredictReady; }
+bool ready() { return s_testOverride ? s_testReady : settings::active().predictOn; }
 
 void overrideReadyForTests(bool r) {
   s_testOverride = true;

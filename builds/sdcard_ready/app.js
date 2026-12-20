@@ -12,7 +12,7 @@
 //             brew temperature, while a pressure profile is in use)
 //   Tuning    saved brew and steam temperature and brew weight, SAVE; the ways into
 //             PID (Kp, Ki, Kd, PID only) and ADVANCED (offsets, graph time, scale
-//             calibration, the OPV check, brew by weight); Wi-Fi and files; dark mode.
+//             calibration, the OPV check, predicted weight); Wi-Fi and files; dark mode.
 //             The same pages as the touchscreen (2026-12-20), each with BACK
 //   Profiles  the pressure profiles on the machine, and the profile editor
 //
@@ -72,7 +72,7 @@ const discreet = (() => {
       scaleOn: !!j.scaleOn, steaming: !!j.steaming,
       source: j.scaleSource === 'bluetooth' ? 1 : j.scaleSource === 'loadCell' ? 2 : j.scaleSource === 'predict' ? 3 : 0,
       weightOn: j.weightOn !== false,
-      tuneAsk: !!(j.predictAsk && j.predictAsk.pending), tuneTargetG: (j.predictAsk && j.predictAsk.targetG) || 0,
+      tuneAsk: !!(j.predictAsk && j.predictAsk.pending), tuneTargetG: (j.predictAsk && (j.predictAsk.predictedG || j.predictAsk.targetG)) || 0,
       predictTrimG: set.predictTrimG || 0,          // the weight tile switch (machine V2.3.0; older machines: always on)
       brewOn, scaleWaiting: !!j.scaleWaiting, flushMode: !!j.flushMode,
       profileName: prof.name || '', profileStep: prof.step || 0, profileSteps: prof.steps || 0,
@@ -590,7 +590,7 @@ const discreet = (() => {
   const cfg = { loaded: false, dirty: false, v: {}, saveStage: 0, saveStageAt: 0, saving: false };
   const fieldTiles = {};
   const saveCards = [];
-  let graphTile = null, pidSwitch = null, tuneSwitch = null, trimLine = null, calStatusEl = null;
+  let graphTile = null, pidSwitch = null, tuneSwitch = null, predictSwitch = null, askRow = null, trimLine = null, calStatusEl = null;
 
   function fieldStep(key, dir) {
     if (!cfg.loaded) return;
@@ -610,7 +610,9 @@ const discreet = (() => {
     });
     if (pidSwitch) pidSwitch.checked = !!cfg.v.pidOnly;
     if (tuneSwitch) tuneSwitch.checked = !!cfg.v.predictTune;
-    if (trimLine) setText(trimLine, cfg.loaded ? 'trim learnt: ' + (cfg.v.predictTrimG > 0 ? '+' : '') + Number(cfg.v.predictTrimG).toFixed(1) + ' g' : '');
+    if (predictSwitch) predictSwitch.checked = !!cfg.v.predictOn;
+    if (askRow) askRow.classList.toggle('off', !cfg.v.predictOn);
+    if (trimLine) setText(trimLine, cfg.loaded ? 'learnt so far: ' + (cfg.v.predictTrimG > 0 ? '+' : '') + Number(cfg.v.predictTrimG).toFixed(1) + ' g' : '');
   }
 
   function saveCard(grid) {
@@ -657,13 +659,13 @@ const discreet = (() => {
   // PID:       Kp        - Ki         - Kd             - Save
   //            PID only  -            -                - BACK
   // ADVANCED:  Temp offset - Weight offset - Graph time - Save
-  //            Scale       - OPV           - Brew by weight - BACK
+  //            Scale       - OPV           - Predicted weight - BACK
   function buildDefaults() {
     const tg = $('tunGrid'), pg = $('pidGrid'), ag = $('advGrid');
     ['brewTempC', 'steamTempC', 'targetWeightG'].forEach((k) => { fieldTiles[k] = dialTile(tg, FIELDS[k].title, FIELDS[k].colour, (dir) => fieldStep(k, dir), 120); });
     saveCard(tg);
     navTile(tg, 'PID', 'Kp, Ki, Kd and PID only mode', 'PID', 'pid');
-    navTile(tg, 'ADVANCED', 'Offsets, scale, OPV and brew by weight', 'ADVANCED', 'advanced');
+    navTile(tg, 'ADVANCED', 'Offsets, scale, OPV and predicted weight', 'ADVANCED', 'advanced');
     const wf = el('div', 'card tile nav-tile', tg);
     el('div', 'ctitle', wf, 'WI-FI AND FILES');
     el('div', 'sub center nav-what', wf, 'The machine\'s Wi-Fi, and the files on its SD card');
@@ -705,17 +707,32 @@ const discreet = (() => {
     const cg = el('button', 'btn green', cb, 'CALIBRATE'); cg.type = 'button';
     cg.addEventListener('click', calibrate);
     navTile(ag, 'PRESSURE / OPV', 'Checks the pressure sensor against your OPV, or finds your OPV', 'TEST OPV', null, '/opv.html');
-    // brew by weight: ask the cup weight after a predicted shot (saved with SAVE), the trim it has
-    // learnt, and CALIBRATE (the flow test page, still being made)
-    const bw = el('div', 'card tile', ag);
-    el('div', 'ctitle', bw, 'BREW BY WEIGHT');
-    el('div', 'sub center', bw, 'ask the cup weight after a predicted shot').style.margin = '6px 0 0';
-    const plab = el('label', 'switch', bw);
-    tuneSwitch = el('input', '', plab); tuneSwitch.type = 'checkbox';
-    el('span', '', plab);
-    tuneSwitch.addEventListener('change', () => { if (!cfg.loaded) { tuneSwitch.checked = !!cfg.v.predictTune; return; } cfg.v.predictTune = tuneSwitch.checked; markDirty(); });
+    // predicted weight (Skorch, 2026-12-20): switch it on (off by default: a warning first, and
+    // "ask the cup weight" goes on with it), ask the cup weight after each predicted shot (only
+    // while it is on), and CALIBRATE (calibrate.html). Both switches are saved with SAVE.
+    const bw = el('div', 'card tile pw-tile', ag);
+    el('div', 'ctitle', bw, 'PREDICTED WEIGHT');
+    const row = (text) => {
+      const r = el('label', 'pw-row', bw);
+      el('span', '', r, text);
+      const lab = el('span', 'switch sm', r);
+      const sw = el('input', '', lab); sw.type = 'checkbox';
+      el('span', '', lab);
+      return { r, sw };
+    };
+    const on = row('Use predicted weight');
+    predictSwitch = on.sw;
+    const ask = row('Ask the cup weight after each shot');
+    tuneSwitch = ask.sw; askRow = ask.r;
+    predictSwitch.addEventListener('change', () => {
+      if (!cfg.loaded) { predictSwitch.checked = !!cfg.v.predictOn; return; }
+      cfg.v.predictOn = predictSwitch.checked;
+      if (cfg.v.predictOn) { cfg.v.predictTune = true; $('predictOv').classList.remove('hidden'); }
+      markDirty(); refreshFields();
+    });
+    tuneSwitch.addEventListener('change', () => { if (!cfg.loaded || !cfg.v.predictOn) { tuneSwitch.checked = !!cfg.v.predictTune; return; } cfg.v.predictTune = tuneSwitch.checked; markDirty(); });
     trimLine = el('div', 'sub small center', bw, '');
-    const bc = el('a', 'btn link-btn', bw, 'CALIBRATE'); bc.href = '/flowtest.html';
+    const bc = el('a', 'btn link-btn pw-cal', bw, 'CALIBRATE'); bc.href = '/calibrate.html';
     backTile(ag);
     refreshGraphTile();
     refreshFields();
@@ -736,6 +753,7 @@ const discreet = (() => {
       if (typeof c.targetWeightG !== 'number' && d) cfg.v.targetWeightG = d.targetWeight;
       cfg.v.pidOnly = !!c.pidOnly;
       cfg.v.predictTune = !!c.predictTune;
+      cfg.v.predictOn = !!c.predictOn;
       cfg.loaded = true;
       refreshFields();
     } catch (e) { /* the info line says so */ }
@@ -757,7 +775,7 @@ const discreet = (() => {
     // only the settings these pages edit: the machine keeps everything else (the Wi-Fi details too)
     const body = { pidKp: cfg.v.pidKp, pidKi: cfg.v.pidKi, pidKd: cfg.v.pidKd, tempOffsetC: cfg.v.tempOffsetC,
                    steamTempC: cfg.v.steamTempC, weightOffsetG: cfg.v.weightOffsetG, pidOnly: !!cfg.v.pidOnly,
-                   predictTrimG: cfg.v.predictTrimG, predictTune: !!cfg.v.predictTune,
+                   predictTrimG: cfg.v.predictTrimG, predictTune: !!cfg.v.predictTune, predictOn: !!cfg.v.predictOn,
                    brewTempC: Math.round(cfg.v.brewTempC), targetWeightG: Math.round(cfg.v.targetWeightG) };
     try {
       await api.saveConfig(body);
@@ -1064,14 +1082,14 @@ const discreet = (() => {
   }
 
   // ============================================ predicted weight tuning ====
-  // After a shot that stopped on predicted weight, with TUNE PREDICT on, the machine asks
-  // what the cup weighed. The user sets it (it starts at the weight the shot aimed for);
-  // the card shows how far over or under that is. The machine puts half of it into the trim.
+  // After a predicted shot (once the brew switch is off), with "ask the cup weight" on, the
+  // machine asks what the cup weighed. The card says what it predicted and starts there; it
+  // shows how far over or under that is. The machine puts half of it into the trim.
   const tune = { shownFor: -1, busy: false };
   function tuneCupG() { const v = parseFloat($('tuneCup').value); return isFinite(v) ? v : tune.shownFor; }
   function tuneShowDiff() {
     const diff = Math.round((tuneCupG() - tune.shownFor) * 10) / 10;
-    setText($('tuneDiff'), Math.abs(diff) < 0.05 ? 'On target' : Math.abs(diff).toFixed(1) + ' g ' + (diff > 0 ? 'too much' : 'too little'));
+    setText($('tuneDiff'), Math.abs(diff) < 0.05 ? 'Spot on' : Math.abs(diff).toFixed(1) + ' g ' + (diff > 0 ? 'more' : 'less') + ' than predicted');
     $('tuneDiff').style.color = css(Math.abs(diff) < 0.05 ? 'green' : 'amber');
   }
   function updateTune() {
@@ -1079,7 +1097,7 @@ const discreet = (() => {
     if (!d.tuneAsk || d.brewOn) { ov.classList.add('hidden'); tune.shownFor = -1; return; }
     if (tune.shownFor === d.tuneTargetG && !ov.classList.contains('hidden')) return;
     tune.shownFor = d.tuneTargetG;
-    setText($('tuneAim'), 'The shot aimed for ' + trim(d.tuneTargetG) + ' g. Weigh what is in the cup (not the cup itself) and set it here.');
+    setText($('tuneAim'), 'I predicted this shot at ' + d.tuneTargetG.toFixed(1) + ' g. Weigh what is in the cup (not the cup itself) and enter it.');
     $('tuneCup').value = d.tuneTargetG.toFixed(1);
     tuneShowDiff();
     ov.classList.remove('hidden');
@@ -1170,6 +1188,7 @@ const discreet = (() => {
     $('tuneCup').addEventListener('input', tuneShowDiff);
     $('tuneSave').addEventListener('click', () => tuneSend(false));
     $('tuneSkip').addEventListener('click', () => tuneSend(true));
+    $('predictOk').addEventListener('click', () => $('predictOv').classList.add('hidden'));
 
     $('pNew').addEventListener('click', () => { const p = template(3); p.name = 'New profile'; editorOpen(p, true); });
     $('pTpl').addEventListener('click', () => $('tplOv').classList.remove('hidden'));

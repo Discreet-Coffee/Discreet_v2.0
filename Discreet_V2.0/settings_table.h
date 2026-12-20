@@ -48,6 +48,7 @@ enum class Id : uint8_t {
   kWeightOn,
   kPredictTrimG,
   kPredictTune,
+  kPredictOn,
   kCount
 };
 
@@ -76,6 +77,7 @@ constexpr Spec kSpecs[] = {
     /* kWeightOn       */ {"weightOn",       nullptr,          1.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-11: weighing on or off
     /* kPredictTrimG   */ {"predictTrimG",   nullptr,          0.0f,   -20.0f,    20.0f, true,  "g"},  // NEW 2026-12-11: added to the predicted weight (user tuning)
     /* kPredictTune    */ {"predictTune",    nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-11: ask how each predicted shot landed
+    /* kPredictOn      */ {"predictOn",      nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-20: predicted weight may stop a shot (off: Skorch)
 };
 
 constexpr uint8_t kSpecCount = static_cast<uint8_t>(Id::kCount);

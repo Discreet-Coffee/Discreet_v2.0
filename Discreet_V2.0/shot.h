@@ -68,11 +68,12 @@ constexpr uint8_t kMaxTestRunners = 2;
 void addTestRunner(const TestRunner* runner);
 bool testRunning();
 
-// Predicted weight tuning (2026-12-11): after a shot that stopped on predicted weight,
-// with tuning on (settings predictTune), the screen asks what the cup weighed. Pending
-// until answered or skipped, or the next shot starts.
+// Predicted weight tuning (2026-12-11; 2026-12-20: after every predicted shot): once the
+// brew switch goes off after a shot weighed by predicted weight (at least 5 s of pumping),
+// with "ask the cup weight" on (settings predictTune), the screen and the web page ask
+// what the cup weighed. Pending until answered or skipped, or the next shot starts.
 bool   tuneAskPending();
-double tuneAskTargetG();      // the weight that shot aimed for
+double tuneAskTargetG();      // the weight predicted for that shot (what the cup is compared with)
 void   clearTuneAsk();
 
 // While a shot follows a pressure profile (profile.h): which step is running

@@ -192,11 +192,28 @@
   </div>
 
   <!-- start from a template -->
-  <!-- predicted weight tuning (V2.3.0): after a predicted shot, what did the cup weigh? -->
+  <!-- predicted weight switched on (Skorch, 2026-12-20): a warning first -->
+  <div class="overlay hidden" id="predictOv">
+    <div class="sheet stack">
+      <div class="ctitle" style="color:var(--amber)">PREDICTED WEIGHT: USE WITH CAUTION</div>
+      <div class="sub">With no scale, shots now stop at a weight worked out from the pump. Until it is
+        calibrated for your machine it may be well out.</div>
+      <ol class="steps-list pw-steps">
+        <li>It needs the pressure release valve (version 2 board).</li>
+        <li><b>Ask the cup weight</b> is now on too. For the next 10 shots, weigh the cup on kitchen scales
+          and enter it when asked. Turn it off once your answers are close.</li>
+        <li>Got a Bluetooth scale or the load cell? Run <b>CALIBRATE</b> as well.</li>
+        <li>Tap <b>SAVE</b> to keep it.</li>
+      </ol>
+      <button class="btn green big-btn" id="predictOk" type="button">OK</button>
+    </div>
+  </div>
+
+  <!-- predicted weight tuning (V2.3.0; 2026-12-20): after a predicted shot, what did the cup weigh? -->
   <div class="overlay hidden" id="tuneOv">
     <div class="sheet stack">
-      <div class="ctitle">TUNE PREDICTED WEIGHT</div>
-      <div class="sub center" id="tuneAim">The shot aimed for 36 g. Weigh the cup (without the cup's own weight).</div>
+      <div class="ctitle">PREDICTED WEIGHT</div>
+      <div class="sub center" id="tuneAim">I predicted this shot at 36 g. Weigh what is in the cup and enter it.</div>
       <div class="tune-row">
         <button class="btn" id="tuneMinus" type="button">&minus;</button>
         <input id="tuneCup" type="number" step="0.1" min="0" inputmode="decimal" aria-label="What the cup weighed, in grams">

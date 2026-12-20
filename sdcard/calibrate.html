@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Calibrating predicted weight (flow_lab.h on the machine, /api/flowtest): the pump test,
+       the test shots, and the numbers in use (kept in predict.json on the card). The same look
+       as the main page (app.css). Code in calibrate_page.js. The long guide is on the website. -->
+  <title>Discreet Coffee - Predicted weight</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="shortcut icon" sizes="152x152" href="/wall.png">
+  <link rel="stylesheet" href="app.css">
+  <script>try { if (localStorage.getItem('discreetDark') === '1') document.documentElement.classList.add('dark'); } catch (e) {}</script>
+  <script src="api.js" defer></script>
+  <script src="alerts.js" defer></script>
+  <script src="calibrate_page.js" defer></script>
+  <style>
+    body { padding-bottom: 24px; }
+    .steps { margin: 0; padding-left: 22px; font-size: 15px; line-height: 1.45; }
+    .steps li { margin: 2px 0; }
+    .status { font-size: 15px; font-weight: 700; text-align: center; min-height: 1.2em; color: var(--blue); }
+    .need { font-size: 13px; font-weight: 700; color: var(--amber); }
+    table.cal { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.cal th { text-align: right; color: var(--dim); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+    table.cal td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+    table.cal th:first-child, table.cal td:first-child { text-align: left; }
+    table.cal input { width: 70px; font: inherit; text-align: right; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); }
+    .fit { font-size: 15px; line-height: 1.5; }
+    .fit b.ok { color: var(--green); }
+    .row-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .row-switch .switch { margin: 0; flex: none; }
+    .in-use { font-size: 15px; line-height: 1.5; }
+    .btn:disabled { opacity: .4; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img class="logo" src="logo.png" alt="">Discreet Coffee</div>
+    <a class="btn plain link-btn" href="/#advanced" style="min-height:40px;padding:0 16px">BACK</a>
+  </header>
+  <div id="alertStrip" class="alert-strip hidden"></div>
+
+  <main class="page">
+    <div class="card stack">
+      <div class="ctitle">PREDICTED WEIGHT</div>
+      <div class="in-use" id="inUse">Loading...</div>
+      <div class="sub small">Switch it on, and ask the cup weight, on Tuning &gt; Advanced. The full guide is at discreetcoffee.co.uk.</div>
+    </div>
+
+    <!-- 1. the pump test: open flow at each power, into a jug on the scale -->
+    <div class="card stack">
+      <div class="ctitle">1&nbsp;&nbsp;PUMP TEST</div>
+      <div class="need">Needs a Bluetooth scale or the load cell.</div>
+      <ol class="steps">
+        <li>Portafilter out. An empty 1 litre jug on the scale, under the group.</li>
+        <li>Tap START, then turn the brew switch on and leave it on (about 4 minutes).</li>
+        <li>When it says All done, turn the brew switch off and empty the jug. Twice is better.</li>
+      </ol>
+      <div class="btns2">
+        <button class="btn green big-btn" id="flowStart" type="button">START</button>
+        <button class="btn outline-red big-btn" id="flowStop" type="button">STOP</button>
+      </div>
+      <div class="status" id="flowStatus"></div>
+      <table class="cal hidden" id="flowTable"><thead><tr><th>Power</th><th>Measured g/s</th><th>In use g/s</th></tr></thead><tbody></tbody></table>
+      <div class="btns2">
+        <button class="btn blue" id="flowSave" type="button" disabled>SAVE PUMP TEST</button>
+        <button class="btn plain" id="flowClear" type="button">CLEAR</button>
+      </div>
+    </div>
+
+    <!-- 2. test shots: real shots, logged, with the weight that reached the cup -->
+    <div class="card stack">
+      <div class="ctitle">2&nbsp;&nbsp;TEST SHOTS</div>
+      <div class="need">Any scale: Bluetooth, the load cell, or kitchen scales.</div>
+      <ol class="steps">
+        <li>Switch LOG SHOTS on.</li>
+        <li>Pull 10 shots as normal, some quick and some slow (4 at least).</li>
+        <li>No Bluetooth scale or load cell? Weigh the cup and type it in below, or answer the pop-up after each shot.</li>
+        <li>Tap SAVE SHOT FIT.</li>
+      </ol>
+      <div class="row-switch">
+        <b>LOG SHOTS</b>
+        <label class="switch"><input type="checkbox" id="logSwitch"><span></span></label>
+      </div>
+      <div class="status" id="logStatus"></div>
+      <table class="cal hidden" id="shotTable"><thead><tr><th>Shot</th><th>Time s</th><th>Above 7 bar s</th><th>Pumped g</th><th>Predicted g</th><th>Cup g</th></tr></thead><tbody></tbody></table>
+      <div class="fit" id="fit"></div>
+      <button class="btn blue" id="shotSave" type="button" disabled>SAVE SHOT FIT</button>
+    </div>
+
+    <!-- 3. the numbers in use, and going back to the built-in ones -->
+    <div class="card stack">
+      <div class="ctitle">3&nbsp;&nbsp;LEARN AS YOU GO</div>
+      <div class="sub">With Ask the cup weight on, each answer moves the prediction half way to what you weighed.
+        Turn it off once your answers are close.</div>
+      <button class="btn plain" id="builtIn" type="button">BACK TO THE BUILT-IN NUMBERS</button>
+    </div>
+  </main>
+</body>
+</html>

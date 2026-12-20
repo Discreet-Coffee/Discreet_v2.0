@@ -139,6 +139,38 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     check(nodes.saveMessage.textContent === 'Configuration saved.', 'saved message');
     calls.length = 0; await nodes.calibrateButton.l.click(); await new Promise((r) => setTimeout(r, 20));
     check(calls[0].path === '/api/calibrate' && calls[0].body.knownWeightG === 100 && /Calibrated and saved/.test(nodes.calibrationMessage.textContent), 'calibration starts and reports the result'); }
+  // ---- predicted weight calibration page (calibrate_page.js, 2026-12-20) ----
+  { const html = fs.readFileSync(W + 'calibrate.html', 'utf8');
+    const ids = [...fs.readFileSync(W + 'calibrate_page.js', 'utf8').matchAll(/\$\('(\w+)'\)/g)].map((m) => m[1]);
+    ids.forEach((id) => check(html.includes('id="' + id + '"'), 'calibrate.html has #' + id));
+    const ft = { firmware: 'V2.3.9',
+      flow: { armed: false, phase: 'done', message: 'All done.', seconds: 10, next: 12, power: 255, liveG: 0, scale: true, powers: [],
+              results: [] },
+      log: { on: true, logging: false, shots: [{ file: 1, seconds: 30, pumpedG: 90, predictedG: 36, scaleG: -1, cupG: 35, avgBar: 8, highS: 20 }] },
+      live: { brewSwitchOn: false, pumpPower: 0, pressureBar: 0, scaleG: 0, pumpedG: 0, predictedG: 0 },
+      model: { ready: false, builtIn: true, stallBar: 15, retainG: 14.6, highBar: 7, highLossGPerS: 2.05, trimG: 1.5, ask: true, table: [{ power: 100, gPerS: 0 }, { power: 255, gPerS: 8.35 }] },
+      flowFit: { ok: true, table: [{ power: 150, gPerS: 5.5 }, { power: 255, gPerS: 8.4 }] },
+      shotFit: { ok: false, shots: 1, needShots: 4, retainG: 0, highLossGPerS: 0, rmsNowG: 2.4, rmsFitG: 0 } };
+    const nodes = {};
+    [...new Set(ids)].forEach((id) => { nodes[id] = { id, textContent: '', innerHTML: '', checked: false, disabled: false,
+      classList: { toggle() {}, add() {}, remove() {} }, addEventListener(t, f) { (this.l = this.l || {})[t] = f; }, tBodies: [{ innerHTML: '' }] }; });
+    const posts = [];
+    const fetchCal = async (path, opt = {}) => { if (opt.method === 'POST') posts.push(JSON.parse(opt.body));
+      return { ok: true, status: 200, json: async () => (opt.method === 'POST' ? { ok: true } : ft) }; };
+    const ctx = { console, setInterval: () => 0, fetch: fetchCal, Date, confirm: () => true, getComputedStyle: () => ({ getPropertyValue: () => '' }),
+                  document: { getElementById: (id) => nodes[id], documentElement: {} } };
+    run(['calibrate_page.js'], ctx); await new Promise((r) => setTimeout(r, 20));
+    check(nodes.inUse.innerHTML.includes('Switched off') && nodes.inUse.innerHTML.includes('built in') && nodes.inUse.innerHTML.includes('+1.5 g'), 'calibrate: what is in use');
+    check(nodes.flowTable.tBodies[0].innerHTML.includes('<td>150</td><td>5.50</td><td></td>') && nodes.flowTable.tBodies[0].innerHTML.includes('<td>255</td><td>8.40</td><td>8.35</td>'), 'calibrate: measured beside in use, per power');
+    check(nodes.flowSave.disabled === false && nodes.shotSave.disabled === true, 'calibrate: SAVE PUMP TEST ready, SAVE SHOT FIT not yet');
+    check(nodes.fit.innerHTML.includes('2.4 g') && nodes.fit.innerHTML.includes('3 more shots'), 'calibrate: how far off now, and how many shots to go');
+    check(nodes.shotTable.tBodies[0].innerHTML.includes('value="35.0"'), 'calibrate: the shot\'s cup weight in its box');
+    nodes.flowStart.l.click(); nodes.shotSave.l.click(); nodes.builtIn.l.click();
+    await new Promise((r) => setTimeout(r, 20));
+    check(posts.some((p) => p.action === 'arm' && !p.powers) && posts.some((p) => p.action === 'saveShots') && posts.some((p) => p.action === 'builtIn'), 'calibrate: START (the built-in list), SAVE SHOT FIT, BUILT-IN');
+    nodes.shotTable.l.focusout({ target: { dataset: { shot: '0' }, value: '36.4' } }); await new Promise((r) => setTimeout(r, 20));
+    check(posts.some((p) => p.action === 'cup' && p.shot === 0 && p.grams === 36.4), 'calibrate: a typed cup weight is sent'); }
+
   // ---- error handling ----
   { const ctx = { fetch: makeFetch({ 'POST /api/adjust': { ok: false, status: 400, body: { error: 'Unknown parameter' } } }) }; run(['api.js'], ctx);
     let message = ''; try { await vm.runInContext('api.adjust("x", 1)', ctx); } catch (e) { message = e.message + ':' + e.status; } check(message === 'Unknown parameter:400', 'errors from the machine become exceptions with the message and status'); }

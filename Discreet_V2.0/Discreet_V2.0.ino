@@ -11,7 +11,7 @@
 //    temperature pressure pump valve             the machine
 //    load_cell ble_scale scale                   weighing
 //    shot profile control machine_status         the shot, pressure profiles and the commands
-//    predict                                     predicted weight with no scale (flow_lab: TEMPORARY tests)
+//    predict                                     predicted weight with no scale (flow_lab: its calibration)
 //    memory_watch                                 warns (H7) if memory runs low
 //    network web_server web_api web_files        Wi-Fi and the web pages
 //
@@ -117,7 +117,7 @@ void loop() {
   pressure::update(shot::pressureReadable(), now);
   temperature::update(now);
   shot::update(now);
-  flow_lab::update(now);                    // TEMPORARY: test shot log (flow_lab.h)
+  flow_lab::update(now);                    // the test shot log (flow_lab.h)
   opv_check::update(now);                   // E2 back on when no OPV check is running (opv_check.h)
   faults::update(now);
   memory_watch::update(now);

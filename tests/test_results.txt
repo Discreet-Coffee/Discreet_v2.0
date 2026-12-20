@@ -17,7 +17,7 @@ PASS  memory_watch: memory watch: H7 once when memory runs low, silent otherwise
 PASS  wifi_mode: wifi mode: own network when needed, asks before going back
 PASS  profiles: All profile checks passed
 PASS  web_api: All web API checks passed
-PASS  flow_test_TEMPORARY: All flow test checks passed
+PASS  predict_calibration: All flow test checks passed
 PASS  opv_check: All OPV checks passed
 PASS  whole_firmware_scenario_1:   [debug] beeps='ss s' fault=0 edges=7
 PASS  whole_firmware_scenario_2: Boot without a card:

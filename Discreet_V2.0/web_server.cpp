@@ -18,7 +18,7 @@ WebServer s_server(config::kHttpPort);
 void begin() {
   web_files::registerRoutes(s_server);
   web_api::registerRoutes(s_server);
-  flow_lab::begin(s_server);      // TEMPORARY: the flow test for predicted weight (flow_lab.h)
+  flow_lab::begin(s_server);      // calibrating predicted weight (flow_lab.h)
   opv_check::begin(s_server);     // the OPV check: is the pressure sensor right? (opv_check.h)
   s_server.onNotFound([]() { web_files::serveRequestedFile(s_server); });
   s_server.begin();

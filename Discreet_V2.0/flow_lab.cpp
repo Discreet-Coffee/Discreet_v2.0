@@ -1,5 +1,5 @@
 // ============================================================================
-//  flow_lab.cpp  -  TEMPORARY. See flow_lab.h.
+//  flow_lab.cpp  -  calibrating predicted weight. See flow_lab.h.
 // ============================================================================
 #include "flow_lab.h"
 
@@ -12,6 +12,7 @@
 #include "pressure.h"
 #include "pump.h"
 #include "scale.h"
+#include "settings.h"
 #include "shot.h"
 #include "storage.h"
 #include "types.h"
@@ -232,6 +233,7 @@ struct ShotSummary {
   float    scaleG;       // kNoWeight = no scale
   float    cupG;         // kNoWeight until typed in
   float    avgBar;
+  float    highS;        // seconds above the high pressure (predict.h)
 };
 
 bool        s_logOn = false;
@@ -248,6 +250,7 @@ uint32_t    s_logBarCount = 0;
 ShotSummary s_shots[kMaxShots];
 uint8_t     s_shotCount = 0;
 uint8_t     s_fileNo = 0;
+float       s_pendingCupG = kNoWeight;   // a cup weight that came in during the last 3 s of logging
 
 int16_t tenths(float v) {
   const float x = roundf(v * 10.0f);
@@ -268,8 +271,10 @@ uint8_t writeLog() {
   File f = storage::openWrite(path);
   if (!f) return 0;
   char line[120];
-  snprintf(line, sizeof(line), "# Discreet %s test shot. Model: stall %.1f bar, retain %.1f g\n",
-           config::kFirmwareVersion, config::kPredictStallBar, static_cast<double>(config::kPredictRetainG));
+  const predict::Calibration& cal = predict::calibration();
+  snprintf(line, sizeof(line), "# Discreet %s test shot. Model: stall %.1f bar, retain %.1f g + %.2f g/s above %.1f bar%s\n",
+           config::kFirmwareVersion, cal.stallBar, static_cast<double>(cal.retainG), static_cast<double>(cal.highLossGPerS),
+           cal.highBar, predict::usingBuiltIn() ? " (built in)" : "");
   writeLine(f, line);
   writeLine(f, "seconds,pumpPower,pressureBar,scaleG,pumpedG,predictedG\n");
   for (uint16_t i = 0; i < s_rowCount; i++) {
@@ -298,6 +303,8 @@ void finishLog() {
   s.scaleG = s_endScaleG;
   s.cupG = kNoWeight;
   s.avgBar = s_logBarCount ? static_cast<float>(s_logBarSum / s_logBarCount) : 0.0f;
+  s.highS = predict::highSeconds();
+  if (s_pendingCupG >= 0) { s.cupG = s_pendingCupG; s_pendingCupG = kNoWeight; }   // answered before the file was done
   Serial.printf("[test shot] %u: pumped %.1f g, scale %.1f g, file %u\n", s_shotCount, static_cast<double>(s.pumpedG),
                 static_cast<double>(s.scaleG), s.number);
 }
@@ -306,6 +313,142 @@ void noteEndScale() {
   if (!scale::available()) return;
   const float w = scale::weightG();
   if (w > s_endScaleG) s_endScaleG = w;
+}
+
+// ---------------------------------------------------------------- the fits
+// The pump test's results, averaged per power, as a new flow table (the rest of the numbers
+// as they are now). Needs at least 4 different powers.
+bool flowProposal(predict::Calibration& out) {
+  out = predict::calibration();
+  uint8_t n = 0;
+  float sum[predict::kMaxRows] = {};
+  uint8_t count[predict::kMaxRows] = {};
+  uint8_t power[predict::kMaxRows] = {};
+  for (uint8_t i = 0; i < s_resultCount; i++) {
+    const FlowResult& r = s_results[i];
+    if (!r.scale || r.pumpMs == 0 || r.grams < 0) continue;
+    uint8_t k = 0;
+    while (k < n && power[k] != r.power) k++;
+    if (k == n) {
+      if (n == predict::kMaxRows) continue;
+      power[n++] = r.power;
+    }
+    sum[k] += r.grams / (r.pumpMs / 1000.0f);
+    count[k]++;
+  }
+  if (n < 4) return false;
+  // rising power order (a handful of rows: a simple insertion sort)
+  for (uint8_t i = 1; i < n; i++)
+    for (uint8_t j = i; j > 0 && power[j] < power[j - 1]; j--) {
+      const uint8_t p = power[j]; power[j] = power[j - 1]; power[j - 1] = p;
+      const float s = sum[j]; sum[j] = sum[j - 1]; sum[j - 1] = s;
+      const uint8_t c = count[j]; count[j] = count[j - 1]; count[j - 1] = c;
+    }
+  out.rowCount = n;
+  for (uint8_t i = 0; i < n; i++) {
+    out.rows[i].power = power[i];
+    const float g = sum[i] / count[i];
+    out.rows[i].gPerS = g < 0 ? 0 : roundf(g * 100.0f) / 100.0f;
+  }
+  return predict::valid(out);
+}
+
+// The weight that reached the cup: typed in or answered, else the scale's.
+float cupOf(const ShotSummary& s) { return s.cupG >= 0 ? s.cupG : s.scaleG; }
+
+struct ShotFit {
+  bool    ok = false;
+  uint8_t shots = 0;      // shots with a cup weight
+  float   retainG = 0;
+  float   highLossGPerS = 0;
+  float   rmsNowG = 0;    // how far off the numbers in use are, on these shots
+  float   rmsFitG = 0;    // and the fitted ones
+};
+
+// pumped - cup = retain + loss x seconds above 7 bar, by least squares over the logged shots
+// with a cup weight. If the shots all spent about the same time above 7 bar, the loss per
+// second cannot be told apart from the fixed amount: the loss in use is kept and only the
+// fixed amount is fitted.
+ShotFit shotFit() {
+  ShotFit f;
+  const predict::Calibration& cal = predict::calibration();
+  double sx = 0, sy = 0, sxx = 0, sxy = 0, sNow = 0;
+  for (uint8_t i = 0; i < s_shotCount; i++) {
+    const float cup = cupOf(s_shots[i]);
+    if (cup <= 0) continue;
+    const double x = s_shots[i].highS, y = s_shots[i].pumpedG - cup;
+    sx += x; sy += y; sxx += x * x; sxy += x * y;
+    const double e = y - (cal.retainG + cal.highLossGPerS * x);
+    sNow += e * e;
+    f.shots++;
+  }
+  if (f.shots == 0) return f;
+  f.rmsNowG = static_cast<float>(sqrt(sNow / f.shots));
+  if (f.shots < config::kPredictFitMinShots) return f;
+  const double n = f.shots, spread = sxx - sx * sx / n;
+  double b = cal.highLossGPerS;
+  if (spread > 4.0 * n) b = (sxy - sx * sy / n) / spread;      // the times differ by more than about 2 s
+  if (b < 0) b = 0;
+  if (b > 6) b = 6;
+  double a = (sy - b * sx) / n;
+  if (a < 0) a = 0;
+  if (a > 80) a = 80;
+  double sFit = 0;
+  for (uint8_t i = 0; i < s_shotCount; i++) {
+    const float cup = cupOf(s_shots[i]);
+    if (cup <= 0) continue;
+    const double e = (s_shots[i].pumpedG - cup) - (a + b * s_shots[i].highS);
+    sFit += e * e;
+  }
+  f.retainG = static_cast<float>(round(a * 10.0) / 10.0);
+  f.highLossGPerS = static_cast<float>(round(b * 100.0) / 100.0);
+  f.rmsFitG = static_cast<float>(sqrt(sFit / n));
+  f.ok = true;
+  return f;
+}
+
+// ---------------------------------------------------------------- /predict.json
+// {"flow":[[100,0],[120,2.33],...],"stallBar":15,"retainG":14.6,"highBar":7,"highLossGPerS":2.05}
+bool saveCalibration(const predict::Calibration& c) {
+  JsonDocument doc;
+  JsonArray flow = doc["flow"].to<JsonArray>();
+  for (uint8_t i = 0; i < c.rowCount; i++) {
+    JsonArray row = flow.add<JsonArray>();
+    row.add(c.rows[i].power);
+    row.add(c.rows[i].gPerS);
+  }
+  doc["stallBar"] = c.stallBar;
+  doc["retainG"] = c.retainG;
+  doc["highBar"] = c.highBar;
+  doc["highLossGPerS"] = c.highLossGPerS;
+  char text[640];
+  const size_t len = serializeJson(doc, text, sizeof(text));
+  if (len == 0 || len >= sizeof(text)) return false;
+  return storage::writeAtomic(config::kPredictFile, "/predict.tmp", "/predict.bak", text, len);
+}
+
+bool loadCalibration() {
+  char text[640];
+  size_t len = 0;
+  if (!storage::readText(config::kPredictFile, text, sizeof(text), &len)) return false;
+  JsonDocument doc;
+  if (deserializeJson(doc, text, len)) return false;
+  predict::Calibration c;
+  JsonArray flow = doc["flow"].as<JsonArray>();
+  if (flow.isNull()) return false;
+  for (JsonArray row : flow) {
+    if (c.rowCount == predict::kMaxRows) return false;
+    const int p = row[0] | -1;
+    if (p < 0 || p > 255) return false;
+    c.rows[c.rowCount].power = static_cast<uint8_t>(p);
+    c.rows[c.rowCount].gPerS = row[1] | -1.0f;
+    c.rowCount++;
+  }
+  c.stallBar = doc["stallBar"] | 0.0;
+  c.retainG = doc["retainG"] | -1.0f;
+  c.highBar = doc["highBar"] | 0.0;
+  c.highLossGPerS = doc["highLossGPerS"] | -1.0f;
+  return predict::setCalibration(c);           // checked: a bad file changes nothing
 }
 
 // ---------------------------------------------------------------- the page
@@ -363,6 +506,7 @@ void handleGet() {
     o["scaleG"] = s.scaleG;
     o["cupG"] = s.cupG;
     o["avgBar"] = s.avgBar;
+    o["highS"] = s.highS;
   }
 
   JsonObject live = doc["live"].to<JsonObject>();
@@ -373,16 +517,42 @@ void handleGet() {
   live["pumpedG"] = predict::pumpedG();
   live["predictedG"] = predict::weightG();
 
-  JsonObject model = doc["model"].to<JsonObject>();
-  model["ready"] = predict::ready();
-  model["stallBar"] = config::kPredictStallBar;
-  model["retainG"] = config::kPredictRetainG;
+  const predict::Calibration& cal = predict::calibration();
+  JsonObject model = doc["model"].to<JsonObject>();         // the numbers in use
+  model["ready"] = predict::ready();                         // switched on (settings predictOn)
+  model["builtIn"] = predict::usingBuiltIn();
+  model["stallBar"] = cal.stallBar;
+  model["retainG"] = cal.retainG;
+  model["highBar"] = cal.highBar;
+  model["highLossGPerS"] = cal.highLossGPerS;
+  model["trimG"] = settings::active().predictTrimG;
+  model["ask"] = settings::active().predictTune;              // "ask the cup weight" switch
   JsonArray table = model["table"].to<JsonArray>();
-  for (uint8_t i = 0; i < config::kPredictFlowTableRows; i++) {
+  for (uint8_t i = 0; i < cal.rowCount; i++) {
     JsonObject o = table.add<JsonObject>();
-    o["power"] = config::kPredictFlowTable[i].power;
-    o["gPerS"] = config::kPredictFlowTable[i].gPerS;
+    o["power"] = cal.rows[i].power;
+    o["gPerS"] = cal.rows[i].gPerS;
   }
+  predict::Calibration pf;
+  JsonObject fp = doc["flowFit"].to<JsonObject>();           // the pump test as a flow table
+  fp["ok"] = flowProposal(pf);
+  if (fp["ok"]) {
+    JsonArray rows = fp["table"].to<JsonArray>();
+    for (uint8_t i = 0; i < pf.rowCount; i++) {
+      JsonObject o = rows.add<JsonObject>();
+      o["power"] = pf.rows[i].power;
+      o["gPerS"] = pf.rows[i].gPerS;
+    }
+  }
+  const ShotFit sf = shotFit();
+  JsonObject sp = doc["shotFit"].to<JsonObject>();           // the test shots
+  sp["ok"] = sf.ok;
+  sp["shots"] = sf.shots;
+  sp["needShots"] = config::kPredictFitMinShots;
+  sp["retainG"] = sf.retainG;
+  sp["highLossGPerS"] = sf.highLossGPerS;
+  sp["rmsNowG"] = sf.rmsNowG;
+  sp["rmsFitG"] = sf.rmsFitG;
   sendJson(200, doc);
 }
 
@@ -395,8 +565,13 @@ void handlePost() {
   if (strcmp(action, "arm") == 0) {
     if (shot::brewSwitchOn()) { sendError(409, "Turn the brew switch off first"); return; }
     JsonArray list = doc["powers"].as<JsonArray>();
+    if (list.isNull()) {                                     // START on the page: the built-in list
+      list = doc["powers"].to<JsonArray>();
+      for (uint8_t p : config::kFlowTestPowers) list.add(p);
+      if (!doc["seconds"].is<int>()) doc["seconds"] = config::kFlowTestDefaultSeconds;
+    }
     const int seconds = doc["seconds"] | 0;
-    if (list.isNull() || list.size() == 0 || list.size() > config::kFlowTestMaxSteps) { sendError(400, "powers: 1 to 16 numbers"); return; }
+    if (list.size() == 0 || list.size() > config::kFlowTestMaxSteps) { sendError(400, "powers: 1 to 16 numbers"); return; }
     if (seconds < 1 || seconds > config::kFlowTestMaxSeconds) { sendError(400, "seconds: 1 to 30"); return; }
     uint8_t powers[config::kFlowTestMaxSteps];     // checked in full first: a refused list changes nothing (MS-09)
     uint8_t n = 0;
@@ -430,6 +605,26 @@ void handlePost() {
     s_shots[i].cupG = g;
   } else if (strcmp(action, "log") == 0) {
     s_logOn = doc["on"] | false;
+  } else if (strcmp(action, "saveFlow") == 0) {
+    predict::Calibration c;
+    if (!flowProposal(c)) { sendError(409, "Run the pump test first (at least 4 powers)"); return; }
+    if (!predict::setCalibration(c) || !saveCalibration(c)) { sendError(500, "Could not save /predict.json on the card"); return; }
+    Serial.println("[predict] pump test saved as the flow table");
+  } else if (strcmp(action, "saveShots") == 0) {
+    const ShotFit f = shotFit();
+    if (!f.ok) { sendError(409, "Needs at least 4 logged shots with a cup weight"); return; }
+    predict::Calibration c = predict::calibration();
+    c.retainG = f.retainG;
+    c.highLossGPerS = f.highLossGPerS;
+    if (!predict::setCalibration(c) || !saveCalibration(c)) { sendError(500, "Could not save /predict.json on the card"); return; }
+    settings::setPredictTrimG(0);                            // the fit now holds what the trim had learnt
+    Serial.printf("[predict] shot fit saved: %.1f g + %.2f g/s\n", static_cast<double>(f.retainG), static_cast<double>(f.highLossGPerS));
+  } else if (strcmp(action, "builtIn") == 0) {
+    storage::remove(config::kPredictFile);
+    storage::remove("/predict.bak");
+    predict::useBuiltIn();
+    settings::setPredictTrimG(0);
+    Serial.println("[predict] back to the built-in numbers");
   } else {
     sendError(400, "Unknown action");
     return;
@@ -441,9 +636,16 @@ void handlePost() {
 
 void begin(WebServer& server) {
   s_server = &server;
+  if (loadCalibration()) Serial.println("[predict] using /predict.json");
   server.on("/api/flowtest", HTTP_GET, handleGet);
   server.on("/api/flowtest", HTTP_POST, handlePost);
   shot::addTestRunner(&kRunner);
+}
+
+void noteCupG(float grams) {
+  if (!(grams > 0)) return;
+  if (s_finishing) { s_pendingCupG = grams; return; }       // the file is still being finished
+  if (s_shotCount > 0 && s_shots[s_shotCount - 1].cupG < 0) s_shots[s_shotCount - 1].cupG = grams;
 }
 
 void update(uint32_t nowMs) {
