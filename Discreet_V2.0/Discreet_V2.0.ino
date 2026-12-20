@@ -26,6 +26,7 @@
 #include "loop_guard.h"
 #include "memory_watch.h"
 #include "network.h"
+#include "opv_check.h"
 #include "pressure.h"
 #include "profile.h"
 #include "pump.h"
@@ -117,6 +118,7 @@ void loop() {
   temperature::update(now);
   shot::update(now);
   flow_lab::update(now);                    // TEMPORARY: test shot log (flow_lab.h)
+  opv_check::update(now);                   // E2 back on when no OPV check is running (opv_check.h)
   faults::update(now);
   memory_watch::update(now);
   buzzer::update();

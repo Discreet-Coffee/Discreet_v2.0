@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.3.5";
+constexpr const char* kFirmwareVersion = "V2.3.6";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -280,21 +280,28 @@ constexpr uint32_t kFlowTestDrainMs       = 10000;   // after each power: 10 s f
 constexpr uint32_t kFlowTestMarginMs      = 20000;   // the sweep's own time limit: its planned length plus this (not the 90 s shot limit)
 constexpr float    kFlowTestMaxScaleG     = 900.0f;  // stop the sweep before the jug overloads the 1 kg load cell
 constexpr double   kFlowTestCutBar        = 10.0;    // pump cut above this (a portafilter left in)
-// The OPV test (flow_lab.h, TEMPORARY, Skorch 2026-12-20): a blind basket and the pump at one
-// power, to see what the sensor reads when the over-pressure valve (12 bar) opens.
-constexpr uint8_t  kOpvTestDefaultPower   = 150;     // Skorch 20 Dec: 140 and 145 could not hold 10 bar, 150 climbs slowly
-constexpr uint32_t kOpvRowEveryMs         = 50;      // 20 readings a second (the sensor is read every 50 ms)
-constexpr uint16_t kOpvRows               = 900;     // 45 s of readings
-constexpr uint32_t kOpvMaxPumpMs          = 30000;   // the pump stops after this whatever happens
-constexpr uint32_t kOpvPastTopMs          = 10000;   // after the sensor reads its top, pump this long more (Skorch: 10 s)
-constexpr uint8_t  kOpvFastPower          = 190;     // the start: this power until the reading reaches...
-constexpr double   kOpvFastUntilBar       = 10.0;    // ...this, then the chosen power (Skorch: slow powers took too long)
-constexpr double   kOpvFitFromBar         = 10.0;    // the rise at the chosen power is fitted from here...
-constexpr double   kOpvFitToBar           = 11.95;   // ...to just under the sensor's top, and carried on past it
-constexpr double   kOpvPredictBar         = 13.0;    // the page shows when the line reaches this
+// The OPV check (opv_check.h, Skorch 2026-12-20): is the pressure sensor right? A blind basket,
+// pushed just past the over-pressure valve. E2 is not watched during a run.
+constexpr uint8_t  kOpvFlushPower         = 255;     // first, flat out...
+constexpr uint32_t kOpvFlushMs            = 5000;    // ...for this long, so the OPV's pipe is full of water
+constexpr uint32_t kOpvDumpMs             = 1500;    // then the valve relay lets the pressure out this long...
+constexpr uint32_t kOpvSettleMs           = 700;     // ...and closes; this long later the reading is checked
+constexpr double   kOpvDroppedMarginBar   = 1.0;     // it must be this far under the OPV to start the climb
+constexpr uint8_t  kOpvFastPower          = 190;     // the climb: this power until...
+constexpr double   kOpvFastUntilBar       = 10.0;    // ...this (or 2 bar under the OPV if lower)...
+constexpr double   kOpvFastUnderOpvBar    = 2.0;
+constexpr uint8_t  kOpvPower              = 150;     // ...then this (Skorch: 140 and 145 could not hold 10 bar)
+constexpr double   kOpvAboveBar           = 1.0;     // stop this far past the OPV (12 -> 13, 9 -> 10)
+constexpr double   kOpvTrustBar           = 11.5;    // above this the reading is not trusted (it tops out at 12):
+constexpr double   kOpvFitToBar           = 11.95;   // the rise at kOpvPower, fitted up to here, is carried on
+constexpr double   kOpvMinBar             = 6.0;     // the OPV pressures the page accepts
+constexpr double   kOpvMaxBar             = 15.0;
+constexpr uint32_t kOpvMaxClimbMs         = 30000;   // the climb stops after this, target reached or not
 constexpr uint32_t kOpvHoldMs             = 20000;   // readings carry on this long after the pump stops
-constexpr uint32_t kOpvHoldRowEveryMs     = 250;     // readings while it holds: 4 a second is plenty, and saves memory
-// E2 (the reading at its top for 2 s) is not watched during the OPV test (Skorch, 2026-12-20).
+constexpr uint32_t kOpvRowEveryMs         = 50;      // 20 readings a second (the sensor is read every 50 ms)
+constexpr uint32_t kOpvHoldRowEveryMs     = 250;     // 4 a second while it holds, to save memory
+constexpr uint16_t kOpvRows               = 900;     // enough for the longest run
+static_assert(kOpvMaxBar + kOpvAboveBar <= 16.0, "the page's graph goes to 16 bar");
 constexpr uint32_t kShotLogEveryMs        = 200;     // test shots: one line of the log this often
 constexpr uint16_t kShotLogRows           = 460;     // 92 s at 200 ms (the 90 s limit, E8, ends a shot first)
 

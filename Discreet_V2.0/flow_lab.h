@@ -5,7 +5,7 @@
 //  and sdcard/flowtest.html + flowtest_page.js) once the numbers in config.h
 //  section 14 are measured. Nothing else depends on it.
 //
-//  Three tools, all run from the page flowtest.html:
+//  Two tools, both run from the page flowtest.html:
 //
 //  1. FLOW TEST: how many grams per second the pump moves at each power.
 //     The page arms a list of powers (for example 100, 120 ... 255) and a time.
@@ -28,19 +28,8 @@
 //     shot's water pumped against the weight that reached the cup (the scale's,
 //     or typed in from a kitchen scale). The difference is what the puck kept.
 //
-//  3. OPV TEST (2026-12-20): what the pressure sensor reads when the over-pressure valve
-//     (12 bar) opens. A blind basket; the pump at 190 until the reading reaches 10 bar, then
-//     at the chosen power (default 150; Skorch: slow powers took too long to get there). The
-//     pressure is read 20 times a second. The rise at the chosen power (10 bar to the top) is
-//     fitted, so the page can carry the line on past 12 bar. The pump stops 10 s after the
-//     sensor reads its top (one beep, the only one), or after 30 s in all. E2 is not watched during the run (Skorch: the reading sits at its top on purpose);
-//     it is back on when the brew switch goes off. The page's WATER SEEN button times the OPV opening. The readings go
-//     on for 20 s with the pump off, then /opvtest_N.csv is written (and again on brew
-//     switch off). One run per ARM.
-//
-//  GET  /api/flowtest   everything the page shows (?opvFrom=N: the OPV readings from N on)
+//  GET  /api/flowtest   everything the page shows
 //  POST /api/flowtest   {"action":"arm","powers":[100,120],"seconds":10} | {"action":"stop"} (also mid-sweep)
-//                       | {"action":"opv","power":120} | {"action":"water"} | {"action":"nowater"}
 //                       | {"action":"clear"} | {"action":"log","on":true}
 //                       | {"action":"cup","shot":2,"grams":36.2}      (a test shot, kitchen scale)
 // ============================================================================

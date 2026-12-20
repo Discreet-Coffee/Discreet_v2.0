@@ -24,16 +24,11 @@ static int failures = 0;
 
 static float g_cupG = 0;          // the real water in the cup
 static double g_bar = 0.8;        // the pressure the sensor reads
-// The OPV test: the real pressure climbs at g_rate bar/s while the pump runs, up to g_opvBar (the
-// OPV opens there and holds it); the sensor reads it plus g_offset, and tops out at 12.
-static bool g_sim = false; static double g_true = 0, g_rate = 1.0, g_opvBar = 12.0, g_offset = 0;
 static void setBar(double bar) { analogValues()[pins::kPressureSensor] = (int)(bar / 12.0 * 4095); }
 // One ms of the machine: the brew switch, the pressure, the load cell, and the loop's modules.
 static void tick(bool brewOn) {
   fakeNow() += 1; const uint32_t now = fakeNow();
   pinInputs()[pins::kDimmerSync] = brewOn ? ((now % 10 != 9) ? 0 : 1) : 1;
-  if (g_sim) { if (DimHistory::last() > 0) { g_true += g_rate / 1000.0; if (g_true > g_opvBar) g_true = g_opvBar; }
-               g_bar = g_true + g_offset; if (g_bar > 12.0) g_bar = 12.0; if (g_bar < 0) g_bar = 0; }
   setBar(g_bar);
   if (DimHistory::last() > 0) g_cupG += 0.004f;            // 4 g/s while the pump runs
   if (now % 100 == 0) fakeLoadCellSample(g_cupG);
@@ -149,83 +144,6 @@ int main() {
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}");
     g_cupG = 0; run(20000, true); run(3500, false);
     CHECK(status(server)["log"]["shots"].size() == 1, "logging off: no more files"); }
-
-  printf("OPV test:\n");
-  { auto post = [&](const char* b) { return server.request(HTTP_POST, "/api/flowtest", {}, b).code; };
-    auto opv = [&]() { JsonDocument all = status(server); JsonDocument o; o.set(all["opv"]); return o; };
-    auto file = [&](int n) { std::string f; FILE* fp = fopen((fakeState().root + "/opvtest_" + std::to_string(n) + ".csv").c_str(), "r");
-                             char b[65536]; size_t k = fp ? fread(b, 1, sizeof(b), fp) : 0; if (fp) fclose(fp); f.assign(b, k); return f; };
-    CHECK(post("{\"action\":\"opv\",\"power\":300}") == 400, "a power over 255 is refused");
-    CHECK(post("{\"action\":\"water\"}") == 409, "WATER SEEN before any run is refused");
-    run(100, true); CHECK(post("{\"action\":\"opv\",\"power\":120}") == 409, "arming with the brew switch on is refused"); run(300, false);
-
-    // A: the sensor reads 1 bar low. The OPV opens at a real 12 bar, so the reading stays at 11 till the 30 s limit.
-    g_sim = true; g_true = 0; g_rate = 1.0; g_opvBar = 12.0; g_offset = -1.0;
-    CHECK(post("{\"action\":\"opv\",\"power\":130}") == 200 && opv()["armed"] == true, "armed at power 130");
-    long stopAt = -1; std::vector<int> seen; long switchAt = -1;
-    for (long ms = 0; ms < 31000; ms++) { tick(true); const int lv = DimHistory::last();
-      if (lv && (seen.empty() || seen.back() != lv)) { seen.push_back(lv); if (lv == 130) switchAt = ms; }
-      if (ms == 20000) post("{\"action\":\"water\"}");
-      if (lv == 0 && stopAt < 0 && ms > 100) stopAt = ms; }
-    auto d = opv();
-    CHECK(seen.size() == 2 && seen[0] == 190 && seen[1] == 130, "190 first, then the chosen 130 (Skorch)");
-    CHECK(switchAt >= 10950 && switchAt <= 11100, "the switch to 130 comes when the reading reaches 10 bar");
-    CHECK(stopAt >= 29950 && stopAt <= 30100 && std::string((const char*)d["why"]) == "30 s limit", "no flat stop any more: it pumps on to the 30 s limit");
-    CHECK(fabs((float)d["stopBar"] - 11.0f) < 0.1f && d["topMs"] == -1, "it stopped at 11 bar, and the sensor never reached its top");
-    CHECK(d["phase"] == "hold" && DimHistory::last() == 0, "readings carry on with the pump off");
-    CHECK((int)d["waterMs"] >= 19950 && (int)d["waterMs"] <= 20100 && d["answer"] == 1, "WATER SEEN is timed");
-    run(21000, true); d = opv();
-    CHECK(d["phase"] == "done" && d["file"] == 1 && DimHistory::last() == 0 && !faults::isActive(FaultCode::kMaxShotTime), "done after 20 s, saved as opvtest_1.csv, no E8");
-    { std::string f = file(1); int lines = 0; for (char c : f) if (c == '\n') lines++;
-      CHECK(f.find("30 s limit") != std::string::npos && f.find("OPV opened: yes") != std::string::npos && f.find("seconds,pumpPower,pressureBar") != std::string::npos && lines > 600,
-            "the file has the reason, the answer and 20 readings a second"); }
-    { auto r = server.request(HTTP_GET, "/api/flowtest", {{"opvFrom", "100"}}); JsonDocument j; deserializeJson(j, r.body);
-      CHECK(j["opv"]["rows"].size() == 40 && fabs((float)j["opv"]["rows"][0][0] - 5.0f) < 0.06f, "the page gets the readings 40 at a time, from where it asks"); }
-    run(300, false);
-    run(600, true); CHECK(!shot::testRunning(), "one run per ARM: the next brew-switch-on is a normal shot"); run(300, false);
-
-    // B: an accurate sensor, the OPV higher than 12: past the top it pumps 10 s more, with no E2.
-    g_true = 0; g_rate = 1.0; g_opvBar = 14.0; g_offset = 0; post("{\"action\":\"opv\",\"power\":130}");
-    bool e2 = false; stopAt = -1;
-    for (long ms = 0; ms < 45000; ms++) { tick(true); if (faults::isActive(FaultCode::kPressureSensor)) e2 = true; if (ms == 13000) post("{\"action\":\"water\"}");
-                                          if (DimHistory::last() == 0 && stopAt < 0 && ms > 100) stopAt = ms; }
-    d = opv(); const int top = d["topMs"], stop = d["stopMs"];
-    CHECK(top > 11500 && top < 12200 && stop - top >= 9950 && stop - top <= 10100, "the sensor tops out, the pump goes on 10 s more (Skorch)");
-    CHECK(std::string((const char*)d["why"]) == "10 s past the sensor top" && fabs((int)d["predict13Ms"] - 13000) < 150, "13 bar is still predicted (two beeps)");
-    CHECK(fabs((float)d["riseBarPerS"] - 1.0f) < 0.05f && fabs((float)d["waterLineBar"] - 13.0f) < 0.15f, "the rise at 130 is fitted from 10 bar, and carried on past 12: 13 bar at WATER SEEN, 1 s after the top");
-    CHECK(!e2 && d["phase"] == "done", "the reading pinned at its top for 30 s: no E2 during the test (Skorch)");
-    run(300, false); d = opv();
-    CHECK(d["phase"] == "done" && d["file"] == 2 && file(2).find("10 s past the sensor top") != std::string::npos, "saved as opvtest_2.csv");
-    CHECK(post("{\"action\":\"nowater\"}") == 200 && file(2).find("OPV opened: no") != std::string::npos, "a late answer is saved into the same file");
-    g_sim = false; g_bar = 12.0; run(8000, true);
-    CHECK(faults::isActive(FaultCode::kPressureSensor), "E2 is back for the next normal shot");
-    run(300, false); g_sim = true; faults::clear(FaultCode::kPressureSensor);
-
-    // C: E2 comes back if the brew switch goes off part way.
-    g_true = 0; g_rate = 1.0; g_opvBar = 14.0; post("{\"action\":\"opv\",\"power\":150}");
-    run(14000, true); run(300, false);
-    g_sim = false; g_bar = 12.0; run(8000, true);
-    CHECK(faults::isActive(FaultCode::kPressureSensor), "switched off mid-test: E2 is back for the next normal shot");
-    run(300, false); g_sim = true; faults::clear(FaultCode::kPressureSensor);
-
-    // D: STOP mid-run, and the 30 s limit.
-    g_true = 0; g_rate = 1.0; g_opvBar = 14.0; post("{\"action\":\"opv\",\"power\":120}");
-    run(3000, true); CHECK(DimHistory::last() == 190, "pumping (the fast start)");
-    CHECK(post("{\"action\":\"stop\"}") == 200, "STOP"); run(60, true);
-    CHECK(DimHistory::last() == 0 && std::string((const char*)opv()["why"]) == "STOP pressed", "STOP stops the pump at once");
-    run(300, false);
-    g_true = 0; g_rate = 0.2; post("{\"action\":\"opv\",\"power\":120}");
-    stopAt = -1; for (long ms = 0; ms < 32000; ms++) { tick(true); if (DimHistory::last() == 0 && stopAt < 0 && ms > 100) stopAt = ms; }
-    CHECK(stopAt >= 29950 && stopAt <= 30100 && std::string((const char*)opv()["why"]) == "30 s limit", "a slow climb stops at 30 s");
-    run(300, false);
-
-    // E: one test at a time.
-    post("{\"action\":\"opv\",\"power\":120}"); post("{\"action\":\"arm\",\"powers\":[150],\"seconds\":5}");
-    CHECK(opv()["armed"] == false && status(server)["flow"]["armed"] == true, "arming the flow test disarms the OPV test");
-    post("{\"action\":\"opv\",\"power\":120}");
-    CHECK(opv()["armed"] == true && status(server)["flow"]["armed"] == false, "and the other way round");
-    post("{\"action\":\"stop\"}"); CHECK(opv()["armed"] == false, "STOP disarms");
-    g_sim = false; g_bar = 0.8; }
 
   CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"clear\"}").code == 200 && status(server)["flow"]["results"].size() == 0, "clear");
   CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"dance\"}").code == 400, "an unknown action is refused");

@@ -59,7 +59,9 @@ bool s_flushMode = false;
 bool s_flushShot = false;                // this brew-switch-on is a flush
 
 // A temporary test (flow_lab.h) that takes over the brew switch, if one is armed.
-const TestRunner* s_testRunner = nullptr;
+const TestRunner* s_testRunners[kMaxTestRunners] = {};
+uint8_t           s_testRunnerCount = 0;
+const TestRunner* s_testRunner = nullptr;   // the one running this brew-switch-on
 bool s_testShot = false;                 // this brew-switch-on is a test run
 bool   s_tuneAsk = false;                // predicted weight tuning: ask what the cup weighed
 double s_tuneAskTargetG = 0;
@@ -125,7 +127,10 @@ void startShot(uint32_t nowMs) {
     return;
   }
 
-  s_testShot = (s_testRunner != nullptr && s_testRunner->wants());
+  s_testRunner = nullptr;
+  for (uint8_t i = 0; i < s_testRunnerCount && !s_testRunner; i++)
+    if (s_testRunners[i]->wants()) s_testRunner = s_testRunners[i];
+  s_testShot = s_testRunner != nullptr;
   if (s_testShot) {
     s_useProfile = false;
     s_state = ShotState::kExtraction;
@@ -421,7 +426,9 @@ bool   tuneAskPending() { return s_tuneAsk; }
 double tuneAskTargetG() { return s_tuneAskTargetG; }
 void   clearTuneAsk()   { s_tuneAsk = false; }
 
-void setTestRunner(const TestRunner* runner) { s_testRunner = runner; }
+void addTestRunner(const TestRunner* runner) {
+  if (runner && s_testRunnerCount < kMaxTestRunners) s_testRunners[s_testRunnerCount++] = runner;
+}
 bool testRunning() { return s_brewOn && s_testShot; }
 
 bool     usingProfile()     { return s_brewOn && s_useProfile; }

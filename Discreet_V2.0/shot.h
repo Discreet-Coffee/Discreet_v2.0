@@ -47,15 +47,15 @@ bool pressureReadable();
 void setFlushMode(bool on);
 bool flushMode();
 
-// A temporary test (flow_lab.h, the flow test for predicted weight) can take over the
-// brew switch. If wants() is true when the brew switch goes on, that brew-switch-on is
+// A test (the flow test, flow_lab.h, TEMPORARY; the OPV check, opv_check.h) can take over the
+// brew switch. Up to kMaxTestRunners can be added; the first whose wants() is true when the brew switch goes on, that brew-switch-on is
 // a test run: start() is called, then run() every pass instead of the shot (no scale
-// hold, profile, weight stop or E1; E2 still stops it), and end() when the brew switch
+// hold, profile, weight stop or E1; E2 still stops it, unless the test turns it off), and end() when the brew switch
 // goes off, after which the pump is stopped. The 90 s limit (E8) is replaced by the
 // test's own limit, maxMs(): a sweep of several powers runs longer than a shot, with the
 // pump resting between powers. Once finished() is true (the test has nothing left to run) the
 // pump is held off and that limit no longer applies, so a brew switch left on after "All done"
-// does not end in E8 (seen on the bench 2026-12-18). nullptr = none.
+// does not end in E8 (seen on the bench 2026-12-18).
 struct TestRunner {
   bool (*wants)();
   void (*start)(uint32_t nowMs);
@@ -64,7 +64,8 @@ struct TestRunner {
   uint32_t (*maxMs)();
   bool (*finished)();
 };
-void setTestRunner(const TestRunner* runner);
+constexpr uint8_t kMaxTestRunners = 2;
+void addTestRunner(const TestRunner* runner);
 bool testRunning();
 
 // Predicted weight tuning (2026-12-11): after a shot that stopped on predicted weight,

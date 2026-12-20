@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- The OPV check (opv_check.h on the machine): is the pressure sensor right, and
+       which OPV spring is fitted? The same look as the main page (app.css). Code in opv_page.js. -->
+  <title>Discreet Coffee - Pressure sensor / OPV</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="shortcut icon" sizes="152x152" href="/wall.png">
+  <link rel="stylesheet" href="app.css">
+  <script>try { if (localStorage.getItem('discreetDark') === '1') document.documentElement.classList.add('dark'); } catch (e) {}</script>
+  <script src="api.js" defer></script>
+  <script src="alerts.js" defer></script>
+  <script src="opv_page.js" defer></script>
+  <style>
+    body { padding-bottom: 24px; }
+    .btn.sel { background: var(--blue); color: #fff; }
+    .opv-row { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; align-items: center; }
+    .opv-val { text-align: center; font-size: 34px; font-weight: 700; }
+    .opv-val small { font-size: 15px; color: var(--dim); font-weight: 600; }
+    #chart { width: 100%; height: auto; display: block; }
+    .status { font-size: 15px; font-weight: 700; text-align: center; min-height: 1.2em; }
+    .result { font-size: 15px; line-height: 1.5; }
+    .result b.ok { color: var(--green); } .result b.bad { color: var(--red); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img class="logo" src="logo.png" alt="">Discreet Coffee</div>
+    <a class="btn plain link-btn" href="/checks.html" style="min-height:40px;padding:0 16px">BACK</a>
+  </header>
+  <div id="alertStrip" class="alert-strip hidden"></div>
+
+  <main class="page">
+    <div class="card stack">
+      <div class="ctitle">PRESSURE SENSOR / OPV</div>
+      <div class="btns2">
+        <button class="btn sel" id="known" type="button">I KNOW MY OPV</button>
+        <button class="btn" id="unsure" type="button">NOT SURE</button>
+      </div>
+      <div class="opv-row">
+        <button class="btn pm" id="minus" type="button">-</button>
+        <div class="opv-val"><span id="opv">12</span> <small>bar</small></div>
+        <button class="btn pm" id="plus" type="button">+</button>
+      </div>
+      <div class="btns2">
+        <button class="btn green big-btn" id="start" type="button">START</button>
+        <button class="btn outline-red big-btn" id="stop" type="button">STOP</button>
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="card stack">
+      <canvas id="chart" width="560" height="260"></canvas>
+      <div class="sub small" id="now"></div>
+    </div>
+
+    <div class="card stack hidden" id="ask">
+      <div class="ctitle">DID YOU SEE WATER FROM THE OPV?</div>
+      <div class="btns2">
+        <button class="btn green big-btn" id="yes" type="button">YES</button>
+        <button class="btn red big-btn" id="no" type="button">NO</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="resultCard"><div class="result" id="result"></div></div>
+
+    <div class="sub small">Blind basket in. START fills the OPV's pipe (pump flat out for 5 s), lets the pressure
+      out, then climbs to 1 bar past your OPV and stops. Needs the valve relay (version 2 board).</div>
+  </main>
+</body>
+</html>
