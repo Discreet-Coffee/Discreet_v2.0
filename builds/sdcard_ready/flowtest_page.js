@@ -63,16 +63,23 @@
     $('opvMsg').textContent = o.message;
     const c = $('opvChart'), g = c.getContext('2d'), W = c.width, H = c.height, L = 34, B = 22;
     const tMax = Math.max(10, Math.ceil(opvRows.length ? opvRows[opvRows.length - 1][0] : 0));
-    const x = (t) => L + (t / tMax) * (W - L - 6), y = (b) => H - B - (b / 14) * (H - B - 6);
+    const x = (t) => L + (t / tMax) * (W - L - 6), y = (b) => H - B - (b / 16) * (H - B - 6);
     g.clearRect(0, 0, W, H);
     g.font = '12px sans-serif'; g.fillStyle = '#888'; g.strokeStyle = '#8884'; g.lineWidth = 1;
-    for (let b = 0; b <= 14; b += 2) { g.beginPath(); g.moveTo(L, y(b)); g.lineTo(W, y(b)); g.stroke(); g.fillText(b, 6, y(b) + 4); }
+    for (let b = 0; b <= 16; b += 2) { g.beginPath(); g.moveTo(L, y(b)); g.lineTo(W, y(b)); g.stroke(); g.fillText(b, 6, y(b) + 4); }
     for (let t = 0; t <= tMax; t += Math.max(1, Math.round(tMax / 10))) g.fillText(t + 's', x(t) - 6, H - 6);
     g.strokeStyle = '#E8462F'; g.setLineDash([6, 4]);                         // 12 bar: the OPV
     g.beginPath(); g.moveTo(L, y(12)); g.lineTo(W, y(12)); g.stroke();
-    if (o.riseBarPerS > 0 && o.predict12Ms >= 0) {                            // the fitted rise, carried on to 13 bar
-      const m = o.riseBarPerS, t12 = o.predict12Ms / 1000, t0 = t12 - 6 / m, t13 = t12 + 1 / m;
-      g.strokeStyle = '#888'; g.beginPath(); g.moveTo(x(Math.max(0, t0)), y(12 - m * (t12 - Math.max(0, t0)))); g.lineTo(x(Math.min(tMax, t13)), y(12 + m * (Math.min(tMax, t13) - t12))); g.stroke();
+    if (o.riseBarPerS > 0 && o.predict12Ms >= 0) {                            // the rise at the chosen power, carried on past 12 bar
+      const m = o.riseBarPerS, t12 = o.predict12Ms / 1000, at = (t) => 12 + m * (t - t12);
+      const tFrom = Math.max(0, t12 - 2 / m);                                 // from 10 bar
+      const tTo = Math.min(tMax, Math.max(o.stopMs, o.waterMs, opvRows.length ? opvRows[opvRows.length - 1][0] * 1000 : 0, o.predict13Ms) / 1000);
+      const t16 = t12 + 4 / m, tEnd = Math.min(tTo, t16);
+      g.strokeStyle = '#2D7FF9'; g.lineWidth = 2; g.beginPath(); g.moveTo(x(tFrom), y(at(tFrom))); g.lineTo(x(tEnd), y(at(tEnd))); g.stroke(); g.lineWidth = 1;
+      if (o.waterMs >= 0 && o.waterLineBar > 0) {                             // where the line is at WATER SEEN
+        const wb = Math.min(16, o.waterLineBar); g.setLineDash([]); g.fillStyle = '#2D7FF9';
+        g.beginPath(); g.arc(x(o.waterMs / 1000), y(wb), 5, 0, 7); g.fill(); g.fillText(o.waterLineBar.toFixed(1) + ' bar?', x(o.waterMs / 1000) + 8, y(wb) + 4);
+      }
     }
     g.setLineDash([]);
     const mark = (ms, colour, label) => { if (ms < 0) return; const px = x(ms / 1000); g.strokeStyle = colour; g.fillStyle = colour;
@@ -84,10 +91,11 @@
     const s = (ms) => (ms >= 0 ? (ms / 1000).toFixed(2) + ' s' : '-');
     const lines = [];
     if (o.phase !== 'idle') {
-      lines.push('Highest reading ' + o.maxBar.toFixed(2) + ' bar.  Rise ' + o.riseBarPerS.toFixed(2) + ' bar/s (fitted from 6 to 10.5 bar)');
+      lines.push('Highest reading ' + o.maxBar.toFixed(2) + ' bar.  Rise ' + o.riseBarPerS.toFixed(2) + ' bar/s at power ' + o.power + ' (fitted from 10 bar to the top; power ' + o.fastPower + ' before that)');
       lines.push('Predicted 12 bar at ' + s(o.predict12Ms) + ', 13 bar at ' + s(o.predict13Ms) + '.  Sensor read its top at ' + s(o.topMs));
       if (o.stopMs >= 0) lines.push('Pump stopped at ' + s(o.stopMs) + ', reading ' + o.stopBar.toFixed(2) + ' bar (' + o.why + ')');
       if (o.waterMs >= 0) lines.push('WATER SEEN at ' + s(o.waterMs) + (o.topMs >= 0 ? ', ' + ((o.waterMs - o.topMs) / 1000).toFixed(2) + ' s after the sensor top' : '') + ' (the tap reaches the machine a moment late)');
+      if (o.waterLineBar > 0) lines.push('The blue line carried on past 12 bar reads about ' + o.waterLineBar.toFixed(1) + ' bar at WATER SEEN (an estimate: the real rise may slow)');
       if (o.answer) lines.push('OPV opened: ' + (o.answer === 1 ? 'yes' : 'no'));
       if (opvRows.length) lines.push('Now ' + opvRows[opvRows.length - 1][1].toFixed(2) + ' bar');
     }
@@ -136,7 +144,7 @@
   function refresh() {
     if (busy) return;
     busy = true;
-    get().then(draw).catch(() => say('No answer from the machine (is it on V2.3.3?)')).finally(() => { busy = false; });
+    get().then(draw).catch(() => say('No answer from the machine (is it on V2.3.4?)')).finally(() => { busy = false; });
   }
 
   $('arm').addEventListener('click', () => {

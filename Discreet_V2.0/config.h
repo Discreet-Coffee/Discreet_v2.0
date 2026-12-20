@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.3.3";
+constexpr const char* kFirmwareVersion = "V2.3.4";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -282,18 +282,16 @@ constexpr float    kFlowTestMaxScaleG     = 900.0f;  // stop the sweep before th
 constexpr double   kFlowTestCutBar        = 10.0;    // pump cut above this (a portafilter left in)
 // The OPV test (flow_lab.h, TEMPORARY, Skorch 2026-12-20): a blind basket and the pump at one
 // power, to see what the sensor reads when the over-pressure valve (12 bar) opens.
-constexpr uint8_t  kOpvTestDefaultPower   = 120;
+constexpr uint8_t  kOpvTestDefaultPower   = 130;
 constexpr uint32_t kOpvRowEveryMs         = 50;      // 20 readings a second (the sensor is read every 50 ms)
 constexpr uint16_t kOpvRows               = 900;     // 45 s of readings
 constexpr uint32_t kOpvMaxPumpMs          = 30000;   // the pump stops after this whatever happens
 constexpr uint32_t kOpvPastTopMs          = 10000;   // after the sensor reads its top, pump this long more (Skorch: 10 s)
-constexpr double   kOpvFlatMinBar         = 3.0;     // a flat line only counts above this
-constexpr uint32_t kOpvFlatWindowMs       = 1000;    // risen less than kOpvFlatRiseBar in this long = flat
-constexpr double   kOpvFlatRiseBar        = 0.1;
-constexpr uint32_t kOpvFlatEarliestMs     = 2000;    // not in the first 2 s of pumping
-constexpr double   kOpvFitFromBar         = 6.0;     // the rise rate is fitted on readings between these two:
-constexpr double   kOpvFitToBar           = 10.5;    // the ESP32's input squashes readings near its top
-constexpr double   kOpvPredictBar         = 13.0;    // past the sensor's top: two beeps when the fit says this
+constexpr uint8_t  kOpvFastPower          = 190;     // the start: this power until the reading reaches...
+constexpr double   kOpvFastUntilBar       = 10.0;    // ...this, then the chosen power (Skorch: slow powers took too long)
+constexpr double   kOpvFitFromBar         = 10.0;    // the rise at the chosen power is fitted from here...
+constexpr double   kOpvFitToBar           = 11.95;   // ...to just under the sensor's top, and carried on past it
+constexpr double   kOpvPredictBar         = 13.0;    // the page shows when the line reaches this
 constexpr uint32_t kOpvHoldMs             = 20000;   // readings carry on this long after the pump stops
 constexpr uint32_t kOpvHoldRowEveryMs     = 250;     // readings while it holds: 4 a second is plenty, and saves memory
 // E2 (the reading at its top for 2 s) is not watched during the OPV test (Skorch, 2026-12-20).

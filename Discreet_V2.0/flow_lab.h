@@ -29,11 +29,11 @@
 //     or typed in from a kitchen scale). The difference is what the puck kept.
 //
 //  3. OPV TEST (2026-12-20): what the pressure sensor reads when the over-pressure valve
-//     (12 bar) opens. A blind basket, the pump at one power (default 120), the pressure
-//     read 20 times a second. The pump stops when the pressure goes flat with the pump on
-//     (the OPV opened below the sensor's top), or 10 s after the sensor reads its top (one
-//     beep; two beeps when the rise so far says 13 bar), or after 30 s; three beeps when it
-//     stops. E2 is not watched during the run (Skorch: the reading sits at its top on purpose);
+//     (12 bar) opens. A blind basket; the pump at 190 until the reading reaches 10 bar, then
+//     at the chosen power (default 130; Skorch: slow powers took too long to get there). The
+//     pressure is read 20 times a second. The rise at the chosen power (10 bar to the top) is
+//     fitted, so the page can carry the line on past 12 bar. The pump stops 10 s after the
+//     sensor reads its top (one beep, the only one), or after 30 s in all. E2 is not watched during the run (Skorch: the reading sits at its top on purpose);
 //     it is back on when the brew switch goes off. The page's WATER SEEN button times the OPV opening. The readings go
 //     on for 20 s with the pump off, then /opvtest_N.csv is written (and again on brew
 //     switch off). One run per ARM.
