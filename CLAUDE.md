@@ -19,27 +19,15 @@ A separate **touchscreen** (Waveshare ESP32-S3 7B) talks to this machine over Wi
 
 ## Where things are (this repository: Discreet-Coffee/Discreet_v2.0)
 
-```
-Discreet_V2.0/      the Arduino sketch: Discreet_V2.0.ino plus the .h/.cpp modules. Only firmware code here
-sdcard/             the web pages to copy onto the SD card
-tests/              host-side tests, run_all.sh, and test_results.txt (the last full run)
-builds/             the two .bin files, and sdcard_ready/ (the card contents, with a placeholder config.json)
-docs/               printable beep cheat sheet and machine test checklist
-HANDOVER.md         decisions, differences from the prototype, test results, risks, next steps
-```
-
 The libraries are not in this repository, and are not shared as a zip (Skorch can't, 2026-12-10): builders install them manually (versions in README.md).
 
 Module map (details in HANDOVER.md): `loop_guard` (heater and pump off if the loop freezes, 2026-12-18), `own_network.h` (what the own network may not see); constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`, `predict` (predicted weight, V2.3.0), `flow_lab` (TEMPORARY: its measuring tools); `shot`, `profile`, `control`, `machine_status`; `network`, `wifi_mode` (its own Wi-Fi, V2.2.0), `web_server`, `web_api`, `web_files`; `memory_watch` (H7).
 
 ## Current status (be honest about this)
 
-- **V2.3.0 (2026-12-11, in development on the `dev` branch: not flashed or tested on the hardware; `main` stays at the released V2.2.1 until Skorch says merge):** predicted weight (`predict.h`), the weight tile's on/off switch (`weightOn`), tuning predicted weight from the cup's real weight (`predictTune`, `POST /api/predict`), and the temporary flow test (`flow_lab.h`, `sdcard/flowtest.html`, results saved to `flowtest.csv`). Placeholder numbers, `kPredictReady` false, so shots behave as V2.2.1 until Skorch's measurements are in (HANDOVER to-do 20).
-- **V2.2.1 (2026-12-09, released; MACHINE WI-FI tested by Skorch on his machine and screen, all worked):** MACHINE WI-FI from the screen (`POST /api/wifi`, HANDOVER to-do 18).
-- **V2.2.0 (2026-12-09, on Skorch's machine for testing, not released):** the machine's own Wi-Fi "Discreet Coffee" when it has none or can't join yours (`wifi_mode.h`; HANDOVER section 4 and to-do 17). Flash 92%.
-- Builds for the ESP32 with core 2.0.17 and the prototype's library versions (README.md). Flash 92% of the 1.2 MB app slot (V2.1.2).
-- **V2.1.2 is the stable release (2026-12-05, Skorch's call after many shots on his machine).** Released for other people to test. The bench checklist (`docs/machine_test_checklist.html`) is not finished; carry on with it, and treat reports from other builders as the next source of bugs.
-- All 22 host-side test suites passed on 2026-12-04 (WSL on this PC; `tests/test_results.txt`). How to run them from Windows: `wsl bash -lc "cd /mnt/c/.../GIT/Discreet_V2.0 && ARDUINOJSON=/mnt/c/.../libraries/discreet_libraries/ArduinoJson/src bash tests/run_all.sh"` (ArduinoJson 7.4.3, the firmware's own copy, since 2026-12-16).
+- Versions, what is flashed and what is tested: HANDOVER.md section 1 (status) and section 7 (test results). The HANDOVER is the record; keep it current.
+- Builds for the ESP32 with core 2.0.17 and the prototype's library versions (README.md). Flash about 94% of the 1.2 MB app slot (V2.3.1).
+- Host-side tests run in WSL on this PC (last run: `tests/test_results.txt`). How to run them from Windows: `wsl bash -lc "cd /mnt/c/.../GIT/Discreet_V2.0 && ARDUINOJSON=/mnt/c/.../libraries/discreet_libraries/ArduinoJson/src bash tests/run_all.sh"` (ArduinoJson 7.4.3, the firmware's own copy, since 2026-12-16).
 - Do not say the firmware "works". Say what was tested and what was not.
 
 ## Rules for working here
