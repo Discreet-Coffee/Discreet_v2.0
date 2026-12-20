@@ -37,6 +37,7 @@ void update(uint32_t nowMs);          // every pass of the main loop, after scal
 ShotState state();
 bool      brewSwitchOn();
 uint32_t  shotSeconds();              // the shot timer. Stays at its last value between shots
+uint32_t  shotNumber();               // goes up by 1 at each brew-switch-on (the shot the cup question is about)
 
 // True while the pressure sensor reading is meaningful: switch on, past the
 // first half second of the shot clock, and the valve not yet released.
@@ -67,6 +68,7 @@ struct TestRunner {
 constexpr uint8_t kMaxTestRunners = 2;
 void addTestRunner(const TestRunner* runner);
 bool testRunning();
+bool otherTestWaiting(const TestRunner* mine);   // another test is armed (only one at a time, review 2026-12-20)
 
 // Predicted weight tuning (2026-12-11; 2026-12-20: after every predicted shot): once the
 // brew switch goes off after a shot weighed by predicted weight (at least 5 s of pumping),

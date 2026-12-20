@@ -6,6 +6,7 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <math.h>
+#include <string.h>
 
 #include "config.h"
 #include "predict.h"
@@ -232,6 +233,7 @@ struct ShotSummary {
   float    predictedG;
   float    scaleG;       // kNoWeight = no scale
   float    cupG;         // kNoWeight until typed in
+  uint32_t shotNo;       // shot::shotNumber() of the logged shot
   float    avgBar;
   float    highS;        // seconds above the high pressure (predict.h)
 };
@@ -251,6 +253,7 @@ ShotSummary s_shots[kMaxShots];
 uint8_t     s_shotCount = 0;
 uint8_t     s_fileNo = 0;
 float       s_pendingCupG = kNoWeight;   // a cup weight that came in during the last 3 s of logging
+uint32_t    s_logShotNo = 0;             // shot::shotNumber() of the shot being logged
 
 int16_t tenths(float v) {
   const float x = roundf(v * 10.0f);
@@ -299,9 +302,10 @@ void finishLog() {
   s.number = writeLog();
   s.seconds = s_rowCount ? s_rows[s_rowCount - 1].tCs / 100.0f : 0;
   s.pumpedG = predict::pumpedG();
-  s.predictedG = predict::weightG();
+  s.predictedG = scale::predictedWeightG();   // with the scale's last weight, after a hand-over
   s.scaleG = s_endScaleG;
   s.cupG = kNoWeight;
+  s.shotNo = s_logShotNo;
   s.avgBar = s_logBarCount ? static_cast<float>(s_logBarSum / s_logBarCount) : 0.0f;
   s.highS = predict::highSeconds();
   if (s_pendingCupG >= 0) { s.cupG = s_pendingCupG; s_pendingCupG = kNoWeight; }   // answered before the file was done
@@ -427,13 +431,11 @@ bool saveCalibration(const predict::Calibration& c) {
   return storage::writeAtomic(config::kPredictFile, "/predict.tmp", "/predict.bak", text, len);
 }
 
-bool loadCalibration() {
-  char text[640];
-  size_t len = 0;
-  if (!storage::readText(config::kPredictFile, text, sizeof(text), &len)) return false;
+// Reads a saved calibration. False if the text is not one, or its numbers fail predict::valid().
+bool parseCalibration(const char* text, size_t len, predict::Calibration& c) {
   JsonDocument doc;
   if (deserializeJson(doc, text, len)) return false;
-  predict::Calibration c;
+  c = predict::Calibration();                  // start empty
   JsonArray flow = doc["flow"].as<JsonArray>();
   if (flow.isNull()) return false;
   for (JsonArray row : flow) {
@@ -448,7 +450,23 @@ bool loadCalibration() {
   c.retainG = doc["retainG"] | -1.0f;
   c.highBar = doc["highBar"] | 0.0;
   c.highLossGPerS = doc["highLossGPerS"] | -1.0f;
-  return predict::setCalibration(c);           // checked: a bad file changes nothing
+  return predict::valid(c);
+}
+
+bool isUsableCalibrationText(const char* text, size_t len) {
+  predict::Calibration c;
+  return parseCalibration(text, len, c);
+}
+
+// predict.json, or (a save cut off part way, review 2026-12-20) the new copy still in
+// predict.tmp, or the old one in predict.bak, as the settings do.
+bool loadCalibration() {
+  static const char* const kPaths[] = {config::kPredictFile, "/predict.tmp", "/predict.bak"};
+  char text[640];
+  uint8_t used = 0;
+  if (!storage::readFirstValid(kPaths, 3, isUsableCalibrationText, text, sizeof(text), &used)) return false;
+  predict::Calibration c;
+  return parseCalibration(text, strlen(text), c) && predict::setCalibration(c);   // a bad file changes nothing
 }
 
 // ---------------------------------------------------------------- the page
@@ -564,6 +582,7 @@ void handlePost() {
 
   if (strcmp(action, "arm") == 0) {
     if (shot::brewSwitchOn()) { sendError(409, "Turn the brew switch off first"); return; }
+    if (shot::otherTestWaiting(&kRunner)) { sendError(409, "The OPV check is waiting for the brew switch: stop it first"); return; }
     JsonArray list = doc["powers"].as<JsonArray>();
     if (list.isNull()) {                                     // START on the page: the built-in list
       list = doc["powers"].to<JsonArray>();
@@ -622,6 +641,7 @@ void handlePost() {
   } else if (strcmp(action, "builtIn") == 0) {
     storage::remove(config::kPredictFile);
     storage::remove("/predict.bak");
+    storage::remove("/predict.tmp");
     predict::useBuiltIn();
     settings::setPredictTrimG(0);
     Serial.println("[predict] back to the built-in numbers");
@@ -644,8 +664,10 @@ void begin(WebServer& server) {
 
 void noteCupG(float grams) {
   if (!(grams > 0)) return;
-  if (s_finishing) { s_pendingCupG = grams; return; }       // the file is still being finished
-  if (s_shotCount > 0 && s_shots[s_shotCount - 1].cupG < 0) s_shots[s_shotCount - 1].cupG = grams;
+  if (s_finishing) { if (s_logShotNo == shot::shotNumber()) s_pendingCupG = grams; return; }   // the file is still being finished
+  // only the shot that was asked about: the last one, if it was logged (review 2026-12-20)
+  if (s_shotCount > 0 && s_shots[s_shotCount - 1].shotNo == shot::shotNumber() && s_shots[s_shotCount - 1].cupG < 0)
+    s_shots[s_shotCount - 1].cupG = grams;
 }
 
 void update(uint32_t nowMs) {
@@ -664,6 +686,7 @@ void update(uint32_t nowMs) {
     // a real shot (not a flush or a flow run) whose pump has started
     if (s_logOn && brewOn && !shot::testRunning() && !shot::flushMode() && st != ShotState::kHold && st != ShotState::kIdle) {
       s_logging = true;
+      s_logShotNo = shot::shotNumber();
       s_logStartMs = nowMs;
       s_lastRowMs = nowMs - config::kShotLogEveryMs;
       s_rowCount = 0;

@@ -79,7 +79,7 @@ bool answering()     { return usingLoadCell() ? load_cell::valid() : ble_scale::
 void markReadings(uint32_t nowMs) { s_readingMark = usingLoadCell() ? load_cell::sampleCount() : nowMs; }
 
 float predictedNowG() {
-  const float w = predict::weightG() + s_predictBaseG;
+  const float w = predict::rawWeightG() + s_predictBaseG;   // held at 0 only once, here (review 2026-12-20)
   return w > 0 ? w : 0.0f;
 }
 
@@ -116,7 +116,7 @@ void ignore(HeadsUpCode why, uint32_t nowMs) {
   }
   s_source = ScaleSource::kPredict;
   s_trust = ScaleTrust::kTrusted;
-  s_predictBaseG = s_peakG - predict::weightG();
+  s_predictBaseG = s_peakG - predict::rawWeightG();
   s_readingMark = nowMs;
   s_overRun = 0;
   s_paused = false;                         // predicted weight does not jump: nothing to pause

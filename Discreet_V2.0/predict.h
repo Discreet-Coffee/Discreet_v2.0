@@ -76,6 +76,7 @@ void setTrimG(float trimG);
 float pumpedG();      // water pushed by the pump since the shot started (1 ml = 1 g)
 float highSeconds();  // seconds spent above the high pressure so far this shot
 float weightG();      // the predicted weight in the cup
+float rawWeightG();   // the same before it is held at 0: below 0 while the puck is still soaking up water
 
 // The model, on its own (for the tests and the calibration page).
 float openFlowGPerS(uint8_t power);                  // from the table, no pressure

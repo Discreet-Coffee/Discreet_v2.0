@@ -227,6 +227,7 @@ bool isSafeFileName(const char* name) {
   size_t length = strlen(name);
   if (length == 0 || length > kMaxFileNameLen) return false;
   if (name[0] == '.') return false;
+  if (name[length - 1] == '.' || name[length - 1] == ' ') return false;   // the card drops these: "config.json." opens config.json
   for (size_t i = 0; i < length; i++) {
     char c = name[i];
     bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||

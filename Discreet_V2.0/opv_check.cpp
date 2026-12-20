@@ -391,6 +391,7 @@ void handlePost() {
 
   if (strcmp(action, "start") == 0) {
     if (shot::brewSwitchOn()) { sendError(409, "Turn the brew switch off first"); return; }
+    if (shot::otherTestWaiting(&kRunner)) { sendError(409, "The pump test is waiting for the brew switch: stop it first"); return; }
     const double opv = doc["opvBar"] | 12.0;
     if (!(opv >= config::kOpvMinBar && opv <= config::kOpvMaxBar)) { sendError(400, "OPV must be 6 to 12 bar"); return; }
     const bool known = doc["known"] | true;

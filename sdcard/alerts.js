@@ -18,6 +18,10 @@
 // Needs api.js. Builds its own elements, so a page only has to include it (a page
 // with an element id="alertStrip" gets the red strip there instead of at the top).
 // ============================================================================
+// Whether predicted weight is switched on (status predictReady, read by wifiView every 3 s):
+// the E10 button says CONTINUE WITH PREDICT only then (review 2026-12-20).
+let machinePredictOn = false;
+
 const alertsView = (() => {
   const POLL_MS = 1000;
   const MESSAGE_MS = 3000;
@@ -88,8 +92,7 @@ const alertsView = (() => {
     popup.classList.remove('hidden');
     const go = popup.querySelector('.alert-popup-continue');
     go.classList.toggle('hidden', a.code !== 'E10');
-    // once predicted weight is set up, the machine's advice says the shot carries on with it
-    go.textContent = /predicted weight/.test(a.advice || '') ? 'CONTINUE WITH PREDICT' : 'CONTINUE WITH SHOT';
+    go.textContent = machinePredictOn ? 'CONTINUE WITH PREDICT' : 'CONTINUE WITH SHOT';
     popup.querySelector('.alert-popup-ok').focus();
   }
 
@@ -244,6 +247,7 @@ const wifiView = (() => {
   }
 
   function handle(status) {
+    machinePredictOn = !!(status && status.predictReady);
     const w = status && status.wifi;
     if (!w) return;
     if (w.mode !== 'own') { remember(''); if (shown) hide(); return; }

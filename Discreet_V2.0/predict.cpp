@@ -97,10 +97,12 @@ void update(uint32_t nowMs, uint8_t power, double pressureBar) {
   if (!s_running) return;
   const uint32_t dtMs = nowMs - s_lastMs;
   s_lastMs = nowMs;
-  // The power has been on for the whole gap since the last pass (a slow pass, for
-  // example a card write, still pumped water), so the whole gap counts.
-  s_pumpedG += static_cast<double>(flowGPerS(power, pressureBar)) * dtMs / 1000.0;
-  if (pressureBar > s_cal.highBar) s_highMs += dtMs;
+  // The power has been on since the last pass (a slow pass, for example a card write,
+  // still pumped water), but never for more than the loop guard allows: past
+  // kLoopStallMs the guard has cut the pump (review 2026-12-20).
+  const uint32_t onMs = dtMs < config::kLoopStallMs ? dtMs : config::kLoopStallMs;
+  s_pumpedG += static_cast<double>(flowGPerS(power, pressureBar)) * onMs / 1000.0;
+  if (pressureBar > s_cal.highBar) s_highMs += onMs;
 }
 
 void setTrimG(float trimG) { s_trimG = trimG; }
@@ -108,10 +110,14 @@ void setTrimG(float trimG) { s_trimG = trimG; }
 float pumpedG() { return static_cast<float>(s_pumpedG); }
 float highSeconds() { return static_cast<float>(s_highMs / 1000.0); }
 
-float weightG() {
+float rawWeightG() {
   const double heldBack = s_cal.retainG + s_cal.highLossGPerS * (s_highMs / 1000.0);
-  const double cup = s_pumpedG - heldBack + s_trimG;
-  return cup > 0 ? static_cast<float>(cup) : 0.0f;
+  return static_cast<float>(s_pumpedG - heldBack + s_trimG);
+}
+
+float weightG() {
+  const float cup = rawWeightG();
+  return cup > 0 ? cup : 0.0f;
 }
 
 bool ready() { return s_testOverride ? s_testReady : settings::active().predictOn; }

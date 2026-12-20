@@ -63,6 +63,7 @@ const TestRunner* s_testRunners[kMaxTestRunners] = {};
 uint8_t           s_testRunnerCount = 0;
 const TestRunner* s_testRunner = nullptr;   // the one running this brew-switch-on
 bool s_testShot = false;                 // this brew-switch-on is a test run
+uint32_t s_shotNumber = 0;               // counts brew-switch-ons, so a cup weight finds its own shot (flow_lab)
 bool   s_tuneAsk = false;                // predicted weight tuning: ask what the cup weighed
 double s_tuneAskTargetG = 0;
 uint32_t s_testMaxMs = 0;                // its time limit (E8), fixed when it starts
@@ -101,6 +102,7 @@ void abortShot(FaultCode code, uint32_t nowMs) {
 }
 
 void startShot(uint32_t nowMs) {
+  s_shotNumber++;
   s_brewOn = true;
   s_brewOnMs = nowMs;
   s_clockStartMs = nowMs;
@@ -155,13 +157,14 @@ void startShot(uint32_t nowMs) {
   }
 }
 
+
 void endShot() {
   // The cup question (shot.h): a real shot weighed by predicted weight, with the switch on.
   if (!s_testShot && !s_flushShot && s_state != ShotState::kHold && s_state != ShotState::kIdle &&
       s_elapsedMs >= config::kPredictAskMinPumpMs && scale::source() == ScaleSource::kPredict &&
       settings::active().predictTune) {
     s_tuneAsk = true;
-    s_tuneAskTargetG = predict::weightG();          // the pump has stopped: this is the shot's prediction
+    s_tuneAskTargetG = scale::predictedWeightG();   // the shot's prediction (with the scale's last weight, after a hand-over)
   }
   // The pump is left as it was, as in the prototype (the screen keeps showing the last pump power).
   if (s_testShot) {                                 // a test run: the test is told, and the pump stopped
@@ -439,6 +442,13 @@ void addTestRunner(const TestRunner* runner) {
   if (runner && s_testRunnerCount < kMaxTestRunners) s_testRunners[s_testRunnerCount++] = runner;
 }
 bool testRunning() { return s_brewOn && s_testShot; }
+uint32_t shotNumber() { return s_shotNumber; }
+
+bool otherTestWaiting(const TestRunner* mine) {
+  for (uint8_t i = 0; i < s_testRunnerCount; i++)
+    if (s_testRunners[i] != mine && s_testRunners[i]->wants()) return true;
+  return false;
+}
 
 bool     usingProfile()     { return s_brewOn && s_useProfile; }
 uint8_t  profileStep()      { return usingProfile() ? (s_step < s_shotProfile.stepCount ? s_step + 1 : s_shotProfile.stepCount) : 0; }

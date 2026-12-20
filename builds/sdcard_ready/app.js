@@ -775,7 +775,7 @@ const discreet = (() => {
     // only the settings these pages edit: the machine keeps everything else (the Wi-Fi details too)
     const body = { pidKp: cfg.v.pidKp, pidKi: cfg.v.pidKi, pidKd: cfg.v.pidKd, tempOffsetC: cfg.v.tempOffsetC,
                    steamTempC: cfg.v.steamTempC, weightOffsetG: cfg.v.weightOffsetG, pidOnly: !!cfg.v.pidOnly,
-                   predictTrimG: cfg.v.predictTrimG, predictTune: !!cfg.v.predictTune, predictOn: !!cfg.v.predictOn,
+                   predictTune: !!cfg.v.predictTune, predictOn: !!cfg.v.predictOn,
                    brewTempC: Math.round(cfg.v.brewTempC), targetWeightG: Math.round(cfg.v.targetWeightG) };
     try {
       await api.saveConfig(body);
