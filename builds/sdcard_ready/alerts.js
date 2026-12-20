@@ -6,7 +6,8 @@
 //     stays at the top of the page while the error is still active
 //   - a heads-up or good news shows at the top for 3 seconds, then goes
 //   - error E10 (problem with the scale) also has CONTINUE WITH SHOT, which starts
-//     the pump without the weight stop, and closes by itself once E10 is over
+//     the pump without the weight stop (CONTINUE WITH PREDICT, with predicted weight,
+//     once that is set up on the machine), and closes by itself once E10 is over
 //
 // OK only dismisses it on this browser (remembered across reloads). Events are
 // numbered by the machine from 1 at every power-on; if the newest number goes
@@ -85,7 +86,10 @@ const alertsView = (() => {
     popup.querySelector('.alert-popup-advice').textContent = a.advice;
     popup.querySelector('.alert-popup-note').textContent = a.latched ? 'Locked until the machine is switched off and on.' : '';
     popup.classList.remove('hidden');
-    popup.querySelector('.alert-popup-continue').classList.toggle('hidden', a.code !== 'E10');
+    const go = popup.querySelector('.alert-popup-continue');
+    go.classList.toggle('hidden', a.code !== 'E10');
+    // once predicted weight is set up, the machine's advice says the shot carries on with it
+    go.textContent = /predicted weight/.test(a.advice || '') ? 'CONTINUE WITH PREDICT' : 'CONTINUE WITH SHOT';
     popup.querySelector('.alert-popup-ok').focus();
   }
 
@@ -101,7 +105,7 @@ const alertsView = (() => {
     showNextPopup();
   }
 
-  // E10: start the pump without the scale (no weight stop for this shot)
+  // E10: start the pump without the scale (predicted weight once it is set up, else no weight stop)
   function continueShot() {
     api.command('continueShot').catch(() => { /* the machine says so if it did not happen */ });
     dismissPopup();
@@ -182,13 +186,14 @@ window.addEventListener('load', () => alertsView.start());
 //   - your Wi-Fi is back: an amber box asks whether to switch back. SWITCH BACK closes
 //     "Discreet Coffee" (command wifiUseHome); STAY keeps it (wifiStayOwn)
 // ============================================================================
+// S2 (Skorch, 2026-12-18): the own network keeps its public default password; each message warns.
 const wifiView = (() => {
   const POLL_MS = 3000;
   const STORE_KEY = 'discreetWifiOk';
   const TEXT = {
-    notSet: ['Running its own Wi-Fi', 'No Wi-Fi is set up on the machine, so it runs its own network, Discreet Coffee (password discreetcoffee). Everything works on it. To use your home Wi-Fi, put its name and password on the Config page, save, and restart the machine.'],
-    cantJoin: ['Could not join your Wi-Fi', 'The machine could not join your Wi-Fi, so it started its own network, Discreet Coffee (password discreetcoffee). Everything works on it. It keeps trying your Wi-Fi. If it never joins, check the name and password on the Config page.'],
-    dropped: ['Your Wi-Fi dropped', 'The machine lost your Wi-Fi, so it started its own network, Discreet Coffee (password discreetcoffee). Everything works on it. It keeps trying your Wi-Fi and will ask before switching back.'],
+    notSet: ['Running its own Wi-Fi', 'No Wi-Fi is set up on the machine, so it runs its own network, Discreet Coffee (password discreetcoffee). Everything works on it. Warning: that password is the public default, so anyone nearby can join it (your home Wi-Fi password stays hidden there). To use your home Wi-Fi, put its name and password on the Config page, save, and restart the machine.'],
+    cantJoin: ['Could not join your Wi-Fi', 'The machine could not join your Wi-Fi, so it started its own network, Discreet Coffee (password discreetcoffee). Everything works on it. Warning: that password is the public default, so anyone nearby can join it (your home Wi-Fi password stays hidden there). It keeps trying your Wi-Fi. If it never joins, check the name and password on the Config page.'],
+    dropped: ['Your Wi-Fi dropped', 'The machine lost your Wi-Fi, so it started its own network, Discreet Coffee (password discreetcoffee). Everything works on it. Warning: that password is the public default, so anyone nearby can join it (your home Wi-Fi password stays hidden there). It keeps trying your Wi-Fi and will ask before switching back.'],
   };
   let box, title, advice, ok, yes, no, shown = '';
 

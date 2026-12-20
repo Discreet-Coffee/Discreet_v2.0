@@ -22,6 +22,8 @@
     .ft .row button { flex: 1; min-width: 120px; padding: 12px; font-size: 16px; font-weight: 700; border-radius: 10px; border: 0; cursor: pointer; }
     .ft .go { background: #43A047; color: #fff; } .ft .stop { background: #E8462F; color: #fff; } .ft .plain { background: #8884; }
     .ft textarea { width: 100%; height: 120px; font-family: monospace; font-size: 13px; box-sizing: border-box; }
+    .ft .row button.big { padding: 22px; font-size: 20px; }
+    .ft canvas { width: 100%; height: auto; background: #8881; border-radius: 10px; margin: 8px 0; }
     .ft .warn { color: #E8462F; font-weight: 700; }
   </style>
   <script src="flowtest_page.js" defer></script>
@@ -31,6 +33,31 @@
   <h1>Flow Test (temporary)</h1>
   <p>Measurements for <b>predicted weight</b>: the weight in the cup worked out from the pump, for
   machines with no scale. When the numbers are in, this page goes.</p>
+
+  <h2>OPV test: is the pressure sensor right?</h2>
+  <p>The OPV (over-pressure valve) opens at 12 bar. This test pumps against a blind basket and
+  watches what the sensor reads when it opens.</p>
+  <ol>
+    <li><b>Blind basket</b> in the portafilter, locked in. Watch the OPV's outlet (the pipe back to the tank).</li>
+    <li>Choose a power (120 is gentle) and tap <b>ARM OPV TEST</b>. Then turn the <b>brew switch on and leave it on</b>.</li>
+    <li><b>One beep</b> = the sensor reads its top (12 bar). The pump carries on until the rise says 13 bar (at most 1.5 s), then <b>two beeps</b> and it stops.
+        If the pressure goes flat before that, it stops there (two beeps).</li>
+    <li>Tap <b>WATER SEEN</b> the moment water comes from the OPV. If none came, tap <b>NO WATER</b>.</li>
+    <li>Leave the brew switch on 20 s more (it watches if the pressure holds), then off. Saved as <code>opvtest_N.csv</code>.</li>
+  </ol>
+  <label>Pump power (80 to 255)</label>
+  <input id="opvPower" type="number" min="80" max="255" value="120">
+  <div class="row">
+    <button class="go" id="opvArm">ARM OPV TEST</button>
+    <button class="stop" id="opvStop">STOP</button>
+  </div>
+  <div class="row">
+    <button class="go big" id="opvWater">WATER SEEN</button>
+    <button class="plain big" id="opvNoWater">NO WATER</button>
+  </div>
+  <div class="msg" id="opvMsg">Loading...</div>
+  <canvas id="opvChart" width="720" height="300"></canvas>
+  <div class="live" id="opvResult"></div>
 
   <h2>1. Flow at each pump power</h2>
   <ol>

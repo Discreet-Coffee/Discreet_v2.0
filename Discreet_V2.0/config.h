@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.3.1";
+constexpr const char* kFirmwareVersion = "V2.3.2";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -280,6 +280,22 @@ constexpr uint32_t kFlowTestDrainMs       = 10000;   // after each power: 10 s f
 constexpr uint32_t kFlowTestMarginMs      = 20000;   // the sweep's own time limit: its planned length plus this (not the 90 s shot limit)
 constexpr float    kFlowTestMaxScaleG     = 900.0f;  // stop the sweep before the jug overloads the 1 kg load cell
 constexpr double   kFlowTestCutBar        = 10.0;    // pump cut above this (a portafilter left in)
+// The OPV test (flow_lab.h, TEMPORARY, Skorch 2026-12-20): a blind basket and the pump at one
+// power, to see what the sensor reads when the over-pressure valve (12 bar) opens.
+constexpr uint8_t  kOpvTestDefaultPower   = 120;
+constexpr uint32_t kOpvRowEveryMs         = 50;      // 20 readings a second (the sensor is read every 50 ms)
+constexpr uint16_t kOpvRows               = 900;     // 45 s of readings
+constexpr uint32_t kOpvMaxPumpMs          = 20000;   // the pump stops after this whatever happens
+constexpr uint32_t kOpvPastTopMaxMs       = 1500;    // after the sensor reads its top, pump at most this long more
+constexpr double   kOpvFlatMinBar         = 3.0;     // a flat line only counts above this
+constexpr uint32_t kOpvFlatWindowMs       = 1000;    // risen less than kOpvFlatRiseBar in this long = flat
+constexpr double   kOpvFlatRiseBar        = 0.1;
+constexpr uint32_t kOpvFlatEarliestMs     = 2000;    // not in the first 2 s of pumping
+constexpr double   kOpvFitFromBar         = 6.0;     // the rise rate is fitted on readings between these two:
+constexpr double   kOpvFitToBar           = 10.5;    // the ESP32's input squashes readings near its top
+constexpr double   kOpvPredictBar         = 13.0;    // past the sensor's top, pump until the fit says this
+constexpr uint32_t kOpvHoldMs             = 20000;   // readings carry on this long after the pump stops
+static_assert(kOpvPastTopMaxMs < kSensorStuckHighMs, "the OPV test must stop the pump before E2 (top of the scale for 2 s)");
 constexpr uint32_t kShotLogEveryMs        = 200;     // test shots: one line of the log this often
 constexpr uint16_t kShotLogRows           = 460;     // 92 s at 200 ms (the 90 s limit, E8, ends a shot first)
 

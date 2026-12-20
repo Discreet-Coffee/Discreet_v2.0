@@ -38,6 +38,7 @@
         <div class="card b-weight">
           <div class="ctitle-row"><div class="ctitle">BREW WEIGHT</div><div class="src" id="weightSrc">DISABLED</div></div>
           <div class="ring" id="weightRing"><div class="ring-mid"><div class="big" id="weightVal">--</div><div class="sub" id="weightSub">target --</div></div></div>
+          <button class="wtoggle on" id="weightToggle" role="switch" aria-checked="true" aria-label="Weighing on or off"><span class="knob"></span></button>
         </div>
         <div class="card b-temp">
           <div class="ctitle">TEMPERATURE</div>
@@ -203,6 +204,23 @@
   </div>
 
   <!-- start from a template -->
+  <!-- predicted weight tuning (V2.3.0): after a predicted shot, what did the cup weigh? -->
+  <div class="overlay hidden" id="tuneOv">
+    <div class="sheet stack">
+      <div class="ctitle">TUNE PREDICTED WEIGHT</div>
+      <div class="sub center" id="tuneAim">The shot aimed for 36 g. Weigh the cup (without the cup's own weight).</div>
+      <div class="tune-row">
+        <button class="btn" id="tuneMinus" type="button">&minus;</button>
+        <input id="tuneCup" type="number" step="0.1" min="0" inputmode="decimal" aria-label="What the cup weighed, in grams">
+        <span class="sub">g</span>
+        <button class="btn" id="tunePlus" type="button">+</button>
+      </div>
+      <div class="center tune-diff" id="tuneDiff">On target</div>
+      <button class="btn green big-btn" id="tuneSave" type="button">SAVE</button>
+      <button class="btn plain" id="tuneSkip" type="button">SKIP THIS SHOT</button>
+    </div>
+  </div>
+
   <div class="overlay hidden" id="tplOv">
     <div class="sheet stack">
       <div class="ctitle">START FROM A TEMPLATE</div>

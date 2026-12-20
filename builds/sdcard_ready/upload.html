@@ -1,33 +1,52 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <title>File Management</title>
+  <!-- The file manager: upload files to the SD card (several at once), and list or
+       delete them. The same look as the main page (app.css). Code in upload_page.js. -->
+  <title>Discreet Coffee - Files</title>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="stylesheet" href="base.css">
-  <link rel="stylesheet" href="global.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="shortcut icon" sizes="152x152" href="/wall.png">
+  <link rel="stylesheet" href="app.css">
+  <script>try { if (localStorage.getItem('discreetDark') === '1') document.documentElement.classList.add('dark'); } catch (e) {}</script>
   <script src="api.js" defer></script>
   <script src="alerts.js" defer></script>
   <script src="upload_page.js" defer></script>
+  <style>
+    .file-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+    .file-row:first-child { border-top: 0; }
+    .file-name { flex: 1; min-width: 0; font-weight: 600; word-break: break-all; }
+    .file-size { color: var(--dim); font-size: 13px; white-space: nowrap; }
+    .file-row .btn { min-height: 38px; padding: 0 12px; font-size: 13px; border-radius: 12px; }
+    .file-row .btn.confirm { background: var(--red); color: #fff; }
+    .chosen { font-size: 13px; line-height: 1.6; word-break: break-all; }
+    .ok { color: var(--green); }
+    .bad { color: var(--red); }
+    body { padding-bottom: 24px; }
+  </style>
 </head>
 <body>
-  <h1>File Management</h1>
+  <header class="topbar">
+    <div class="brand"><img class="logo" src="logo.png" alt="">Discreet Coffee</div>
+    <a class="btn plain link-btn" href="/" style="min-height:40px;padding:0 16px">BACK</a>
+  </header>
+  <div id="alertStrip" class="alert-strip hidden"></div>
 
-  <form id="uploadForm" method="post" enctype="multipart/form-data" action="/upload">
-    <label for="fileUpload" class="btn-wide">Choose File</label>
-    <span id="fileName"></span>
-    <input id="fileUpload" type="file" name="upload" required style="display:none;">
-    <input class="btn-wide" type="submit" value="Upload">
-  </form>
-  <p id="status" class="message ok"></p>
+  <main class="page">
+    <div class="card stack">
+      <div class="ctitle">UPLOAD TO THE SD CARD</div>
+      <div class="sub small">Pick one or more files. A file with the same name is replaced. Not during a shot.</div>
+      <input id="fileUpload" type="file" multiple class="hidden">
+      <button class="btn blue" id="choose" type="button">CHOOSE FILES</button>
+      <div class="chosen" id="chosen"></div>
+      <button class="btn green big-btn" id="upload" type="button">UPLOAD</button>
+      <div class="sub small" id="status"></div>
+    </div>
 
-  <h2>Files on SD Card</h2>
-  <div id="fileList">Loading...</div>
-
-  <br>
-  <a href="/" class="btn-wide">Back</a><br>
-  <a href="/themes.html" class="btn-wide">Themes</a>
-  <a href="/config.html" class="btn-wide">Config</a>
-  <a href="/upload.html" class="btn-wide">Files</a>
+    <div class="card stack">
+      <div class="ctitle-row"><div class="ctitle">FILES ON THE SD CARD</div><div class="sub small" id="total"></div></div>
+      <div id="fileList" class="sub">Loading...</div>
+    </div>
+  </main>
 </body>
 </html>

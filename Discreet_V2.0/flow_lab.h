@@ -5,7 +5,7 @@
 //  and sdcard/flowtest.html + flowtest_page.js) once the numbers in config.h
 //  section 14 are measured. Nothing else depends on it.
 //
-//  Two tools, both run from the page flowtest.html:
+//  Three tools, all run from the page flowtest.html:
 //
 //  1. FLOW TEST: how many grams per second the pump moves at each power.
 //     The page arms a list of powers (for example 100, 120 ... 255) and a time.
@@ -28,8 +28,18 @@
 //     shot's water pumped against the weight that reached the cup (the scale's,
 //     or typed in from a kitchen scale). The difference is what the puck kept.
 //
-//  GET  /api/flowtest   everything the page shows
+//  3. OPV TEST (2026-12-20): what the pressure sensor reads when the over-pressure valve
+//     (12 bar) opens. A blind basket, the pump at one power (default 120), the pressure
+//     read 20 times a second. The pump stops when the pressure goes flat with the pump on
+//     (the OPV opened below the sensor's top), or, once the sensor reads its top (one beep),
+//     when the rise so far says 13 bar is reached (at most 1.5 s on, before E2), or after
+//     20 s; two beeps. The page's WATER SEEN button times the OPV opening. The readings go
+//     on for 20 s with the pump off, then /opvtest_N.csv is written (and again on brew
+//     switch off). One run per ARM. E2 still applies.
+//
+//  GET  /api/flowtest   everything the page shows (?opvFrom=N: the OPV readings from N on)
 //  POST /api/flowtest   {"action":"arm","powers":[100,120],"seconds":10} | {"action":"stop"} (also mid-sweep)
+//                       | {"action":"opv","power":120} | {"action":"water"} | {"action":"nowater"}
 //                       | {"action":"clear"} | {"action":"log","on":true}
 //                       | {"action":"cup","shot":2,"grams":36.2}      (a test shot, kitchen scale)
 // ============================================================================

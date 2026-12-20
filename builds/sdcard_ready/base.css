@@ -1,7 +1,7 @@
 /* ============================================================================
    base.css  -  layout and structure for every page. No colours are set here: they
-   all come from variables, which the active theme (global.css) defines.
-   Themes (Theme-*.css) hold only variables, so a new look is one small file.
+   all come from variables, which global.css defines (the older pages: Wi-Fi and
+   the flow test. Colour themes were removed 2026-12-11).
    ========================================================================== */
 
 /* ── Base ── */
@@ -157,11 +157,9 @@ a[href="/upload.html"] .btn-wide:hover { border-color: var(--border-bright); col
 .message.warn { color: var(--gold); }
 .message.error { color: var(--red); }
 
-/* ── File manager and themes ── */
+/* ── File manager (the old style; upload.html now uses app.css) ── */
 .file-entry { margin: 5px 0; font-size: 13px; color: var(--text); letter-spacing: 0.05em; }
 .delete-btn { margin-left: 10px; color: var(--red); cursor: pointer; letter-spacing: 0.05em; background: none; border: none; width: auto; height: auto; font-size: 13px; box-shadow: none; padding: 0; }
-.apply-btn { margin-left: 10px; color: var(--gold); cursor: pointer; background: none; border: none; width: auto; height: auto; font-size: 13px; box-shadow: none; padding: 0; }
-.apply-btn.active-theme { color: var(--teal); cursor: default; }
 
 /* ── Alerts from the machine (alerts.js) ── */
 .alert-strip {
