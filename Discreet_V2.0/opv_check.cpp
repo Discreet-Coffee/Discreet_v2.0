@@ -37,6 +37,7 @@ bool     s_armed = false;
 bool     s_running = false;          // this brew-switch-on is the check
 double   s_opvBar = 12.0;
 bool     s_known = true;             // "I know my OPV" (else "Not sure")
+double   s_aboveBar = config::kOpvAboveBar;   // how far past the OPV this run goes (1, or 2 after "no water")
 Phase    s_phase = Phase::kIdle;
 Result   s_result = Result::kNone;
 uint32_t s_startMs = 0;              // the brew switch went on
@@ -57,7 +58,7 @@ char     s_message[120] = "";
 uint8_t  s_file = 0;                 // N of /opvtest_N.csv (0 = not written)
 uint8_t  s_fileNo = 0;               // the last N used
 
-double targetBar() { return s_opvBar + config::kOpvAboveBar; }
+double targetBar() { return s_opvBar + s_aboveBar; }
 bool   predicted() { return targetBar() > config::kOpvTrustBar; }   // past what the reading can show
 uint32_t since(uint32_t nowMs) { return nowMs - s_startMs; }
 
@@ -123,8 +124,8 @@ void writeFile() {
   char line[180];
   double m = 0, b = 0;
   const bool ok = fit(m, b);
-  snprintf(line, sizeof(line), "# Discreet %s OPV check: OPV %.1f bar (%s), target %.1f bar%s. Result: %s\n", config::kFirmwareVersion,
-           s_opvBar, s_known ? "known" : "not sure", targetBar(), predicted() ? " (predicted)" : "", resultName(s_result));
+  snprintf(line, sizeof(line), "# Discreet %s OPV check: OPV %.1f bar (%s), target %.1f bar (+%.0f)%s. Result: %s\n", config::kFirmwareVersion,
+           s_opvBar, s_known ? "known" : "not sure", targetBar(), s_aboveBar, predicted() ? " (predicted)" : "", resultName(s_result));
   writeText(f, line);
   snprintf(line, sizeof(line), "# power %u from %ld ms, sensor top at %ld ms, pump stopped at %ld ms (%.2f bar), water seen: %s\n",
            config::kOpvPower, static_cast<long>(s_climbMs), static_cast<long>(s_topMs), static_cast<long>(s_stopMs),
@@ -320,6 +321,7 @@ void handleGet() {
   doc["message"] = s_message;
   doc["opvBar"] = s_opvBar;
   doc["known"] = s_known;
+  doc["aboveBar"] = s_aboveBar;
   doc["targetBar"] = targetBar();
   doc["predicted"] = predicted();
   doc["climbMs"] = s_climbMs;
@@ -356,8 +358,15 @@ void handlePost() {
     if (shot::brewSwitchOn()) { sendError(409, "Turn the brew switch off first"); return; }
     const double opv = doc["opvBar"] | 12.0;
     if (!(opv >= config::kOpvMinBar && opv <= config::kOpvMaxBar)) { sendError(400, "OPV must be 6 to 15 bar"); return; }
+    const bool known = doc["known"] | true;
+    const double above = doc["aboveBar"] | config::kOpvAboveBar;
+    if (!(above >= config::kOpvAboveBar && above <= config::kOpvMaxAboveBar) || opv + above > config::kOpvMaxTargetBar) {
+      sendError(400, "aboveBar must be 1 to 2, and the OPV plus it 16 bar at most");
+      return;
+    }
     s_opvBar = opv;
-    s_known = doc["known"] | true;
+    s_known = known;
+    s_aboveBar = above;
     s_armed = true;
     s_phase = Phase::kIdle;
     s_result = Result::kNone;

@@ -43,6 +43,7 @@
         <div class="opv-val"><span id="opv">12</span> <small>bar</small></div>
         <button class="btn pm" id="plus" type="button">+</button>
       </div>
+      <div class="sub small center"><b>Lift the OPV's pipe in the water tank above the water line</b>, so you can see the water come out.</div>
       <div class="btns2">
         <button class="btn green big-btn" id="start" type="button">START</button>
         <button class="btn outline-red big-btn" id="stop" type="button">STOP</button>
@@ -63,7 +64,10 @@
       </div>
     </div>
 
-    <div class="card hidden" id="resultCard"><div class="result" id="result"></div></div>
+    <div class="card stack hidden" id="resultCard">
+      <div class="result" id="result"></div>
+      <button class="btn blue big-btn hidden" id="next" type="button"></button>
+    </div>
 
     <div class="sub small">Blind basket in. START fills the OPV's pipe (pump flat out for 5 s), lets the pressure
       out, then climbs to 1 bar past your OPV and stops. Needs the valve relay (version 2 board).</div>

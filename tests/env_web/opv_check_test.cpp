@@ -95,6 +95,18 @@ int main() {
     run(300, false);
     run(3000, true); CHECK(!shot::testRunning(), "one run per START: the next brew-switch-on is a normal shot"); run(300, false); }
 
+  printf("Going 2 bar past (a second run after no water):\n");
+  { CHECK(post("{\"action\":\"start\",\"opvBar\":12,\"aboveBar\":3}") == 400, "3 bar past is refused");
+    CHECK(post("{\"action\":\"start\",\"opvBar\":15,\"aboveBar\":2}") == 400, "past 16 bar is refused");
+    g_true = 0; g_opvTrue = 16.0; g_offset = 0;
+    CHECK(post("{\"action\":\"start\",\"opvBar\":12,\"known\":true,\"aboveBar\":2}") == 200, "12 bar, 2 past");
+    runCheck(40000); auto d = get();
+    const int top = d["topMs"], stop = d["stopMs"];
+    CHECK(d["result"] == "target" && fabs((float)d["targetBar"] - 14.0f) < 0.01f && d["aboveBar"] == 2.0 && stop - top >= 1900 && stop - top <= 2150,
+          "it stops at the predicted 14 bar, about 2 s past the top at 1 bar/s");
+    run(300, false);
+    post("{\"action\":\"start\",\"opvBar\":12}"); CHECK(get()["aboveBar"] == 1.0, "a start without it is 1 bar past again"); post("{\"action\":\"stop\"}"); }
+
   printf("A 9 bar OPV: 190 to 7 bar, then 150, stop on the reading at 10 bar:\n");
   { g_true = 0; g_opvTrue = 11.0; g_offset = 0;
     post("{\"action\":\"start\",\"opvBar\":9,\"known\":false}");

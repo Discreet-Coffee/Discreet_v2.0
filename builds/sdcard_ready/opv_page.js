@@ -8,6 +8,7 @@
   const $ = (id) => document.getElementById(id);
   const MIN = 6, MAX = 15, STEP = 0.5;
   let opv = 12, known = true, rows = [], busy = false, last = null;
+  let nextStep = null;                 // the result card's button: { label, go }
 
   const call = async (method, body, query) => {
     const r = await fetch('/api/opvcheck' + (query || ''), method === 'GET' ? {} :
@@ -22,22 +23,31 @@
   function setOpv(v) { opv = Math.min(MAX, Math.max(MIN, v)); $('opv').textContent = f1(opv); }
   function setKnown(k) { known = k; $('known').classList.toggle('sel', k); $('unsure').classList.toggle('sel', !k); }
 
+  // The result, and the next step (a button), from the last check and its answer.
   function result(j) {
-    const t = f1(j.targetBar), o = f1(j.opvBar);
-    if (j.result === 'noDrop') return '<b class="bad">The pressure did not drop after the flush.</b> This check needs the valve relay (version 2 board).';
-    if (j.result === 'stopped') return 'Stopped before the end.';
-    if (!j.answer) return '';
+    const t = f1(j.targetBar), o = f1(j.opvBar), off = ' Brew switch off first.';
+    const again = (bar, above, label) => ({ label, go: () => { setOpv(bar); rows = []; act({ action: 'start', opvBar: bar, known, aboveBar: above }); } });
+    if (j.result === 'noDrop') return { html: '<b class="bad">The pressure did not drop after the flush.</b> This check needs the valve relay (version 2 board).' };
+    if (j.result === 'stopped') return { html: 'Stopped before the end.' };
+    if (!j.answer) return { html: '' };
     const yes = j.answer === 1;
     if (j.result === 'notReached') {
-      return yes ? 'The OPV opened by ' + f1(j.stopBar) + ' bar on the sensor, below the target.'
-                 : '<b class="bad">The pump could not get past ' + f1(j.stopBar) + ' bar.</b> Check the blind basket is locked in, and try again.';
+      return { html: yes ? 'The OPV opened by ' + f1(j.stopBar) + ' bar on the sensor, below the target.'
+                         : '<b class="bad">The pump could not get past ' + f1(j.stopBar) + ' bar.</b> Check the blind basket is locked in, and try again.' };
     }
     if (j.known) {
-      return yes ? '<b class="ok">The sensor reads right.</b> Water by ' + t + ' bar' + (j.predicted ? ' (predicted)' : '') + ', just past your ' + o + ' bar OPV.'
-                 : '<b class="bad">No water by ' + t + ' bar.</b> The sensor may read high, or the OPV is set higher than ' + o + ' bar. Try NOT SURE with a higher value.';
+      if (j.aboveBar < 2) {
+        return yes ? { html: '<b class="ok">The sensor reads right.</b> Water by ' + t + ' bar' + (j.predicted ? ' (predicted)' : '') + ', just past your ' + o + ' bar OPV.' }
+                   : { html: '<b class="bad">No water by ' + t + ' bar.</b> Try once more, going 1 bar further.' + off, next: again(j.opvBar, 2, 'GO 1 BAR FURTHER') };
+      }
+      return yes ? { html: '<b class="ok">Water between ' + f1(j.opvBar + 1) + ' and ' + t + ' bar.</b> The sensor reads about 1 bar high, or your OPV is set a little higher than ' + o + ' bar.' }
+                 : { html: '<b class="bad">No water even at ' + t + ' bar.</b> Are you sure your OPV is ' + o + ' bar? Try NOT SURE to find it.',
+                     next: { label: 'NOT SURE', go: () => { setKnown(false); $('status').textContent = 'Set a guess, then START'; } } };
     }
-    return yes ? 'Your OPV opens at about ' + t + ' bar or less. Try ' + f1(Math.max(MIN, j.opvBar - 1)) + ' to narrow it down.'
-               : 'Your OPV opens above about ' + t + ' bar. Try ' + f1(Math.min(MAX, j.opvBar + 1)) + '.';
+    if (yes) return { html: 'Your OPV opens at about ' + t + ' bar or less.' + (j.opvBar - 1 >= MIN ? ' Try lower to narrow it down.' + off : ''),
+                      next: j.opvBar - 1 >= MIN ? again(j.opvBar - 1, 1, 'TRY ' + f1(j.opvBar - 1) + ' BAR') : null };
+    return { html: 'Your OPV opens above about ' + t + ' bar.' + (j.opvBar + 1 <= MAX ? ' Try higher.' + off : ''),
+             next: j.opvBar + 1 <= MAX ? again(j.opvBar + 1, 1, 'TRY ' + f1(j.opvBar + 1) + ' BAR') : null };
   }
 
   function draw(j) {
@@ -74,9 +84,12 @@
     $('now').textContent = 'Brew switch ' + (j.brewSwitchOn ? 'on' : 'off') + (running ? '   ' + j.pressureBar.toFixed(1) + ' bar' : '');
     const asking = (j.phase === 'hold' || j.phase === 'done') && (j.result === 'target' || j.result === 'notReached');
     $('ask').classList.toggle('hidden', !asking || j.answer > 0);
-    const text = result(j);
-    $('resultCard').classList.toggle('hidden', !text);
-    $('result').innerHTML = text;
+    const r = result(j);
+    $('resultCard').classList.toggle('hidden', !r.html);
+    $('result').innerHTML = r.html;
+    nextStep = r.next || null;
+    $('next').classList.toggle('hidden', !nextStep);
+    if (nextStep) $('next').textContent = nextStep.label;
     $('start').classList.toggle('dimmed', running || j.armed);
     draw(j);
   }
@@ -98,10 +111,11 @@
   $('unsure').addEventListener('click', () => setKnown(false));
   $('minus').addEventListener('click', () => setOpv(opv - STEP));
   $('plus').addEventListener('click', () => setOpv(opv + STEP));
-  $('start').addEventListener('click', () => { rows = []; act({ action: 'start', opvBar: opv, known }); });
+  $('start').addEventListener('click', () => { rows = []; act({ action: 'start', opvBar: opv, known, aboveBar: 1 }); });
   $('stop').addEventListener('click', () => act({ action: 'stop' }));
   $('yes').addEventListener('click', () => act({ action: 'answer', water: true }));
   $('no').addEventListener('click', () => act({ action: 'answer', water: false }));
+  $('next').addEventListener('click', () => { if (nextStep) nextStep.go(); });
 
   // Start from the last check's settings, if there was one.
   busy = true;

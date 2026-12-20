@@ -13,7 +13,7 @@
 //       then closes; if the reading has not dropped, it stops and says so;
 //    3. the pump at 190 until 10 bar (2 bar under the OPV if that is lower), then at 150
 //       (Skorch: 140 and 145 could not hold 10 bar, 150 climbs slowly);
-//    4. the pump stops 1 bar past the OPV: on the reading, or, past what the sensor
+//    4. the pump stops 1 bar past the OPV (2 bar on a second run after "no water"): on the reading, or, past what the sensor
 //       can trust (11.5 bar; it tops out at 12), when the rise at 150 carried on
 //       reaches it. Two beeps. The page asks "Did you see water?";
 //    5. the readings go on for 20 s with the pump off, then /opvtest_N.csv.
@@ -21,7 +21,7 @@
 //  back as soon as the brew switch goes off. The pump stops after 30 s of climbing.
 //
 //  GET  /api/opvcheck?from=N   the run, and its readings from N on (40 at a time)
-//  POST /api/opvcheck          {"action":"start","opvBar":12,"known":true} | {"action":"stop"}
+//  POST /api/opvcheck          {"action":"start","opvBar":12,"known":true,"aboveBar":1} | {"action":"stop"}
 //                              | {"action":"answer","water":true}
 // ============================================================================
 #pragma once

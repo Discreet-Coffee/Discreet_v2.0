@@ -292,6 +292,8 @@ constexpr double   kOpvFastUntilBar       = 10.0;    // ...this (or 2 bar under 
 constexpr double   kOpvFastUnderOpvBar    = 2.0;
 constexpr uint8_t  kOpvPower              = 150;     // ...then this (Skorch: 140 and 145 could not hold 10 bar)
 constexpr double   kOpvAboveBar           = 1.0;     // stop this far past the OPV (12 -> 13, 9 -> 10)
+constexpr double   kOpvMaxAboveBar        = 2.0;     // a second run after "no water" goes this far past (Skorch)
+constexpr double   kOpvMaxTargetBar       = 16.0;    // the page's graph goes to 16 bar
 constexpr double   kOpvTrustBar           = 11.5;    // above this the reading is not trusted (it tops out at 12):
 constexpr double   kOpvFitToBar           = 11.95;   // the rise at kOpvPower, fitted up to here, is carried on
 constexpr double   kOpvMinBar             = 6.0;     // the OPV pressures the page accepts
@@ -301,7 +303,7 @@ constexpr uint32_t kOpvHoldMs             = 20000;   // readings carry on this l
 constexpr uint32_t kOpvRowEveryMs         = 50;      // 20 readings a second (the sensor is read every 50 ms)
 constexpr uint32_t kOpvHoldRowEveryMs     = 250;     // 4 a second while it holds, to save memory
 constexpr uint16_t kOpvRows               = 900;     // enough for the longest run
-static_assert(kOpvMaxBar + kOpvAboveBar <= 16.0, "the page's graph goes to 16 bar");
+static_assert(kOpvMaxBar + kOpvAboveBar <= kOpvMaxTargetBar, "a first run must fit on the page's graph");
 constexpr uint32_t kShotLogEveryMs        = 200;     // test shots: one line of the log this often
 constexpr uint16_t kShotLogRows           = 460;     // 92 s at 200 ms (the 90 s limit, E8, ends a shot first)
 
