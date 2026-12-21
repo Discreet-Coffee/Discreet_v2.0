@@ -74,12 +74,6 @@ FaultCode current() {
 
 uint16_t activeMask() { return s_active; }
 
-void update(uint32_t nowMs) {
-  // Errors beep once when raised and are not repeated (Skorch, 2026-12-03: repeating
-  // was annoying). The screen and web page keep showing them while they are active.
-  (void)nowMs;
-}
-
 void headsUp(HeadsUpCode code) {
   if (code == HeadsUpCode::kNone) return;
   Serial.printf("[heads-up] H%u: %s\n", static_cast<unsigned>(code), name(code));

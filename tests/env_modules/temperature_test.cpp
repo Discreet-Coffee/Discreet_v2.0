@@ -12,7 +12,7 @@ static int failures = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s  (line %d)\n", msg, __LINE__); failures++; } } while (0)
 namespace C = config;
 static uint32_t T = 1000000;
-static void step(uint32_t ms, double reading) { for (uint32_t i = 0; i < ms; i++) { ThermoFake::value() = reading; fakeNow() = T++; temperature::update(fakeNow()); buzzer::update(); faults::update(fakeNow()); } }
+static void step(uint32_t ms, double reading) { for (uint32_t i = 0; i < ms; i++) { ThermoFake::value() = reading; fakeNow() = T++; temperature::update(fakeNow()); buzzer::update(); } }
 static int heater() { return pinLevels()[pins::kHeaterSsr]; }
 int main() {
   settings::load(); buzzer::begin(); faults::begin(); temperature::begin();

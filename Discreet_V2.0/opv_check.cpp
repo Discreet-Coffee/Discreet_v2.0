@@ -111,8 +111,6 @@ const char* phaseName(Phase p) {
   return "idle";
 }
 
-void writeText(File& f, const char* text) { f.write(reinterpret_cast<const uint8_t*>(text), strlen(text)); }
-
 // /opvtest_N.csv (the same N again once written, so a late answer is kept).
 void writeFile() {
   char path[24];
@@ -132,22 +130,22 @@ void writeFile() {
   const bool ok = fit(m, b);
   snprintf(line, sizeof(line), "# Discreet %s OPV check: OPV %.1f bar (%s), target %.1f bar (+%.0f)%s. Result: %s\n", config::kFirmwareVersion,
            s_opvBar, s_known ? "known" : "not sure", targetBar(), s_aboveBar, predicted() ? " (predicted)" : "", resultName(s_result));
-  writeText(f, line);
+  storage::writeString(f, line);
   snprintf(line, sizeof(line), "# power %u from %ld ms, sensor top at %ld ms, pump stopped at %ld ms (%.2f bar), water seen: %s\n",
            config::kOpvPower, static_cast<long>(s_climbMs), static_cast<long>(s_topMs), static_cast<long>(s_stopMs),
            static_cast<double>(s_stopBar), s_answer == 1 ? "yes" : (s_answer == 2 ? "no" : "not said"));
-  writeText(f, line);
+  storage::writeString(f, line);
   if (s_tapMs != kNotYet) {
     snprintf(line, sizeof(line), "# WATER tapped at %ld ms: the OPV opened at about %.2f bar\n", static_cast<long>(s_tapMs), static_cast<double>(s_foundBar));
-    writeText(f, line);
+    storage::writeString(f, line);
   }
   snprintf(line, sizeof(line), "# rise at power %u: %.2f bar/s, line reads %.2f bar at 0 s\n", config::kOpvPower, ok ? m : 0.0, ok ? b : 0.0);
-  writeText(f, line);
-  writeText(f, "seconds,pumpPower,pressureBar\n");
+  storage::writeString(f, line);
+  storage::writeString(f, "seconds,pumpPower,pressureBar\n");
   for (uint16_t i = 0; i < s_rowCount; i++) {
     const Row& r = s_rows[i];
     snprintf(line, sizeof(line), "%.2f,%u,%.2f\n", r.tCs / 100.0, r.power, r.bar100 / 100.0);
-    writeText(f, line);
+    storage::writeString(f, line);
   }
   f.close();
 }

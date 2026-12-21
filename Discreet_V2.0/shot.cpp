@@ -23,7 +23,6 @@ namespace {
 
 ShotState s_state = ShotState::kIdle;
 bool      s_brewOn = false;
-uint32_t  s_brewOnMs = 0;            // when the brew switch went on
 uint32_t  s_clockStartMs = 0;        // the shot clock. Starts when the pump is released
 uint32_t  s_elapsedMs = 0;
 uint32_t  s_seconds = 0;
@@ -104,7 +103,6 @@ void abortShot(FaultCode code, uint32_t nowMs) {
 void startShot(uint32_t nowMs) {
   s_shotNumber++;
   s_brewOn = true;
-  s_brewOnMs = nowMs;
   s_clockStartMs = nowMs;
   s_elapsedMs = 0;
   s_seconds = 0;

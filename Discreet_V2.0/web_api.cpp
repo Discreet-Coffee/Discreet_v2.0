@@ -201,8 +201,8 @@ void handleWifi(WebServer& server) {
   if (ns == 0 || ns > kWifiSsidMaxLen) { sendError(server, 400, "the Wi-Fi name must be 1 to 32 characters"); return; }
   if (np > kWifiPasswordMaxLen || (np > 0 && np < 8)) { sendError(server, 400, "the password must be 8 to 63 characters (or none)"); return; }
   JsonDocument save;
-  save["wifiSsid"] = ssid;
-  save["wifiPassword"] = password;
+  save[settings::kWifiSsidKey] = ssid;
+  save[settings::kWifiPasswordKey] = password;
   char text[200];
   const size_t n = serializeJson(save, text, sizeof(text));
   if (settings::saveFromJson(text, n) == SaveResult::kInvalidJson) { sendError(server, 400, "could not save"); return; }
@@ -303,8 +303,9 @@ void handleProfileSave(WebServer& server) {
 
 void handleProfileDelete(WebServer& server) {
   if (shotRunning(server)) return;
-  const bool wasActive = (server.arg("name") == profile::activeName());
-  if (!profile::remove(server.arg("name").c_str())) { sendError(server, 404, "no such profile on the card"); return; }
+  const String name = server.arg("name");
+  const bool wasActive = (name == profile::activeName());
+  if (!profile::remove(name.c_str())) { sendError(server, 404, "no such profile on the card"); return; }
   if (wasActive) temperature::useBrewDefault();     // back to Classic's temperature
   sendOk(server);
 }

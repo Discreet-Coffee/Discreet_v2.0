@@ -2,11 +2,11 @@
 //  faults.h  -  the list of what is wrong, and what the beeper says about it
 //
 //  Every module that can detect a problem reports it here, so the rules for
-//  beeping, repeating and clearing live in one place.
+//  beeping and clearing live in one place.
 //
 //  Errors (FaultCode, two long beeps then N short):
 //    - Beep once when raised (no repeats since 2026-12-03; the screen keeps showing
-//      them while they are active). Before that they repeated every kErrorRepeatMs, except the one-off
+//      them while they are active). Before that they repeated every 10 s, except the one-off
 //      start-up and update errors (E4 no Wi-Fi, E5 no SD card, E9 update failed),
 //      which sound once.
 //    - E6 (over-temperature) and E7 (heater not heating) are LATCHED. Once
@@ -32,10 +32,6 @@
 namespace faults {
 
 void begin();
-
-// Call on every pass of the main loop. Does nothing at present: errors beep once
-// (2026-12-03). Kept so a future repeat rule has its place.
-void update(uint32_t nowMs);
 
 // An error has been detected. Does nothing if it is already active. The first
 // time, it is logged and its beeps start straight away.
