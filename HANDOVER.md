@@ -24,7 +24,7 @@
 | `HISTORY.md` | The old status paragraphs, newest first |
 | `CLAUDE.md` | The rules for working on the code |
 | `BUILDING.md` | How to build, test and flash with the tools on Skorch's PC |
-| `REVIEW_REPORT.md` | The overnight audit of 2026-12-16 |
+| `docs/REVIEW_REPORT.md` | The overnight audit of 2026-12-16 |
 
 Until 2026-12-21 all of this was one HANDOVER.md: its section 1 is now HISTORY.md, sections 4 and 5
 DECISIONS.md, 7 and 8 TESTING.md, and 10 TODO.md. Nothing was dropped.

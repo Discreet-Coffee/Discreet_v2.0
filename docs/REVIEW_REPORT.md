@@ -435,7 +435,7 @@ and the home Wi-Fi password being readable over the network.
 | MS-20 | LOW | N | `flow_lab.cpp` | The flow test keeps about 5.6 KB of RAM all the time | Not fixed: goes with the tool |
 | MS-21 | LOW | N | `load_cell.cpp:69`, HX711 library | *Suspected:* the boot tare waits forever if the HX711 is unplugged during the first second | Not fixed: hardware check |
 
-The touchscreen's findings (SC-01 to SC-19) are in its own report, `../Screen_Discreet/REVIEW_REPORT.md`.
+The touchscreen's findings (SC-01 to SC-19) are in its own report, `docs/REVIEW_REPORT.md` in the touchscreen repository (Screen_Discreet).
 
 ## 5. Optimisation changes
 
@@ -668,7 +668,7 @@ In order of value. None of these were done tonight. The safety items are in sect
   slightly, so test on the machine.
 - **MS-03 (D-106):** how predicted weight takes over from a failed scale. Decide it with the
   flow-test numbers.
-- **The touchscreen:** see `../Screen_Discreet/REVIEW_REPORT.md` section 10. In particular,
+- **The touchscreen:** see `docs/REVIEW_REPORT.md` in the touchscreen repository (Screen_Discreet) section 10. In particular,
   a "machine restarted" marker in `/api/alerts` (SC-05) needs a small change on both sides.
 
 ## 11. How to roll everything back
