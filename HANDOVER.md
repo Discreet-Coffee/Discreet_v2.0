@@ -280,7 +280,7 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
     - (a) Skorch: check two-factor login is on for GitHub and Cloudflare.
     - (b) DONE 2026-12-21: Skorch gave the permission; tests now run on GitHub on every push to main or dev (.github/workflows/tests.yml, first run 27/27). Still to do: a tag push builds a release (needs the ESP32 core and libraries fetched on GitHub). Original note: tests run on GitHub on every push (audit item 3) and a tag push builds a release with the firmware and CHANGELOG notes (item 4; check one GitHub-built firmware on the bench, then stop committing `builds/*.bin`).
     - (c) ~~A licence for the website~~: DONE 2026-12-21, Skorch chose all rights reserved: LICENSE file, footer line on every page, README (site c4dc5c0). The firmware stays GPL v3.
-    - (d) Decision: builders report bugs on GitHub Issues (a bug report form), or carry on as now.
+    - (d) ~~Bug reports~~: DONE 2026-12-21, Skorch chose GitHub Issues plus the website: a bug report form in both firmware repos (.github/ISSUE_TEMPLATE, also on main because GitHub reads it from there; blank issues off), and "Report a bug" on the website contact form (/contact?reason=bug; site 4fd2371). Check new Issues now and then.
     - (e) Split HANDOVER.md into a short status page, DECISIONS.md and TODO.md (item 7).
     - (f) Small tidy-ups: REVIEW_REPORT.md into docs/, a fuller website README (item 10).
     - (g) Website: 3 medium Dependabot alerts in css-what, held by Astro, build-time only; clears with an Astro update.
