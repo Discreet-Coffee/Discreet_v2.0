@@ -17,6 +17,7 @@
 #include "shot.h"
 #include "storage.h"
 #include "types.h"
+#include "web_reply.h"
 
 namespace flow_lab {
 
@@ -575,17 +576,10 @@ void refit() {
 // ---------------------------------------------------------------- the page
 WebServer* s_server = nullptr;
 
-void sendJson(int code, JsonDocument& doc) {
-  String out;
-  serializeJson(doc, out);
-  s_server->send(code, "application/json", out);
-}
-
-void sendError(int code, const char* message) {
-  JsonDocument doc;
-  doc["error"] = message;
-  sendJson(code, doc);
-}
+using web_reply::readBody;
+using web_reply::sendError;
+using web_reply::sendJson;
+using web_reply::sendOk;
 
 void handleGet() {
   JsonDocument doc;
@@ -678,18 +672,17 @@ void handleGet() {
   learn["shots"] = sf.shots;
   learn["need"] = config::kPredictLearnShots;
   learn["done"] = settings::active().predictLearned;
-  sendJson(200, doc);
+  sendJson(*s_server, 200, doc);
 }
 
 void handlePost() {
   JsonDocument doc;
-  const String body = s_server->arg("plain");
-  if (deserializeJson(doc, body.c_str(), body.length()) || !doc.is<JsonObject>()) { sendError(400, "Body must be a JSON object"); return; }
+  if (!readBody(*s_server, doc)) return;
   const char* action = doc["action"] | "";
 
   if (strcmp(action, "arm") == 0) {
-    if (shot::brewSwitchOn()) { sendError(409, "Turn the brew switch off first"); return; }
-    if (shot::otherTestWaiting(&kRunner)) { sendError(409, "The OPV check is waiting for the brew switch: stop it first"); return; }
+    if (shot::brewSwitchOn()) { sendError(*s_server, 409, "Turn the brew switch off first"); return; }
+    if (shot::otherTestWaiting(&kRunner)) { sendError(*s_server, 409, "The OPV check is waiting for the brew switch: stop it first"); return; }
     JsonArray list = doc["powers"].as<JsonArray>();
     if (list.isNull()) {                                     // START on the page: the built-in list
       list = doc["powers"].to<JsonArray>();
@@ -697,13 +690,13 @@ void handlePost() {
       if (!doc["seconds"].is<int>()) doc["seconds"] = config::kFlowTestDefaultSeconds;
     }
     const int seconds = doc["seconds"] | 0;
-    if (list.size() == 0 || list.size() > config::kFlowTestMaxSteps) { sendError(400, "powers: 1 to 16 numbers"); return; }
-    if (seconds < 1 || seconds > config::kFlowTestMaxSeconds) { sendError(400, "seconds: 1 to 30"); return; }
+    if (list.size() == 0 || list.size() > config::kFlowTestMaxSteps) { sendError(*s_server, 400, "powers: 1 to 16 numbers"); return; }
+    if (seconds < 1 || seconds > config::kFlowTestMaxSeconds) { sendError(*s_server, 400, "seconds: 1 to 30"); return; }
     uint8_t powers[config::kFlowTestMaxSteps];     // checked in full first: a refused list changes nothing (MS-09)
     uint8_t n = 0;
     for (JsonVariant v : list) {
       const int p = v | -1;
-      if (p < config::kFlowTestMinPower || p > config::kFlowTestMaxPower) { sendError(400, "each power must be 80 to 255"); return; }
+      if (p < config::kFlowTestMinPower || p > config::kFlowTestMaxPower) { sendError(*s_server, 400, "each power must be 80 to 255"); return; }
       powers[n++] = static_cast<uint8_t>(p);
     }
     memcpy(s_powers, powers, n);
@@ -728,7 +721,7 @@ void handlePost() {
   } else if (strcmp(action, "cup") == 0) {
     const int i = doc["shot"] | -1;
     const float g = doc["grams"] | -1.0f;
-    if (i < 0 || i >= s_shotCount || !(g >= 0 && g < 500)) { sendError(400, "shot or grams not valid"); return; }
+    if (i < 0 || i >= s_shotCount || !(g >= 0 && g < 500)) { sendError(*s_server, 400, "shot or grams not valid"); return; }
     s_shots[i].cupG = g;
     saveShots();
     refit();
@@ -736,13 +729,13 @@ void handlePost() {
     const bool on = doc["on"] | false;
     // the first learning stays on until 5 shots have a cup weight (Skorch, 2026-12-21)
     if (!on && settings::active().predictOn && !settings::active().predictLearned) {
-      sendError(409, "Learning stays on until 5 shots have a cup weight"); return;
+      sendError(*s_server, 409, "Learning stays on until 5 shots have a cup weight"); return;
     }
-    if (!settings::setLogShots(on)) { sendError(500, "Could not save the setting on the card"); return; }
+    if (!settings::setLogShots(on)) { sendError(*s_server, 500, "Could not save the setting on the card"); return; }
   } else if (strcmp(action, "saveFlow") == 0) {
     predict::Calibration c;
-    if (!flowProposal(c)) { sendError(409, "Run the pump test first (at least 4 powers)"); return; }
-    if (!predict::setCalibration(c) || !saveCalibration(c)) { sendError(500, "Could not save /predict.json on the card"); return; }
+    if (!flowProposal(c)) { sendError(*s_server, 409, "Run the pump test first (at least 4 powers)"); return; }
+    if (!predict::setCalibration(c) || !saveCalibration(c)) { sendError(*s_server, 500, "Could not save /predict.json on the card"); return; }
     Serial.println("[predict] pump test saved as the flow table");
   } else if (strcmp(action, "builtIn") == 0) {
     storage::remove(config::kPredictFile);
@@ -752,10 +745,10 @@ void handlePost() {
     settings::setPredictTrimG(0);
     Serial.println("[predict] back to the built-in numbers");
   } else {
-    sendError(400, "Unknown action");
+    sendError(*s_server, 400, "Unknown action");
     return;
   }
-  s_server->send(200, "application/json", "{\"ok\":true}");
+  sendOk(*s_server);
 }
 
 }  // namespace

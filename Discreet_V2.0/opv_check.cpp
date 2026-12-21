@@ -14,6 +14,7 @@
 #include "shot.h"
 #include "storage.h"
 #include "types.h"
+#include "web_reply.h"
 #include "valve.h"
 
 namespace opv_check {
@@ -333,17 +334,10 @@ const shot::TestRunner kRunner = {wants, start, run, end, maxMs, finished};
 // ---------------------------------------------------------------- the page
 WebServer* s_server = nullptr;
 
-void sendJson(int code, JsonDocument& doc) {
-  String out;
-  serializeJson(doc, out);
-  s_server->send(code, "application/json", out);
-}
-
-void sendError(int code, const char* message) {
-  JsonDocument doc;
-  doc["error"] = message;
-  sendJson(code, doc);
-}
+using web_reply::readBody;
+using web_reply::sendError;
+using web_reply::sendJson;
+using web_reply::sendOk;
 
 void handleGet() {
   JsonDocument doc;
@@ -380,24 +374,23 @@ void handleGet() {
     r.add(s_rows[i].bar100 / 100.0);
     r.add(s_rows[i].power);
   }
-  sendJson(200, doc);
+  sendJson(*s_server, 200, doc);
 }
 
 void handlePost() {
   JsonDocument doc;
-  const String body = s_server->arg("plain");
-  if (deserializeJson(doc, body.c_str(), body.length()) || !doc.is<JsonObject>()) { sendError(400, "Body must be a JSON object"); return; }
+  if (!readBody(*s_server, doc)) return;
   const char* action = doc["action"] | "";
 
   if (strcmp(action, "start") == 0) {
-    if (shot::brewSwitchOn()) { sendError(409, "Turn the brew switch off first"); return; }
-    if (shot::otherTestWaiting(&kRunner)) { sendError(409, "The pump test is waiting for the brew switch: stop it first"); return; }
+    if (shot::brewSwitchOn()) { sendError(*s_server, 409, "Turn the brew switch off first"); return; }
+    if (shot::otherTestWaiting(&kRunner)) { sendError(*s_server, 409, "The pump test is waiting for the brew switch: stop it first"); return; }
     const double opv = doc["opvBar"] | 12.0;
-    if (!(opv >= config::kOpvMinBar && opv <= config::kOpvMaxBar)) { sendError(400, "OPV must be 6 to 12 bar"); return; }
+    if (!(opv >= config::kOpvMinBar && opv <= config::kOpvMaxBar)) { sendError(*s_server, 400, "OPV must be 6 to 12 bar"); return; }
     const bool known = doc["known"] | true;
     const double above = doc["aboveBar"] | config::kOpvAboveBar;
     if (!(above >= config::kOpvAboveBar && above <= config::kOpvMaxAboveBar) || opv + above > config::kOpvMaxTargetBar) {
-      sendError(400, "aboveBar must be 1 to 2, and the OPV plus it 14 bar at most");
+      sendError(*s_server, 400, "aboveBar must be 1 to 2, and the OPV plus it 14 bar at most");
       return;
     }
     s_opvBar = opv;
@@ -433,7 +426,7 @@ void handlePost() {
     s_fitN = s_fitT = s_fitB = s_fitTT = s_fitTB = 0;
     say("");
   } else if (strcmp(action, "water") == 0) {          // "Not sure": water seen at the pipe
-    if (!s_running || s_known || s_phase != Phase::kClimb) { sendError(409, "Only while a Not sure check is climbing"); return; }
+    if (!s_running || s_known || s_phase != Phase::kClimb) { sendError(*s_server, 409, "Only while a Not sure check is climbing"); return; }
     const uint32_t t = since(millis());
     s_tapMs = static_cast<int32_t>(t);
     s_foundBar = pressureAtTap(t);
@@ -442,14 +435,14 @@ void handlePost() {
     snprintf(text, sizeof(text), "Your OPV opens at about %.1f bar", static_cast<double>(s_foundBar));
     stopPump(t, Result::kWater, text, true);
   } else if (strcmp(action, "answer") == 0) {
-    if (s_phase != Phase::kHold && s_phase != Phase::kDone) { sendError(409, "No check has finished yet"); return; }
+    if (s_phase != Phase::kHold && s_phase != Phase::kDone) { sendError(*s_server, 409, "No check has finished yet"); return; }
     s_answer = (doc["water"] | false) ? 1 : 2;
     if (s_phase == Phase::kDone) writeFile();   // already saved: again, with the answer
   } else {
-    sendError(400, "Unknown action");
+    sendError(*s_server, 400, "Unknown action");
     return;
   }
-  s_server->send(200, "application/json", "{\"ok\":true}");
+  sendOk(*s_server);
 }
 
 }  // namespace

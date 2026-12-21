@@ -16,6 +16,7 @@
 #include "shot.h"
 #include "temperature.h"
 #include "types.h"
+#include "web_reply.h"
 #include "wifi_mode.h"
 
 namespace web_api {
@@ -96,30 +97,10 @@ const char* adviceFor(BeepKind kind, uint8_t number) {
   return "";
 }
 
-// Sends a JSON document as the reply.
-void sendJson(WebServer& server, int code, const JsonDocument& doc) {
-  String out;
-  serializeJson(doc, out);
-  server.send(code, "application/json", out);
-}
-
-void sendError(WebServer& server, int code, const char* message) {
-  JsonDocument doc;
-  doc["error"] = message;
-  sendJson(server, code, doc);
-}
-
-void sendOk(WebServer& server) { server.send(200, "application/json", "{\"ok\":true}"); }
-
-// Reads the JSON body of a POST. False (and a 400 sent) if it is not a JSON object.
-bool readBody(WebServer& server, JsonDocument& doc) {
-  const String body = server.arg("plain");
-  if (deserializeJson(doc, body.c_str(), body.length()) || !doc.is<JsonObject>()) {
-    sendError(server, 400, "Body must be a JSON object");
-    return false;
-  }
-  return true;
-}
+using web_reply::readBody;
+using web_reply::sendError;
+using web_reply::sendJson;
+using web_reply::sendOk;
 
 void handleAdjust(WebServer& server) {
   JsonDocument doc;
