@@ -530,23 +530,37 @@ String calibrationJson() {
 
 void setLastRestart(const char* why) { s_lastRestart = why ? why : ""; }
 
+namespace {
+WebServer* s_server = nullptr;   // the server the routes are on (set by registerRoutes)
+
+// Each route is a plain function, not a lambda, so all of them share one std::function
+// wrapper in the web server (less flash). route<h> calls a handler with the server;
+// sendText<build> sends what a JSON builder returns.
+template <void (*Handler)(WebServer&)>
+void route() { Handler(*s_server); }
+
+template <String (*Build)()>
+void sendText() { s_server->send(200, "application/json", Build()); }
+}  // namespace
+
 void registerRoutes(WebServer& server) {
-  server.on("/api/status", HTTP_GET, [&server]() { server.send(200, "application/json", statusJson()); });
-  server.on("/api/adjust", HTTP_POST, [&server]() { handleAdjust(server); });
-  server.on("/api/command", HTTP_POST, [&server]() { handleCommand(server); });
-  server.on("/api/config", HTTP_GET, [&server]() { handleGetConfig(server); });
-  server.on("/api/config", HTTP_POST, [&server]() { handleSaveConfig(server); });
-  server.on("/api/wifi", HTTP_POST, [&server]() { handleWifi(server); });
-  server.on("/api/predict", HTTP_POST, [&server]() { handlePredict(server); });
-  server.on("/api/calibrate", HTTP_POST, [&server]() { handleCalibrate(server); });
-  server.on("/api/calibration", HTTP_GET, [&server]() { server.send(200, "application/json", calibrationJson()); });
-  server.on("/api/limits", HTTP_GET, [&server]() { server.send(200, "application/json", limitsJson()); });
-  server.on("/api/alerts", HTTP_GET, [&server]() { server.send(200, "application/json", alertsJson()); });
-  server.on("/api/profiles", HTTP_GET, [&server]() { handleProfileList(server); });
-  server.on("/api/profiles/select", HTTP_POST, [&server]() { handleProfileSelect(server); });
-  server.on("/api/profile", HTTP_GET, [&server]() { handleProfileGet(server); });
-  server.on("/api/profile", HTTP_POST, [&server]() { handleProfileSave(server); });
-  server.on("/api/profile", HTTP_DELETE, [&server]() { handleProfileDelete(server); });
+  s_server = &server;
+  server.on("/api/status", HTTP_GET, sendText<statusJson>);
+  server.on("/api/adjust", HTTP_POST, route<handleAdjust>);
+  server.on("/api/command", HTTP_POST, route<handleCommand>);
+  server.on("/api/config", HTTP_GET, route<handleGetConfig>);
+  server.on("/api/config", HTTP_POST, route<handleSaveConfig>);
+  server.on("/api/wifi", HTTP_POST, route<handleWifi>);
+  server.on("/api/predict", HTTP_POST, route<handlePredict>);
+  server.on("/api/calibrate", HTTP_POST, route<handleCalibrate>);
+  server.on("/api/calibration", HTTP_GET, sendText<calibrationJson>);
+  server.on("/api/limits", HTTP_GET, sendText<limitsJson>);
+  server.on("/api/alerts", HTTP_GET, sendText<alertsJson>);
+  server.on("/api/profiles", HTTP_GET, route<handleProfileList>);
+  server.on("/api/profiles/select", HTTP_POST, route<handleProfileSelect>);
+  server.on("/api/profile", HTTP_GET, route<handleProfileGet>);
+  server.on("/api/profile", HTTP_POST, route<handleProfileSave>);
+  server.on("/api/profile", HTTP_DELETE, route<handleProfileDelete>);
 }
 
 }  // namespace web_api
