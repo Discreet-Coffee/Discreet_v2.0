@@ -18,6 +18,7 @@
 //  Arduino IDE: keep all of these files in this sketch folder.
 // ============================================================================
 #include <Arduino.h>
+#include <esp_system.h>
 
 #include "buzzer.h"
 #include "config.h"
@@ -36,6 +37,7 @@
 #include "storage.h"
 #include "temperature.h"
 #include "valve.h"
+#include "web_api.h"
 #include "web_files.h"
 #include "web_server.h"
 
@@ -61,12 +63,30 @@ void reportLoopRate(uint32_t nowMs) {
 
 }  // namespace
 
+// Why the chip last restarted, in plain words (2026-12-21: an unexplained restart after a shot).
+const char* restartReason() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:   return "switched on";
+    case ESP_RST_SW:        return "restarted by the firmware (update or restart button)";
+    case ESP_RST_PANIC:     return "crashed (a firmware fault)";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:       return "watchdog (the firmware froze)";
+    case ESP_RST_BROWNOUT:  return "brownout (the power supply dipped)";
+    case ESP_RST_DEEPSLEEP: return "woke from sleep";
+    case ESP_RST_EXT:       return "reset pin";
+    default:                return "unknown";
+  }
+}
+
 void setup() {
   valve::begin();                           // first of all, so the relay can never pulse on at start-up
   temperature::heaterOff();                 // and the heater is driven off, not left floating during Wi-Fi
   Serial.begin(config::kSerialBaud);
   delay(config::kBootSettleMs);
   Serial.println("Discreet V2, built " __DATE__ " " __TIME__);
+  web_api::setLastRestart(restartReason());
+  Serial.printf("Last restart: %s\n", restartReason());
 
   buzzer::begin();
   faults::begin();

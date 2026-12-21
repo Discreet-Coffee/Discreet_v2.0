@@ -398,6 +398,7 @@ ScaleSource sourceNow() {
   return ScaleSource::kNone;
 }
 void forgetLoadCell() { s_loadCellSeen = false; }
+bool anyScaleAnswering() { return ble_scale::connected() || s_loadCellSeen || load_cell::valid(); }
 ScaleTrust  trust()  { return s_trust; }
 bool        holding() { return s_holding; }
 const char* checkNote() { return s_checkNote; }

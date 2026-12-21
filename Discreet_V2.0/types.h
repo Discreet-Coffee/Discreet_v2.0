@@ -128,6 +128,7 @@ struct Settings {
   float predictTrimG   = 0;       // NEW (2026-12-11): grams added to the predicted weight, learnt from the user's answers
   bool  predictTune    = false;   // NEW (2026-12-11): after each predicted shot, ask what the cup weighed
   bool  predictOn      = false;   // NEW (2026-12-20): predicted weight may stop a shot (no scale). Off until the user switches it on
+  bool  logShots       = false;   // NEW (2026-12-21): log every shot (flow_lab) to calibrate predicted weight. Kept through restarts
   char  wifiSsid[kWifiSsidMaxLen + 1]         = {0};
   char  wifiPassword[kWifiPasswordMaxLen + 1] = {0};
   char  profile[kProfileNameMaxLen + 1]       = {0};   // the selected profile; empty = Classic

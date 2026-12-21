@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.3.10";
+constexpr const char* kFirmwareVersion = "V2.3.11";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -266,6 +266,7 @@ constexpr float    kPredictRetainG        = 14.6f;   // water kept by the puck a
 constexpr double   kPredictHighBar        = 7.0;     // above this pressure...
 constexpr float    kPredictHighLossGPerS  = 2.05f;   // ...the pump counts this much too much each second
 constexpr const char* kPredictFile        = "/predict.json";   // a builder's own calibration (flow_lab.h)
+constexpr const char* kShotsFile          = "/shots.json";     // the logged shots, kept through restarts (flow_lab.h)
 constexpr uint8_t  kPredictFitMinShots    = 4;       // shots with a cup weight before the test shots can be fitted
 constexpr uint32_t kPredictAskMinPumpMs   = 5000;    // a shot this short is not asked about (a flush by hand, a mistake)
 constexpr uint32_t kPredictReadingMs      = 100;     // the weight stop looks at the prediction this often

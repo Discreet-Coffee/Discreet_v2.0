@@ -10,6 +10,7 @@ SaveResult saveFromJson(const char*, size_t) { return SaveResult::kSaved; }
 bool setLoadCellFactor(float f) { s_a.loadCellFactor = f; s_rev++; return true; }
 bool setWeightOn(bool on) { s_a.weightOn = on; s_rev++; return true; }
 bool setPredictTrimG(float g) { s_a.predictTrimG = g; s_rev++; return true; }
+bool setLogShots(bool on, bool askToo) { s_a.logShots = on; if (askToo) s_a.predictTune = true; s_rev++; return true; }
 size_t toJson(char*, size_t, bool) { return 0; }
 bool adjust(Id id, int d) { if (id == Id::kTargetWeightG) { s_a.targetWeightG += d; return true; } if (id == Id::kWeightOffsetG) { s_a.weightOffsetG += d; return true; } return false; }
 bool adjustLive(LiveId id, int d) { int* t = id == LiveId::kPreinfusionS ? &s_l.preinfusionS : id == LiveId::kBloomS ? &s_l.bloomS : id == LiveId::kExtractionPressureBar ? &s_l.extractionPressureBar : &s_l.preinfusionPressureBar; *t += d; return true; }

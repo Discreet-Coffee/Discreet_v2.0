@@ -45,6 +45,9 @@ namespace web_api {
 
 void registerRoutes(WebServer& server);
 
+// Why the machine last restarted (2026-12-21, set once at start-up): shown as "lastRestart" in the status.
+void setLastRestart(const char* why);
+
 // The texts behind the routes, public so they can be tested.
 String statusJson();
 String calibrationJson();

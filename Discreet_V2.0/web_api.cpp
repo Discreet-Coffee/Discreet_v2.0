@@ -22,6 +22,8 @@ namespace web_api {
 
 namespace {
 
+const char* s_lastRestart = "";
+
 const char* shotStateName(ShotState s) {
   switch (s) {
     case ShotState::kIdle:          return "idle";
@@ -370,6 +372,7 @@ String statusJson() {
   doc["predictedG"]    = s.predictedG;               // predicted weight (predict.h), whatever the source
   doc["pumpedG"]       = s.pumpedG;
   doc["predictReady"]  = s.predictReady;
+  doc["lastRestart"]   = s_lastRestart;               // why the machine last restarted (2026-12-21)
   JsonObject ask = doc["predictAsk"].to<JsonObject>();   // tuning: ask what the cup weighed (POST /api/predict)
   ask["pending"] = shot::tuneAskPending();
   ask["targetG"] = shot::tuneAskTargetG();
@@ -390,6 +393,7 @@ String statusJson() {
   set["predictTrimG"]   = s.settings.predictTrimG;
   set["predictTune"]    = s.settings.predictTune;
   set["predictOn"]      = s.settings.predictOn;
+  set["logShots"]       = s.settings.logShots;
 
   JsonObject live = doc["live"].to<JsonObject>();
   live["preinfusionS"]           = s.live.preinfusionS;
@@ -536,6 +540,8 @@ String calibrationJson() {
   serializeJson(doc, out);
   return out;
 }
+
+void setLastRestart(const char* why) { s_lastRestart = why ? why : ""; }
 
 void registerRoutes(WebServer& server) {
   server.on("/api/status", HTTP_GET, [&server]() { server.send(200, "application/json", statusJson()); });

@@ -212,6 +212,37 @@ int main() {
     CHECK(fabs((float)status(server)["log"]["shots"][1]["cupG"] - 37.0f) < 0.01, "answered before the log was finished: still kept with that shot");
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}"); g_bar = 0.8; }
 
+  printf("LOG SHOTS stays on, and the shots are kept through a restart (Skorch, 2026-12-21):\n");
+  { server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"clear\"}");
+    settings::fakeActive().predictTune = false;
+    server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":true}");
+    CHECK(settings::active().logShots, "LOG SHOTS is a saved setting");
+    CHECK(!settings::active().predictTune, "with the load cell answering, the cup question stays off");
+    g_bar = 9.0; g_cupG = 0; run(20000, true); run(3500, false);
+    server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"cup\",\"shot\":0,\"grams\":34.5}");
+    const int firstFile = status(server)["log"]["shots"][0]["file"];
+    struct stat st; CHECK(stat((fakeState().root + "/shots.json").c_str(), &st) == 0, "the list is in shots.json on the card");
+    { WebServer again; flow_lab::begin(again); }                // as at the next start-up
+    flow_lab::begin(server);
+    auto d = status(server); JsonArray s = d["log"]["shots"];
+    CHECK(d["log"]["on"] == true && s.size() == 1 && fabs((float)s[0]["cupG"] - 34.5f) < 0.01 && (float)s[0]["pumpedG"] > 0,
+          "after a restart: still on, the shot and its cup weight are back");
+    g_cupG = 0; run(20000, true); run(3500, false);
+    CHECK((int)status(server)["log"]["shots"][1]["file"] == firstFile + 1, "the next shot's file follows on");
+    printf("No scale: LOG SHOTS turns the cup question on, and it is asked after each logged shot:\n");
+    server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}");
+    fakeLoadCellValid(false); scale::forgetLoadCell();
+    server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":true}");
+    CHECK(settings::active().logShots && settings::active().predictTune, "no scale: ask the cup weight is switched on too");
+    run(20000, true); run(3500, false);
+    CHECK(shot::tuneAskPending(), "after the shot, the cup weight is asked (predicted weight off)");
+    flow_lab::noteCupG(33.0f); shot::clearTuneAsk();
+    d = status(server); s = d["log"]["shots"];
+    CHECK(s.size() == 3 && fabs((float)s[2]["cupG"] - 33.0f) < 0.01 && (float)s[2]["scaleG"] < 0, "the answer is that shot's cup weight");
+    server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}");
+    settings::fakeActive().predictTune = false;
+    fakeLoadCellValid(true); fakeLoadCellSample(0); g_bar = 0.8; }
+
   printf("BUILT-IN: back to Skorch's numbers:\n");
   { CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"builtIn\"}").code == 200 && predict::usingBuiltIn(), "built-in numbers");
     struct stat st; CHECK(stat((fakeState().root + "/predict.json").c_str(), &st) != 0, "predict.json deleted");

@@ -23,7 +23,8 @@ namespace flow_lab {
 namespace {
 
 constexpr uint8_t kMaxResults = 32;     // flow runs kept (several sweeps)
-constexpr uint8_t kMaxShots   = 12;     // test shots kept
+constexpr uint8_t kMaxShots   = 30;     // logged shots kept (in /shots.json and as /shotlog_N.csv), Skorch 2026-12-21
+constexpr uint8_t kMaxLogFileNo = 99;   // the files go round /shotlog_1.csv to /shotlog_99.csv
 constexpr float   kNoWeight   = -1.0f;  // "not weighed yet"
 
 // ---------------------------------------------------------------- flow test
@@ -238,7 +239,6 @@ struct ShotSummary {
   float    highS;        // seconds above the high pressure (predict.h)
 };
 
-bool        s_logOn = false;
 bool        s_logging = false;       // a shot is being logged
 bool        s_finishing = false;     // brew switch off: waiting for the last drips
 uint32_t    s_logStartMs = 0;
@@ -262,15 +262,17 @@ int16_t tenths(float v) {
 
 void writeLine(File& f, const char* text) { f.write(reinterpret_cast<const uint8_t*>(text), strlen(text)); }
 
-// Writes the log to /shotlog_N.csv. Returns N, or 0 if it could not.
+// Writes the log to /shotlog_N.csv. Returns N, or 0 if it could not. N goes round 1 to 99,
+// and the file kMaxShots back is deleted, so the card keeps only the shots in the list.
 uint8_t writeLog() {
   char path[24];
-  uint8_t n = 0;
-  for (uint8_t i = static_cast<uint8_t>(s_fileNo + 1); i != 0 && i < 100; i++) {
-    snprintf(path, sizeof(path), "/shotlog_%u.csv", i);
-    if (!storage::exists(path)) { n = i; break; }
-  }
-  if (n == 0) return 0;
+  const uint8_t n = static_cast<uint8_t>(s_fileNo % kMaxLogFileNo + 1);
+  snprintf(path, sizeof(path), "/shotlog_%u.csv", n);
+  storage::remove(path);                          // an old file of that number goes first
+  const uint8_t old = static_cast<uint8_t>(n > kMaxShots ? n - kMaxShots : n + kMaxLogFileNo - kMaxShots);
+  char oldPath[24];
+  snprintf(oldPath, sizeof(oldPath), "/shotlog_%u.csv", old);
+  if (storage::exists(oldPath)) storage::remove(oldPath);
   File f = storage::openWrite(path);
   if (!f) return 0;
   char line[120];
@@ -293,6 +295,67 @@ uint8_t writeLog() {
   return n;
 }
 
+// The shot list, kept on the card so it survives restarts and updates (Skorch, 2026-12-21):
+// /shots.json, {"shots":[[file, seconds, pumpedG, predictedG, scaleG, cupG, avgBar, highS], ...]}
+// (-1 = no weight). Written after each logged shot and each cup weight.
+bool saveShots() {
+  JsonDocument doc;
+  JsonArray list = doc["shots"].to<JsonArray>();
+  for (uint8_t i = 0; i < s_shotCount; i++) {
+    const ShotSummary& s = s_shots[i];
+    JsonArray r = list.add<JsonArray>();
+    r.add(s.number);
+    r.add(roundf(s.seconds * 100) / 100);
+    r.add(roundf(s.pumpedG * 10) / 10);
+    r.add(roundf(s.predictedG * 10) / 10);
+    r.add(s.scaleG < 0 ? -1.0f : roundf(s.scaleG * 10) / 10);
+    r.add(s.cupG < 0 ? -1.0f : roundf(s.cupG * 10) / 10);
+    r.add(roundf(s.avgBar * 100) / 100);
+    r.add(roundf(s.highS * 10) / 10);
+  }
+  String text;
+  serializeJson(doc, text);
+  return storage::writeAtomic(config::kShotsFile, "/shots.tmp", "/shots.bak", text.c_str(), text.length());
+}
+
+bool isUsableShotsText(const char* text, size_t len) {
+  JsonDocument doc;
+  return !deserializeJson(doc, text, len) && doc["shots"].is<JsonArray>();
+}
+
+void loadShots() {
+  static const char* const kPaths[] = {config::kShotsFile, "/shots.tmp", "/shots.bak"};
+  static char text[4096];
+  uint8_t used = 0;
+  s_shotCount = 0;
+  if (storage::readFirstValid(kPaths, 3, isUsableShotsText, text, sizeof(text), &used)) {
+    JsonDocument doc;
+    deserializeJson(doc, text, strlen(text));
+    for (JsonArray r : doc["shots"].as<JsonArray>()) {
+      if (s_shotCount == kMaxShots || r.size() < 8) break;
+      ShotSummary& s = s_shots[s_shotCount++];
+      s.number = r[0] | 0;
+      s.seconds = r[1] | 0.0f;
+      s.pumpedG = r[2] | 0.0f;
+      s.predictedG = r[3] | 0.0f;
+      s.scaleG = r[4] | -1.0f;
+      s.cupG = r[5] | -1.0f;
+      s.shotNo = 0;                                // not this power-on: a cup question can't be for it
+      s.avgBar = r[6] | 0.0f;
+      s.highS = r[7] | 0.0f;
+      if (s.number > s_fileNo) s_fileNo = s.number;
+    }
+  }
+  if (s_shotCount) s_fileNo = s_shots[s_shotCount - 1].number;   // the newest file: the next one follows it
+  else {                                           // no list yet: carry on after any older files on the card
+    char path[24];
+    for (uint8_t i = 1; i <= kMaxLogFileNo; i++) {
+      snprintf(path, sizeof(path), "/shotlog_%u.csv", i);
+      if (storage::exists(path)) s_fileNo = i;
+    }
+  }
+}
+
 void finishLog() {
   if (s_shotCount == kMaxShots) {
     for (uint8_t i = 1; i < kMaxShots; i++) s_shots[i - 1] = s_shots[i];
@@ -309,6 +372,7 @@ void finishLog() {
   s.avgBar = s_logBarCount ? static_cast<float>(s_logBarSum / s_logBarCount) : 0.0f;
   s.highS = predict::highSeconds();
   if (s_pendingCupG >= 0) { s.cupG = s_pendingCupG; s_pendingCupG = kNoWeight; }   // answered before the file was done
+  saveShots();
   Serial.printf("[test shot] %u: pumped %.1f g, scale %.1f g, file %u\n", s_shotCount, static_cast<double>(s.pumpedG),
                 static_cast<double>(s.scaleG), s.number);
 }
@@ -511,7 +575,7 @@ void handleGet() {
   }
 
   JsonObject log = doc["log"].to<JsonObject>();
-  log["on"] = s_logOn;
+  log["on"] = settings::active().logShots;
   log["logging"] = s_logging || s_finishing;
   JsonArray shots = log["shots"].to<JsonArray>();
   for (uint8_t i = 0; i < s_shotCount; i++) {
@@ -617,13 +681,17 @@ void handlePost() {
   } else if (strcmp(action, "clear") == 0) {
     s_resultCount = 0;
     s_shotCount = 0;
+    saveShots();
   } else if (strcmp(action, "cup") == 0) {
     const int i = doc["shot"] | -1;
     const float g = doc["grams"] | -1.0f;
     if (i < 0 || i >= s_shotCount || !(g >= 0 && g < 500)) { sendError(400, "shot or grams not valid"); return; }
     s_shots[i].cupG = g;
+    saveShots();
   } else if (strcmp(action, "log") == 0) {
-    s_logOn = doc["on"] | false;
+    const bool on = doc["on"] | false;
+    // no scale to weigh them: the cup question after each logged shot (Skorch, 2026-12-21)
+    if (!settings::setLogShots(on, on && !scale::anyScaleAnswering())) { sendError(500, "Could not save the setting on the card"); return; }
   } else if (strcmp(action, "saveFlow") == 0) {
     predict::Calibration c;
     if (!flowProposal(c)) { sendError(409, "Run the pump test first (at least 4 powers)"); return; }
@@ -657,6 +725,7 @@ void handlePost() {
 void begin(WebServer& server) {
   s_server = &server;
   if (loadCalibration()) Serial.println("[predict] using /predict.json");
+  loadShots();
   server.on("/api/flowtest", HTTP_GET, handleGet);
   server.on("/api/flowtest", HTTP_POST, handlePost);
   shot::addTestRunner(&kRunner);
@@ -666,8 +735,10 @@ void noteCupG(float grams) {
   if (!(grams > 0)) return;
   if (s_finishing) { if (s_logShotNo == shot::shotNumber()) s_pendingCupG = grams; return; }   // the file is still being finished
   // only the shot that was asked about: the last one, if it was logged (review 2026-12-20)
-  if (s_shotCount > 0 && s_shots[s_shotCount - 1].shotNo == shot::shotNumber() && s_shots[s_shotCount - 1].cupG < 0)
+  if (s_shotCount > 0 && s_shots[s_shotCount - 1].shotNo == shot::shotNumber() && s_shots[s_shotCount - 1].cupG < 0) {
     s_shots[s_shotCount - 1].cupG = grams;
+    saveShots();
+  }
 }
 
 void update(uint32_t nowMs) {
@@ -684,7 +755,7 @@ void update(uint32_t nowMs) {
   }
   if (!s_logging) {
     // a real shot (not a flush or a flow run) whose pump has started
-    if (s_logOn && brewOn && !shot::testRunning() && !shot::flushMode() && st != ShotState::kHold && st != ShotState::kIdle) {
+    if (settings::active().logShots && brewOn && !shot::testRunning() && !shot::flushMode() && st != ShotState::kHold && st != ShotState::kIdle) {
       s_logging = true;
       s_logShotNo = shot::shotNumber();
       s_logStartMs = nowMs;

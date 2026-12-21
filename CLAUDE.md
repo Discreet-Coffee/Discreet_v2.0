@@ -51,6 +51,13 @@ ARDUINOJSON=/path/to/ArduinoJson/src bash tests/run_all.sh
 
 Expect `27 suites passed, 0 failed` (`loop_guard` added 2026-12-18, `profiles` added 2026-12-03, `memory_watch` 2026-12-04, `wifi_mode` 2026-12-09, `predicted_weight` and `predict_calibration` (was flow_test_TEMPORARY) 2026-12-11, `opv_check` 2026-12-20). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
 
+## Every version: changelog, commit, tag (Skorch, 2026-12-21)
+
+Each flashed version gets an entry in CHANGELOG.md (what changed, why, tested, what was not
+tested, web files changed, the screen version it needs), one commit named "V2.x.y: ..." and an
+annotated tag `v2.x.y` on it, pushed with the branch. So any version can be found again to
+track a bug down.
+
 ## Open items
 
 - The to-do list is HANDOVER.md section 10. Keep it up to date as work is done.

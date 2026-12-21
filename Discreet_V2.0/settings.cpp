@@ -40,6 +40,7 @@ float getValue(const Settings& s, Id id) {
     case Id::kPredictTrimG:   return s.predictTrimG;
     case Id::kPredictTune:    return s.predictTune ? 1.0f : 0.0f;
     case Id::kPredictOn:      return s.predictOn ? 1.0f : 0.0f;
+    case Id::kLogShots:       return s.logShots ? 1.0f : 0.0f;
     case Id::kCount:          break;
   }
   return 0.0f;
@@ -61,6 +62,7 @@ void setValue(Settings& s, Id id, float v) {
     case Id::kPredictTrimG:   s.predictTrimG = v; break;
     case Id::kPredictTune:    s.predictTune = (v != 0.0f); break;
     case Id::kPredictOn:      s.predictOn = (v != 0.0f); break;
+    case Id::kLogShots:       s.logShots = (v != 0.0f); break;
     case Id::kCount:          break;
   }
 }
@@ -68,7 +70,7 @@ void setValue(Settings& s, Id id, float v) {
 Id idAt(uint8_t i) { return static_cast<Id>(i); }
 
 // The on/off settings, kept as true/false in the file.
-bool isSwitch(Id id) { return id == Id::kPidOnly || id == Id::kWeightOn || id == Id::kPredictTune || id == Id::kPredictOn; }
+bool isSwitch(Id id) { return id == Id::kPidOnly || id == Id::kWeightOn || id == Id::kPredictTune || id == Id::kPredictOn || id == Id::kLogShots; }
 
 bool numberAcceptable(const Spec& spec, float v) {
   return !isnan(v) && !isinf(v) && v >= spec.minValue && v <= spec.maxValue &&
@@ -283,6 +285,14 @@ bool setPredictTrimG(float g) {
   if (!numberAcceptable(spec(Id::kPredictTrimG), g)) return false;
   s_saved.predictTrimG  = g;
   s_active.predictTrimG = g;
+  s_revision++;
+  return writeSavedToCard();
+}
+
+bool setLogShots(bool on, bool askToo) {
+  s_saved.logShots  = on;
+  s_active.logShots = on;
+  if (askToo) { s_saved.predictTune = true; s_active.predictTune = true; }
   s_revision++;
   return writeSavedToCard();
 }

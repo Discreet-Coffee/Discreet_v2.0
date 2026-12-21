@@ -106,6 +106,7 @@ const discreet = (() => {
            '\nSpare stack: loop ' + spare(m.loopStackSpareBytes) + ', scale ' + spare(m.scaleStackSpareBytes) +
            ', load cell ' + spare(m.loadCellStackSpareBytes);
     }
+    if (d && d.lastRestart) t += '\nLast restart: ' + d.lastRestart;
     return t;
   }
 
@@ -611,7 +612,7 @@ const discreet = (() => {
     if (pidSwitch) pidSwitch.checked = !!cfg.v.pidOnly;
     if (tuneSwitch) tuneSwitch.checked = !!cfg.v.predictTune;
     if (predictSwitch) predictSwitch.checked = !!cfg.v.predictOn;
-    if (askRow) askRow.classList.toggle('off', !cfg.v.predictOn);
+    if (askRow) askRow.classList.toggle('off', !cfg.v.predictOn && !cfg.v.logShots);
     if (trimLine) setText(trimLine, cfg.loaded ? 'learnt so far: ' + (cfg.v.predictTrimG > 0 ? '+' : '') + Number(cfg.v.predictTrimG).toFixed(1) + ' g' : '');
   }
 
@@ -730,7 +731,7 @@ const discreet = (() => {
       if (cfg.v.predictOn) { cfg.v.predictTune = true; $('predictOv').classList.remove('hidden'); }
       markDirty(); refreshFields();
     });
-    tuneSwitch.addEventListener('change', () => { if (!cfg.loaded || !cfg.v.predictOn) { tuneSwitch.checked = !!cfg.v.predictTune; return; } cfg.v.predictTune = tuneSwitch.checked; markDirty(); });
+    tuneSwitch.addEventListener('change', () => { if (!cfg.loaded || (!cfg.v.predictOn && !cfg.v.logShots)) { tuneSwitch.checked = !!cfg.v.predictTune; return; } cfg.v.predictTune = tuneSwitch.checked; markDirty(); });
     trimLine = el('div', 'sub small center', bw, '');
     const bc = el('a', 'btn link-btn pw-cal', bw, 'CALIBRATE'); bc.href = '/calibrate.html';
     backTile(ag);
@@ -754,6 +755,7 @@ const discreet = (() => {
       cfg.v.pidOnly = !!c.pidOnly;
       cfg.v.predictTune = !!c.predictTune;
       cfg.v.predictOn = !!c.predictOn;
+      cfg.v.logShots = !!c.logShots;      // LOG SHOTS (calibrate page): the ask switch works with it too
       cfg.loaded = true;
       refreshFields();
     } catch (e) { /* the info line says so */ }

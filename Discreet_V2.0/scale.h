@@ -73,6 +73,7 @@ float weightG();                          // Bluetooth scale if connected, else 
 float predictedWeightG();                 // the predicted weight (this or the last shot), whatever the source
 float shotWeightG();                      // the weight the shot is using: predicted, or weightG()
 ScaleSource sourceNow();                  // the scale a shot started now would use
+bool anyScaleAnswering();                 // a Bluetooth scale or the load cell (whether weighing is on or off)
 
 // Back to "no load cell has answered since start-up" (no scale fitted). For the host tests.
 void forgetLoadCell();

@@ -1,0 +1,118 @@
+# Discreet V2 machine firmware: changelog
+
+One entry per version, newest first. Each flashed version has a git tag of the same name
+(for example `v2.3.11`), so you can see exactly what code was on the machine:
+`git checkout v2.3.11`, or compare two versions with `git diff v2.3.10 v2.3.11`.
+
+Each entry says what changed, why, how it was tested, and what was not tested. The
+detail (Skorch's decisions, test results, bench notes) is in HANDOVER.md; the item
+numbers below point to its to-do list (section 10).
+
+The touchscreen has its own changelog in the Screen_Discreet repository. Versions that
+need each other are named in both.
+
+---
+
+## V2.3.11 (2026-12-21) - flashed 2026-12-21
+
+**LOG SHOTS stays on, the shots are kept through restarts, and the machine says why it last restarted.** Screen V1.4.12. HANDOVER item 32.
+
+- LOG SHOTS is now a saved setting (`logShots`), so it stays on after a restart or an update.
+- The last 30 logged shots are kept on the card in `/shots.json` (was 12, in memory only, lost at every restart) and reloaded at start-up. Shots pulled over several days all count towards SAVE SHOT FIT.
+- The shot files `/shotlog_N.csv` go round 1 to 99, and the file 30 back is deleted, so the card keeps the same 30 shots.
+- With no Bluetooth scale or load cell answering, switching LOG SHOTS on also switches "ask the cup weight" on. The cup question then comes after every logged shot with no scale, even with predicted weight off, and the answer is saved with that shot.
+- The "ask the cup weight" switch on the Advanced page works when predicted weight or LOG SHOTS is on.
+- New: `lastRestart` in `/api/status` (switched on, firmware restart, crashed, watchdog, brownout...), shown on the web page under the memory line.
+- Why: Skorch: "people aren't going to pull 10 back to back shots". The restart record is for shot 1 on 2026-12-21, which ended in an unexplained restart.
+- Tested: 27/27 suites, shot_vs_prototype 0 differences; new checks for the saved setting, the reload, the file numbering and the no-scale question. On the machine: flashed, LOG SHOTS on, `lastRestart` showed the update restart. No shots pulled on it yet.
+- Web files changed: `app.js`, `calibrate.html`.
+
+## V2.3.10 (2026-12-20) - flashed 2026-12-21
+
+**Nine fixes from a code review of the predicted weight work.** HANDOVER item 31.
+
+1. After a scale failed mid-shot and predicted weight took over, the cup question used the prediction without the scale's last weight, so the learning went the wrong way.
+2. That hand-over early in a shot under-predicted (about 6 g too much in the cup).
+3. Security: a file name ending in a dot (`config.json.`) got past the own-network block on the settings file, which holds the home Wi-Fi password. Names ending in a dot or space are now refused.
+4. The E10 button said CONTINUE WITH PREDICT even with predicted weight off; continuing then had no weight stop at all.
+5. SAVE on the Tuning pages sent back an old learnt trim, undoing what the cup answers had learnt.
+6. A frozen main loop counted as pumping (the loop guard had already cut the pump), so a shot could stop early. Each pass now counts at most 1 s.
+7. The pump test and the OPV check could both be armed, so a later brew-switch-on ran the other test.
+8. A save of `predict.json` cut off by a power loss lost the calibration. It now falls back to `predict.tmp`, then `predict.bak`.
+9. A typed cup weight could be saved against an older logged shot.
+
+- Not fixed (Skorch to decide): in the OPV check, after the loop guard cuts the pump, the pump stays off for the rest of that run.
+- Tested: 27/27 suites, shot_vs_prototype 0 differences. No new tests for these nine yet.
+- Web files changed: `alerts.js`, `app.js`.
+
+## V2.3.9 (2026-12-20) - flashed 2026-12-20
+
+**Predicted weight made usable: off by default, with its calibration.** Screen V1.4.11. HANDOVER item 30.
+
+- New setting `predictOn`, off by default. Switching it on shows a warning and turns "ask the cup weight" on. It needs the pressure release valve.
+- The rule: held back = 14.6 g + 2.05 g for every second above 7 bar (fitted to Skorch's six logged shots), instead of a fixed 22 g.
+- The calibration is kept in `/predict.json` on the card (Skorch's numbers built in as the fallback), so updates keep it.
+- `flow_lab` is now permanent: the pump test, logged test shots with a fit, and back to the built-in numbers.
+- The cup question now comes after every predicted shot once the brew switch goes off, and says what was predicted.
+- A predicted-weight shot stops at the target itself (no drip offset: the prediction already counts the drips).
+- `calibrate.html` replaces `flowtest.html` (deleted from the card); the Advanced page has the PREDICTED WEIGHT tile.
+- Fault texts E10, H1, H3, H4 say "with predicted weight if it is switched on, otherwise no weight stop".
+- Tested: 27/27 suites, shot_vs_prototype 0 differences. Website guide /predicted-weight.
+
+## V2.3.8 (2026-12-20) - flashed 2026-12-20
+
+**OPV check: RESET, a slower NOT SURE start, NOT SURE stops 6 s past the sensor's top.** Screen V1.4.9.
+
+- Skorch's NOT SURE runs stopped 1 to 2 s after the sensor topped out, too soon to see the water. Now 190 to 3 bar then 150, and it stops 6 s after the sensor tops out.
+- RESET clears everything and keeps the pump off until the brew switch goes off. Switching modes clears the last result. The page warns before START.
+- Tested: 27/27 suites. Skorch checked it with the screen: "it looks great".
+
+## V2.3.7 (2026-12-20) - flashed 2026-12-20
+
+**OPV check: NOT SURE finds the OPV with a WATER tap; OPV at most 12 bar, nothing past 14 bar.**
+
+- NOT SURE climbs until WATER is tapped; the OPV is the reading 0.5 s before the tap. No tap: stops at 14 bar predicted.
+- The page lists numbered steps, top to bottom.
+- Tested: 27/27 suites.
+
+## V2.3.6 (2026-12-20) - flashed 2026-12-20
+
+**Post-installation checks page and the OPV check.** HANDOVER item 29.
+
+- The OPV test moves out of the temporary flow test into its own module `opv_check` (`/api/opvcheck`, `opv.html`, `checks.html`).
+- START flushes the OPV pipe (255 for 5 s), releases the pressure, climbs to 1 bar past the OPV, beeps twice and asks whether water came out. A second run 1 bar further after "no water".
+- Tested: 27/27 suites (new suite `opv_check`).
+
+## V2.3.2 to V2.3.5 (2026-12-20)
+
+**The OPV test on the flow test page, tuned on Skorch's bench.** HANDOVER item 28.
+
+- V2.3.2: blind basket, one pump power, pressure logged 20 times a second, saved as `opvtest_N.csv`.
+- V2.3.3: pumps 10 s past the sensor's top; no E2 while an OPV test runs (back on when the brew switch goes off).
+- V2.3.4: 190 until 10 bar, then the chosen power; the page carries the line on past 12 bar.
+- V2.3.5: default power 150 (140 and 145 could not hold 10 bar). Built, not flashed.
+
+## V2.3.1 (2026-12-18) - flashed 2026-12-18
+
+**The overnight audit's fixes, Skorch's safety decisions, and the measured flow table.** HANDOVER items 25 and 26; REVIEW_REPORT.md.
+
+- Safety fixes from the audit: a thermocouple reading of exactly 0.0 C is treated as no reading (it ran the heater flat out); heater off while a file uploads; the flow test keeps its first zero; E8 no longer comes after the flow test is done.
+- Loop guard (S1): if the main loop freezes for 1 s, the heater and pump are switched off until it carries on. No restart.
+- Own network (S3): the home Wi-Fi password and the settings files are hidden there. S2: the web page warns that its password is the public default.
+- Moving the cup mid-shot no longer stops the shot or turns the weight stop off.
+- The predicted weight flow table measured on Skorch's machine (2.33 g/s at power 120 up to 8.35 g/s at 255).
+- ArduinoJson 7 style of call (0 warnings).
+- Tested: 26/26 suites.
+
+## V2.3.0 (2026-12-11) - flashed 2026-12-18
+
+**Development start: predicted weight, a weight on/off switch, the flow test.** Screen V1.4.0.
+
+- `predict`: estimates the cup weight from pump power, time and pressure (off until measured).
+- Weight tile ON/OFF switch (`weightOn`); the cup-weight question and trim.
+- A temporary flow test (pump power sweep into a jug on the load cell) and shot logging.
+- Files page in the new look; themes removed.
+
+## V2.2.1 and earlier
+
+Public releases: see the GitHub Releases page and the tags `v2.2.1`, `v2.1.2`, `v2.1.1`, `v2.0-first-good-shot`.
