@@ -81,6 +81,7 @@ const discreet = (() => {
       brewOn, scaleWaiting: !!j.scaleWaiting, flushMode: !!j.flushMode,
       profileName: prof.name || '', profileStep: prof.step || 0, profileSteps: prof.steps || 0,
       profileTargetBar: prof.targetBar || 0, firmware: j.firmware || '', memory: j.memory || null,
+      lastRestart: j.lastRestart || '',   // why the machine last restarted (V2.3.12)
     };
     d.scaleHold = brewOn && j.shotState === 'hold';
     d.weightStopOff = brewOn && !d.scaleHold && d.source > 0 && j.scaleTrust === 'ignored';
