@@ -8,7 +8,7 @@ AJ="${ARDUINOJSON:?set ARDUINOJSON to the ArduinoJson src folder}"; OUT="${TMPDI
 CXX="g++ -std=gnu++11 -g -O1 -Wno-misleading-indentation -Wno-unused-variable -Wno-unused-but-set-variable -fsanitize=address,undefined"
 pass=0; fail=0
 suite() { name="$1"; shift; if "$@" > "$OUT/$name.log" 2>&1; then pass=$((pass+1)); echo "PASS  $name: $(tail -n1 "$OUT/$name.log")"; else fail=$((fail+1)); echo "FAIL  $name"; tail -n5 "$OUT/$name.log"; fi; }
-b() { out="$1"; shift; $CXX "$@" -o "$OUT/$out" 2>"$OUT/$out.build" || { echo "BUILD FAILED $out"; head -5 "$OUT/$out.build"; return 1; }; }
+b() { out="$1"; shift; $CXX "$@" -o "$OUT/$out" 2>"$OUT/$out.build" || { fail=$((fail+1)); echo "BUILD FAILED $out"; head -5 "$OUT/$out.build"; return 1; }; }
 echo "== building and running =="
 b buzzer -I$M -I$D $M/buzzer_test.cpp $D/buzzer.cpp && suite buzzer "$OUT/buzzer"
 b faults -I$M -I$D $M/faults_test.cpp $D/faults.cpp $D/buzzer.cpp && suite faults "$OUT/faults"

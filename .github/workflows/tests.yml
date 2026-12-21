@@ -1,0 +1,25 @@
+# Runs all the host-side tests (tests/run_all.sh) on GitHub on every push and pull request
+# to main or dev. A red cross on the commit means a test failed: open the run to see which.
+# The tests need g++, node and ArduinoJson 7.4.3 (the firmware's own version), fetched here.
+name: tests
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch ArduinoJson 7.4.3
+        run: git clone --quiet --depth 1 --branch v7.4.3 https://github.com/bblanchon/ArduinoJson.git "$RUNNER_TEMP/ArduinoJson"
+      - name: Run all the tests
+        run: ARDUINOJSON="$RUNNER_TEMP/ArduinoJson/src" bash tests/run_all.sh
