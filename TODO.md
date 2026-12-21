@@ -16,7 +16,7 @@ until 2026-12-21.
     - (c) ~~A licence for the website~~: DONE 2026-12-21, Skorch chose all rights reserved: LICENSE file, footer line on every page, README (site c4dc5c0). The firmware stays GPL v3.
     - (d) ~~Bug reports~~: DONE 2026-12-21, Skorch chose GitHub Issues plus the website: a bug report form in both firmware repos (.github/ISSUE_TEMPLATE, also on main because GitHub reads it from there; blank issues off), and "Report a bug" on the website contact form (/contact?reason=bug; site 4fd2371). Check new Issues now and then.
     - (e) ~~Split HANDOVER.md~~: DONE 2026-12-21: HANDOVER.md (status, layout, build, error codes, interfaces), TODO.md, DECISIONS.md, TESTING.md, HISTORY.md; nothing dropped.
-    - (f) Small tidy-ups: REVIEW_REPORT.md into docs/, a fuller website README (item 10).
+    - (f) ~~Small tidy-ups~~: DONE 2026-12-21: both REVIEW_REPORT.md files moved into docs/, and the website README has a "How to..." section (site 687d022).
     - (g) Website: 3 medium Dependabot alerts in css-what, held by Astro, build-time only; clears with an Astro update.
 
 ## Skorch's checks on the machine (when he has time)
