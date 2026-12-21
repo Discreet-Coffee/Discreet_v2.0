@@ -22,11 +22,17 @@ String nameFromPath(const String& path) {
   return (path.length() > 0 && path[0] == '/') ? String(path.c_str() + 1) : path;
 }
 
+// A name that may not be served or deleted: not a safe file name, or the settings file
+// asked for from the machine's own network (S3).
+bool refusedName(WebServer& server, const String& name) {
+  return !storage::isSafeFileName(name.c_str()) ||
+         (isSettingsFileName(name.c_str()) && requestFromOwnNetwork(server));
+}
+
 // ---- serving ----
 void streamFileOrError(WebServer& server, const String& path) {
   const String name = nameFromPath(path);
-  if (!storage::isSafeFileName(name.c_str()) ||
-      (isSettingsFileName(name.c_str()) && requestFromOwnNetwork(server))) {   // S3: not on the own network
+  if (refusedName(server, name)) {
     server.send(404, "text/plain", "File Not Found");
     return;
   }
@@ -95,8 +101,7 @@ void handleDelete(WebServer& server) {
     return;
   }
   const String name = nameFromPath(server.arg("name"));
-  if (!storage::isSafeFileName(name.c_str()) ||
-      (isSettingsFileName(name.c_str()) && requestFromOwnNetwork(server))) {   // S3: not on the own network
+  if (refusedName(server, name)) {
     server.send(400, "text/plain", "Invalid file name");
     return;
   }
