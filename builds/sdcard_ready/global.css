@@ -1,9 +1,8 @@
-/* The colours (CSS variables) for the older pages, Wi-Fi and the flow test.
+/* The colours (CSS variables) for the Config page (config.html).
    The page layout is in base.css. (Colour themes were removed 2026-12-11.) */
 :root {
   --bg: #080b0f;
   --surface: rgba(255, 255, 255, 0.04);
-  --surface-hover: rgba(255, 255, 255, 0.07);
   --border: rgba(255, 255, 255, 0.08);
   --border-bright: rgba(255, 200, 80, 0.4);
   --gold: #f0c040;
@@ -15,19 +14,4 @@
   --text-dim: #887060;
   --text-bright: #fff8ee;
   --wall-image: url('/wall.png');
-
-  /* pressure gauge zones (bar) */
-  --gauge-low: #3c3c3c;       /* 0 - 3 */
-  --gauge-mid: #a07820;       /* 3 - 7 */
-  --gauge-high: #f0c040;      /* 7 - 10 */
-  --gauge-danger: #5e0000;    /* 10 - 12 */
-
-  /* live graph */
-  --chart-temp: #00aeae;
-  --chart-pressure: #f0c040;
-  --chart-target: #a07820;
-  --chart-weight: #e67e22;
-  --chart-targetweight: #8a5a2b;
-  --chart-grid: rgba(240, 192, 64, 0.08);
-  --chart-text: #887060;
 }

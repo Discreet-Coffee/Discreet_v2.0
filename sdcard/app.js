@@ -1183,7 +1183,6 @@ const discreet = (() => {
     $('dot').style.background = css(online ? 'green' : everOnline ? 'red' : 'amber');
     setText($('connText'), online ? 'Online' : everOnline ? 'Offline' : 'Connecting...');
     const banner = $('connBanner');
-    banner.classList.toggle('hidden', online || !everOnline);
     banner.className = 'banner amber' + (online || !everOnline ? ' hidden' : '');
     setText(banner, "Can't reach the coffee machine. Is it switched on?");
     if (!online || !d) return;
