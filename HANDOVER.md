@@ -281,6 +281,7 @@ Kept up to date as work is done. Finished items move to the decision log (sectio
     - (e) Split HANDOVER.md into a short status page, DECISIONS.md and TODO.md (item 7).
     - (f) Small tidy-ups: REVIEW_REPORT.md into docs/, a fuller website README (item 10).
     - (g) Website: 3 medium Dependabot alerts in css-what, held by Astro, build-time only; clears with an Astro update.
+34. **Website downloads always point at the latest release (Skorch, 2026-12-21).** The .bin and SD card links on discreetcoffee.co.uk (`src/data/site.ts` in the site repo, plus the file names on the Install, touchscreen and /screen-install pages) are typed in by hand: today machine v2.2.1, screen v1.3.3. Check them at every public release. Better: make it automatic (GitHub's `releases/latest/download/...` links need fixed file names without the version in them; or a check in the release workflow, audit item 4). Ask Skorch which.
 
 **Sharing**
 11. ~~A "V2 is here" link on the old Discreet repository's README.~~ Done 2026-12-04, with the website link.
