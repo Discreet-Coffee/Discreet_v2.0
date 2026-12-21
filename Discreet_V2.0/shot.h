@@ -48,7 +48,7 @@ bool pressureReadable();
 void setFlushMode(bool on);
 bool flushMode();
 
-// A test (the flow test, flow_lab.h, TEMPORARY; the OPV check, opv_check.h) can take over the
+// A test (the pump test, flow_lab.h; the OPV check, opv_check.h) can take over the
 // brew switch. Up to kMaxTestRunners can be added; the first whose wants() is true when the brew switch goes on, that brew-switch-on is
 // a test run: start() is called, then run() every pass instead of the shot (no scale
 // hold, profile, weight stop or E1; E2 still stops it, unless the test turns it off), and end() when the brew switch
@@ -70,10 +70,9 @@ void addTestRunner(const TestRunner* runner);
 bool testRunning();
 bool otherTestWaiting(const TestRunner* mine);   // another test is armed (only one at a time, review 2026-12-20)
 
-// Predicted weight tuning (2026-12-11; 2026-12-20: after every predicted shot): once the
-// brew switch goes off after a shot weighed by predicted weight (at least 5 s of pumping),
-// with "ask the cup weight" on (settings predictTune), the screen and the web page ask
-// what the cup weighed. Pending until answered or skipped, or the next shot starts.
+// The cup question (learning, Skorch 2026-12-21): once the brew switch goes off after a logged
+// shot (LOG SHOTS on) with no scale to weigh it (at least 5 s of pumping), the screen and the web
+// page ask what the cup weighed. While learning, predicted weight does not stop the shot. Pending until answered or skipped, or the next shot starts.
 bool   tuneAskPending();
 double tuneAskTargetG();      // the weight predicted for that shot (what the cup is compared with)
 void   clearTuneAsk();

@@ -148,9 +148,10 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
               results: [] },
       log: { on: true, logging: false, shots: [{ file: 1, seconds: 30, pumpedG: 90, predictedG: 36, scaleG: -1, cupG: 35, avgBar: 8, highS: 20 }] },
       live: { brewSwitchOn: false, pumpPower: 0, pressureBar: 0, scaleG: 0, pumpedG: 0, predictedG: 0 },
-      model: { ready: false, builtIn: true, stallBar: 15, retainG: 14.6, highBar: 7, highLossGPerS: 2.05, trimG: 1.5, ask: true, table: [{ power: 100, gPerS: 0 }, { power: 255, gPerS: 8.35 }] },
+      model: { ready: false, builtIn: true, stallBar: 15, retainG: 14.6, highBar: 7, highLossGPerS: 2.05, learning: true, table: [{ power: 100, gPerS: 0 }, { power: 255, gPerS: 8.35 }] },
       flowFit: { ok: true, table: [{ power: 150, gPerS: 5.5 }, { power: 255, gPerS: 8.4 }] },
-      shotFit: { ok: false, shots: 1, needShots: 4, retainG: 0, highLossGPerS: 0, rmsNowG: 2.4, rmsFitG: 0 } };
+      shotFit: { ok: false, shots: 1, needShots: 4, retainG: 0, highLossGPerS: 0, rmsNowG: 2.4, rmsFitG: 0 },
+      learn: { shots: 1, need: 5, done: false } };
     const nodes = {};
     [...new Set(ids)].forEach((id) => { nodes[id] = { id, textContent: '', innerHTML: '', checked: false, disabled: false,
       classList: { toggle() {}, add() {}, remove() {} }, addEventListener(t, f) { (this.l = this.l || {})[t] = f; }, tBodies: [{ innerHTML: '' }] }; });
@@ -160,14 +161,14 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     const ctx = { console, setInterval: () => 0, fetch: fetchCal, Date, confirm: () => true, getComputedStyle: () => ({ getPropertyValue: () => '' }),
                   document: { getElementById: (id) => nodes[id], documentElement: {} } };
     run(['calibrate_page.js'], ctx); await new Promise((r) => setTimeout(r, 20));
-    check(nodes.inUse.innerHTML.includes('Switched off') && nodes.inUse.innerHTML.includes('built in') && nodes.inUse.innerHTML.includes('+1.5 g'), 'calibrate: what is in use');
+    check(nodes.inUse.innerHTML.includes('Switched off') && nodes.inUse.innerHTML.includes('built in') && nodes.inUse.innerHTML.includes('Learning: <b>on'), 'calibrate: what is in use');
     check(nodes.flowTable.tBodies[0].innerHTML.includes('<td>150</td><td>5.50</td><td></td>') && nodes.flowTable.tBodies[0].innerHTML.includes('<td>255</td><td>8.40</td><td>8.35</td>'), 'calibrate: measured beside in use, per power');
-    check(nodes.flowSave.disabled === false && nodes.shotSave.disabled === true, 'calibrate: SAVE PUMP TEST ready, SAVE SHOT FIT not yet');
-    check(nodes.fit.innerHTML.includes('2.4 g') && nodes.fit.innerHTML.includes('3 more shots'), 'calibrate: how far off now, and how many shots to go');
+    check(nodes.flowSave.disabled === false, 'calibrate: SAVE PUMP TEST ready');
+    check(nodes.fit.innerHTML.includes('2.4 g') && nodes.logSwitch.disabled === false, 'calibrate: how far off the numbers in use are; predicted weight off, so learning can be switched');
     check(nodes.shotTable.tBodies[0].innerHTML.includes('value="35.0"'), 'calibrate: the shot\'s cup weight in its box');
-    nodes.flowStart.l.click(); nodes.shotSave.l.click(); nodes.builtIn.l.click();
+    nodes.flowStart.l.click(); nodes.builtIn.l.click();
     await new Promise((r) => setTimeout(r, 20));
-    check(posts.some((p) => p.action === 'arm' && !p.powers) && posts.some((p) => p.action === 'saveShots') && posts.some((p) => p.action === 'builtIn'), 'calibrate: START (the built-in list), SAVE SHOT FIT, BUILT-IN');
+    check(posts.some((p) => p.action === 'arm' && !p.powers) && posts.some((p) => p.action === 'builtIn'), 'calibrate: START (the built-in list), BUILT-IN');
     nodes.shotTable.l.focusout({ target: { dataset: { shot: '0' }, value: '36.4' } }); await new Promise((r) => setTimeout(r, 20));
     check(posts.some((p) => p.action === 'cup' && p.shot === 0 && p.grams === 36.4), 'calibrate: a typed cup weight is sent'); }
 

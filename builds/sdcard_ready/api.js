@@ -32,6 +32,7 @@ const api = (() => {
     limits: () => request('GET', '/api/limits'),
     predictCup: (cupG) => request('POST', '/api/predict', { cupG }),
     predictSkip: () => request('POST', '/api/predict', { skip: true }),
+    learn: (on) => request('POST', '/api/flowtest', { action: 'log', on: !!on }),   // learning on or off (V2.3.12)
     calibrate: (knownWeightG) => request('POST', '/api/calibrate', { knownWeightG }),
     calibration: () => request('GET', '/api/calibration'),
     alerts: () => request('GET', '/api/alerts'),

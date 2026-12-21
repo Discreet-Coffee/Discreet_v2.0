@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <string>
+#include <string.h>
 #include "config.h"
 #include "settings.h"
 #include "storage.h"
@@ -117,6 +118,23 @@ int main() {
     // round trip: what we write can be read back to the same settings
     Settings before = saved(); put("/config.json", standard); load();
     CHECK(near(saved().pidKp, before.pidKp) && near(saved().brewTempC, before.brewTempC) && saved().pidOnly == before.pidOnly && std::string(saved().wifiSsid) == before.wifiSsid && near(saved().loadCellFactor, before.loadCellFactor), "round trip"); }
+
+  printf("Predicted weight's first learning keeps LOG SHOTS on (Skorch, 2026-12-21):\n");
+  { wipe(); put("/config.json", "{\"pidKp\":50}"); load();
+    const char on[] = "{\"predictOn\":true}";
+    saveFromJson(on, strlen(on));
+    CHECK(active().predictOn && active().logShots && saved().logShots, "predicted weight on for the first time: learning comes on with it");
+    const char off[] = "{\"logShots\":false}";
+    saveFromJson(off, strlen(off));
+    CHECK(active().logShots && saved().logShots, "and cannot be switched off before the first 5 shots");
+    setLogShots(false);
+    CHECK(active().logShots, "nor through LOG SHOTS");
+    put("/config.json", "{\"predictOn\":true,\"logShots\":false}"); load();
+    CHECK(saved().logShots, "a card file with it off is read as on");
+    setPredictLearned(true);
+    CHECK(setLogShots(false) && !active().logShots && !saved().predictLearned == false, "after the first 5: off whenever");
+    load();
+    CHECK(saved().predictLearned && !saved().logShots, "and that is kept through a restart"); }
 
   printf("Power cut during a save (cut before every operation and mid-write):\n");
   { int cuts = 0, defaultsSeen = 0;

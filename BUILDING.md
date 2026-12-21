@@ -65,7 +65,7 @@ espota.exe -i <machine address> -I <this PC's address> -a <update password, conf
 Find the addresses with `arp -a`. "No response" is usually a Windows firewall pop-up on the PC:
 accept it and try again. Upload changed web pages separately:
 `curl -F "upload=@app.js;filename=app.js" http://<machine>/api/files/upload` (never `config.json`).
-After a flash, LOG SHOTS and the other settings are kept on the card.
+After a flash, learning (LOG SHOTS) and the other settings are kept on the card.
 
 ## Every flashed version
 

@@ -12,8 +12,8 @@
 //    POST /api/wifi          {"ssid":"MyNet","password":"..."}  new Wi-Fi details: saved, then tried at once (V2.2.1)
 //    GET  /api/config        the saved settings
 //    POST /api/config        save settings (any or all of them)
-//    POST /api/predict       {"cupG":41.0} or {"skip":true}  after a predicted shot with tuning on: what the cup weighed
-//                            (/api/status predictAsk.pending). Half the difference goes into predictTrimG
+//    POST /api/predict       {"cupG":41.0} or {"skip":true}  after a learning shot: what was in the cup
+//                            (/api/status predictAsk.pending; skip also closes a scale report). The numbers are refitted
 //    POST /api/calibrate     {"knownWeightG":100}  start load cell calibration
 //    GET  /api/calibration   how that is going
 //    GET  /api/limits        the default, minimum and maximum of every setting (from settings_table.h)

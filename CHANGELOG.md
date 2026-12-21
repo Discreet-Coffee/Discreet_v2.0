@@ -13,6 +13,20 @@ need each other are named in both.
 
 ---
 
+## V2.3.12 (2026-12-21) - flashed 2026-12-21
+
+**Predicted weight has one path: learning.** Screen V1.4.13. HANDOVER item 35.
+
+- Switching predicted weight on for the first time switches learning on (LOG SHOTS, now called Learning). It cannot be switched off until 5 shots have a cup weight (new saved setting `predictLearned`). After that it can be switched on and off freely, for example to learn again with new beans.
+- While learning, predicted weight does not stop the shot: the brew switch does, so the cup shows how far off the prediction was.
+- No scale: after each learning shot the pop-up asks what was in the cup (it shows the prediction). A Bluetooth scale or the load cell weighs the shot itself: no question, a report instead ("load cell: 36.1 g in the cup, I predicted 33.0 g"), closed with OK.
+- Every shot with a cup weight refits the numbers at once (no button). From 1 shot the fixed amount is fitted; from 4, the loss per second too. The trim goes back to 0.
+- Removed: SAVE SHOT FIT, the "ask the cup weight" switch (asked whenever learning is on with no scale) and the half-way trim from each answer. The pump test is unchanged.
+- `/api/status` `predictAsk` gains `learning`, `shots`, `need`, `done` and `report`. `/api/predict` replies with `offG`, `shots`, `need`, `done`; `{"skip":true}` also closes a report. `/api/flowtest` "log" off is refused (409) during the first learning; "saveShots" is gone; the page status gains `learn`.
+- Why: Skorch, 2026-12-21: two ways to calibrate (the trim and SAVE SHOT FIT) were too confusing for a builder with only kitchen scales.
+- Tested: 27/27 suites, shot_vs_prototype 0 differences; new checks for the first-learning rule, no stop while learning, the refit after each shot, the 5-shot unlock and the scale report. On the machine: flashed, the web files uploaded and checked, status shows learning on, 1 of 5. No shots pulled on it yet.
+- Web files changed: `index.html`, `app.js`, `api.js`, `calibrate.html`, `calibrate_page.js`.
+
 ## V2.3.11 (2026-12-21) - flashed 2026-12-21
 
 **LOG SHOTS stays on, the shots are kept through restarts, and the machine says why it last restarted.** Screen V1.4.12. HANDOVER item 32.

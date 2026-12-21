@@ -43,7 +43,7 @@
     <div class="card stack">
       <div class="ctitle">PREDICTED WEIGHT</div>
       <div class="in-use" id="inUse">Loading...</div>
-      <div class="sub small">Switch it on, and ask the cup weight, on Tuning &gt; Advanced. The full guide is at discreetcoffee.co.uk.</div>
+      <div class="sub small">Switch it on at Tuning &gt; Advanced. The full guide is at discreetcoffee.co.uk.</div>
     </div>
 
     <!-- 1. the pump test: open flow at each power, into a jug on the scale -->
@@ -67,31 +67,30 @@
       </div>
     </div>
 
-    <!-- 2. test shots: real shots, logged, with the weight that reached the cup -->
+    <!-- 2. learning (Skorch, 2026-12-21): every shot logged, with the weight that reached the cup;
+         the numbers are refitted after each one -->
     <div class="card stack">
-      <div class="ctitle">2&nbsp;&nbsp;TEST SHOTS</div>
+      <div class="ctitle">2&nbsp;&nbsp;LEARNING</div>
       <div class="need">Any scale: Bluetooth, the load cell, or kitchen scales.</div>
       <ol class="steps">
-        <li>Switch LOG SHOTS on. It stays on, and the last 30 shots are kept, through restarts and updates.</li>
-        <li>Pull shots as normal over the coming days, some quick and some slow (4 at least, 10 is better).</li>
-        <li>No Bluetooth scale or load cell? LOG SHOTS turns on Ask the cup weight: weigh the cup on kitchen scales and answer the pop-up after each shot, or type it in below.</li>
-        <li>Tap SAVE SHOT FIT.</li>
+        <li>Switching on Use predicted weight (Tuning &gt; Advanced) the first time switches LEARNING on. Every shot is logged; the last 30 are kept through restarts and updates.</li>
+        <li>Pull shots as normal. While learning, predicted weight does not stop the shot: stop it with the brew switch.</li>
+        <li>A Bluetooth scale or the load cell weighs each shot itself. With kitchen scales, answer the pop-up after each shot (what is in the cup), or type it in below.</li>
+        <li>The numbers are updated after every shot. After the first 5, LEARNING can be switched off; aim for within 3 g. Learn again now and then: new beans or a new grind can move it.</li>
       </ol>
       <div class="row-switch">
-        <b>LOG SHOTS</b>
+        <b>LEARNING</b>
         <label class="switch"><input type="checkbox" id="logSwitch"><span></span></label>
       </div>
       <div class="status" id="logStatus"></div>
       <table class="cal hidden" id="shotTable"><thead><tr><th>Shot</th><th>Time s</th><th>Above 7 bar s</th><th>Pumped g</th><th>Predicted g</th><th>Cup g</th></tr></thead><tbody></tbody></table>
       <div class="fit" id="fit"></div>
-      <button class="btn blue" id="shotSave" type="button" disabled>SAVE SHOT FIT</button>
     </div>
 
-    <!-- 3. the numbers in use, and going back to the built-in ones -->
+    <!-- 3. going back to the built-in numbers -->
     <div class="card stack">
-      <div class="ctitle">3&nbsp;&nbsp;LEARN AS YOU GO</div>
-      <div class="sub">With Ask the cup weight on, each answer moves the prediction half way to what you weighed.
-        Turn it off once your answers are close.</div>
+      <div class="ctitle">3&nbsp;&nbsp;START AGAIN</div>
+      <div class="sub">Your numbers are kept in predict.json on the card. This deletes them and goes back to the built-in ones.</div>
       <button class="btn plain" id="builtIn" type="button">BACK TO THE BUILT-IN NUMBERS</button>
     </div>
   </main>

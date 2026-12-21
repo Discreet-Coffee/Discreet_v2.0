@@ -16,13 +16,14 @@
 //     way drops the power running; switching on again carries on from it.
 //     SAVE PUMP TEST makes the averages per power the flow table.
 //
-//  2. TEST SHOTS: normal shots, logged. With logging on, every shot writes
+//  2. LEARNING (2026-12-21): normal shots, logged. With learning on, every shot writes
 //     /shotlog_N.csv to the card (every 200 ms: time, pump power, pressure, scale
 //     weight, water pumped, predicted weight) and is listed with the water pumped,
 //     the time above 7 bar and the weight that reached the cup (the scale's, or the
 //     answer to the cup-weight question, or typed in). Once 4 shots have a cup
-//     weight, the fit (pumped - cup = fixed amount + loss per second above 7 bar)
-//     is offered; SAVE SHOT FIT uses it and sets the trim back to 0.
+//     weight is refitted at once (pumped - cup = fixed amount, from 1 shot; + loss per
+//     second above 7 bar, from 4) and saved, with the trim at 0. Switching predicted
+//     weight on keeps learning on until 5 shots have a cup weight (predictLearned).
 //
 //  3. The numbers in use are kept in /predict.json on the card (so an update keeps
 //     them); BUILT-IN deletes it and goes back to Skorch's numbers (config.h).
@@ -31,7 +32,9 @@
 //  POST /api/flowtest   {"action":"arm"} (the built-in list) or {"action":"arm","powers":[100,120],"seconds":10}
 //                       | {"action":"stop"} (also mid-test) | {"action":"clear"} | {"action":"log","on":true}
 //                       | {"action":"cup","shot":2,"grams":36.2}   (a test shot, kitchen scale)
-//                       | {"action":"saveFlow"} | {"action":"saveShots"} | {"action":"builtIn"}
+//                       | {"action":"saveFlow"} | {"action":"builtIn"}
+//   Learning (Skorch, 2026-12-21): every logged shot with a cup weight (answered, typed in, or the
+//   scale's) refits the numbers at once; after 5 such shots predictLearned is set.
 // ============================================================================
 #pragma once
 
@@ -43,5 +46,14 @@ namespace flow_lab {
 void begin(WebServer& server);    // loads /predict.json, adds the routes, offers the pump test to the shot module
 void update(uint32_t nowMs);      // every pass of the main loop, after shot::update() (the shot log)
 void noteCupG(float grams);       // the answer to the cup-weight question: kept with the last logged shot
+
+// Learning (2026-12-21): the logged shots with a cup weight so far, and the report after a
+// logged shot weighed by a Bluetooth scale or the load cell ("cup X g, predicted Y g").
+uint8_t     learnShots();
+bool        reportPending();
+float       reportCupG();
+float       reportPredictedG();
+const char* reportBy();          // "Bluetooth scale" or "load cell"
+void        clearReport();
 
 }  // namespace flow_lab

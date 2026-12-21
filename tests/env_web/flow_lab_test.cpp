@@ -169,41 +169,68 @@ int main() {
     WebServer again; flow_lab::begin(again);                     // as at the next start-up
     CHECK(!predict::usingBuiltIn() && predict::calibration().rowCount == 4 && fabs(predict::openFlowGPerS(200) - (float)d["flowFit"]["table"][2]["gPerS"]) < 0.01,
           "read back at start-up: an update or a restart keeps it");
+    remove((fakeState().root + "/predict.bak").c_str()); remove((fakeState().root + "/predict.tmp").c_str());   // learning saves too, so a backup exists
     FILE* fp = fopen((fakeState().root + "/predict.json").c_str(), "w"); fputs("{\"flow\":[[200,1],[100,2]]}", fp); fclose(fp);
     predict::useBuiltIn(); WebServer bad; flow_lab::begin(bad);
     CHECK(predict::usingBuiltIn(), "a broken predict.json is not used: the built-in numbers");
     flow_lab::begin(server);                                     // the page's server again (the two above are gone)
   }
 
-  printf("SAVE SHOT FIT: logged shots with their cup weights:\n");
+  printf("Learning: each shot with a cup weight refits the numbers at once (Skorch, 2026-12-21):\n");
   { server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"clear\"}");
     settings::fakeActive().targetWeightG = 100;                  // no weight stop: shots of different lengths
+    fakeLoadCellValid(false); scale::forgetLoadCell();          // no scale: the cups come from the answers only
+    settings::fakeActive().predictLearned = false;
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":true}");
     g_bar = 9.0;
-    const long lengths[] = {12000, 18000, 24000, 30000};
-    for (int i = 0; i < 4; i++) { g_cupG = 0; run(lengths[i], true); run(3500, false); }
+    const long lengths[] = {12000, 18000, 24000, 30000, 21000};
+    for (int i = 0; i < 5; i++) { g_cupG = 0; run(lengths[i], true); run(3500, false); }
     auto d = status(server); JsonArray s = d["log"]["shots"];
-    CHECK(s.size() == 4 && (float)s[3]["highS"] > (float)s[0]["highS"] + 15, "4 shots, each with its time above 7 bar");
-    // the cups as if 5 g + 0.5 g/s above 7 bar was held back: the fit must find exactly that
-    for (int i = 0; i < 4; i++) {
-      const float cup = (float)s[i]["pumpedG"] - 5.0f - 0.5f * (float)s[i]["highS"];
-      char body[80]; snprintf(body, sizeof(body), "{\"action\":\"cup\",\"shot\":%d,\"grams\":%.2f}", i, cup);
-      server.request(HTTP_POST, "/api/flowtest", {}, body);
-    }
-    d = status(server);
-    CHECK(d["shotFit"]["ok"] == true && d["shotFit"]["shots"] == 4, "4 shots with a cup weight: a fit is offered");
-    CHECK(fabs((float)d["shotFit"]["retainG"] - 5.0f) < 0.3f && fabs((float)d["shotFit"]["highLossGPerS"] - 0.5f) < 0.03f && (float)d["shotFit"]["rmsFitG"] < 0.2f,
-          "it finds 5 g + 0.5 g/s");
+    CHECK(s.size() == 5 && (float)s[3]["highS"] > (float)s[0]["highS"] + 15, "5 shots, each with its time above 7 bar");
+    // the cups as if 5 g + 0.5 g/s above 7 bar was held back (copied: the list is replaced by each status)
+    float pumped[5], high[5];
+    for (int i = 0; i < 5; i++) { pumped[i] = s[i]["pumpedG"]; high[i] = s[i]["highS"]; }
+    const float slope0 = predict::calibration().highLossGPerS; const float retain0 = predict::calibration().retainG;
     settings::fakeActive().predictTrimG = 3.0f;
-    CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"saveShots\"}").code == 200, "saved");
-    CHECK(fabs(predict::calibration().retainG - 5.0f) < 0.3f && fabs(predict::calibration().highLossGPerS - 0.5f) < 0.03f, "now in use");
-    CHECK(settings::active().predictTrimG == 0, "the trim goes back to 0: the fit holds what it had learnt");
+    auto cup = [&](int i) { const float g = pumped[i] - 5.0f - 0.5f * high[i];
+      char body[80]; snprintf(body, sizeof(body), "{\"action\":\"cup\",\"shot\":%d,\"grams\":%.2f}", i, g); server.request(HTTP_POST, "/api/flowtest", {}, body); };
+    cup(0);
+    CHECK(predict::calibration().highLossGPerS == slope0 && predict::calibration().retainG != retain0, "1 shot: refitted at once, the fixed amount only");
+    CHECK(settings::active().predictTrimG == 0, "the old trim goes back to 0");
+    cup(1); cup(2); cup(3);
+    CHECK(fabs(predict::calibration().retainG - 5.0f) < 0.3f && fabs(predict::calibration().highLossGPerS - 0.5f) < 0.03f, "4 shots: it finds 5 g + 0.5 g/s, in use at once");
+    d = status(server);
+    CHECK(d["learn"]["shots"] == 4 && d["learn"]["need"] == 5 && d["learn"]["done"] == false && !settings::active().predictLearned, "4 of 5: the first learning is not done");
+    cup(4);
+    CHECK(settings::active().predictLearned && status(server)["learn"]["done"] == true, "5 shots with a cup weight: the first learning is done");
+    CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"saveShots\"}").code == 400, "no SAVE SHOT FIT any more");
+    shot::clearTuneAsk(); fakeLoadCellValid(true); fakeLoadCellSample(0);
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"clear\"}");
-    CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"saveShots\"}").code == 409, "no shots: refused");
     settings::fakeActive().targetWeightG = 36; }
 
+  printf("The first learning stays on until 5 shots (Skorch, 2026-12-21):\n");
+  { settings::fakeActive().predictOn = true; settings::fakeActive().predictLearned = false; settings::fakeActive().logShots = true;
+    CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}").code == 409 && settings::active().logShots, "predicted weight on, not 5 shots yet: learning cannot be switched off");
+    settings::fakeActive().predictLearned = true;
+    CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}").code == 200 && !settings::active().logShots, "after the first 5: off whenever");
+    settings::fakeActive().predictOn = false; settings::fakeActive().predictLearned = false; }
+
+  printf("A logged shot weighed by the load cell: a report, no question (Skorch, 2026-12-21):\n");
+  { server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":true}");
+    g_bar = 9.0; g_cupG = 36.4f; run(20000, true); run(3500, false);
+    const float logged = status(server)["log"]["shots"][0]["scaleG"];
+    CHECK(flow_lab::reportPending() && logged > 20.0f && fabs(flow_lab::reportCupG() - logged) < 0.05f && strcmp(flow_lab::reportBy(), "load cell") == 0 && flow_lab::reportPredictedG() > 0,
+          "the report: load cell, the cup's weight, and what it predicted");
+    CHECK(!shot::tuneAskPending(), "no cup question: the load cell weighed it");
+    g_cupG = 0; run(2000, true);
+    CHECK(!flow_lab::reportPending(), "the next shot clears the old report");
+    run(3500, false); flow_lab::clearReport();
+    server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"clear\"}");
+    server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}"); g_bar = 0.8; }
+
   printf("The cup-weight answer is kept with the last logged shot:\n");
-  { g_bar = 9.0; g_cupG = 0; run(20000, true); run(3500, false);
+  { server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":true}");
+    g_bar = 9.0; g_cupG = 0; run(20000, true); run(3500, false);
     flow_lab::noteCupG(35.5f);
     CHECK(fabs((float)status(server)["log"]["shots"][0]["cupG"] - 35.5f) < 0.01, "kept");
     flow_lab::noteCupG(40.0f);
@@ -214,10 +241,8 @@ int main() {
 
   printf("LOG SHOTS stays on, and the shots are kept through a restart (Skorch, 2026-12-21):\n");
   { server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"clear\"}");
-    settings::fakeActive().predictTune = false;
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":true}");
     CHECK(settings::active().logShots, "LOG SHOTS is a saved setting");
-    CHECK(!settings::active().predictTune, "with the load cell answering, the cup question stays off");
     g_bar = 9.0; g_cupG = 0; run(20000, true); run(3500, false);
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"cup\",\"shot\":0,\"grams\":34.5}");
     const int firstFile = status(server)["log"]["shots"][0]["file"];
@@ -229,18 +254,16 @@ int main() {
           "after a restart: still on, the shot and its cup weight are back");
     g_cupG = 0; run(20000, true); run(3500, false);
     CHECK((int)status(server)["log"]["shots"][1]["file"] == firstFile + 1, "the next shot's file follows on");
-    printf("No scale: LOG SHOTS turns the cup question on, and it is asked after each logged shot:\n");
+    printf("No scale: the cup question is asked after each logged shot:\n");
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}");
     fakeLoadCellValid(false); scale::forgetLoadCell();
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":true}");
-    CHECK(settings::active().logShots && settings::active().predictTune, "no scale: ask the cup weight is switched on too");
     run(20000, true); run(3500, false);
     CHECK(shot::tuneAskPending(), "after the shot, the cup weight is asked (predicted weight off)");
     flow_lab::noteCupG(33.0f); shot::clearTuneAsk();
     d = status(server); s = d["log"]["shots"];
     CHECK(s.size() == 3 && fabs((float)s[2]["cupG"] - 33.0f) < 0.01 && (float)s[2]["scaleG"] < 0, "the answer is that shot's cup weight");
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}");
-    settings::fakeActive().predictTune = false;
     fakeLoadCellValid(true); fakeLoadCellSample(0); g_bar = 0.8; }
 
   printf("BUILT-IN: back to Skorch's numbers:\n");

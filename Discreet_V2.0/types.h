@@ -126,9 +126,10 @@ struct Settings {
   float loadCellFactor = 0;
   bool  weightOn       = true;    // NEW (2026-12-11): false = no weighing at all (no zeroing, no weight stop)
   float predictTrimG   = 0;       // NEW (2026-12-11): grams added to the predicted weight, learnt from the user's answers
-  bool  predictTune    = false;   // NEW (2026-12-11): after each predicted shot, ask what the cup weighed
+  bool  predictTune    = false;   // NEW (2026-12-11), unused since V2.3.12: learning (logShots) asks instead; kept so old files still read
   bool  predictOn      = false;   // NEW (2026-12-20): predicted weight may stop a shot (no scale). Off until the user switches it on
   bool  logShots       = false;   // NEW (2026-12-21): log every shot (flow_lab) to calibrate predicted weight. Kept through restarts
+  bool  predictLearned = false;   // NEW (2026-12-21): the first 5 learning shots are done; until then, predicted weight on keeps logging on
   char  wifiSsid[kWifiSsidMaxLen + 1]         = {0};
   char  wifiPassword[kWifiPasswordMaxLen + 1] = {0};
   char  profile[kProfileNameMaxLen + 1]       = {0};   // the selected profile; empty = Classic

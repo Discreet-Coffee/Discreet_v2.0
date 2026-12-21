@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.3.11";
+constexpr const char* kFirmwareVersion = "V2.3.12";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -267,11 +267,12 @@ constexpr double   kPredictHighBar        = 7.0;     // above this pressure...
 constexpr float    kPredictHighLossGPerS  = 2.05f;   // ...the pump counts this much too much each second
 constexpr const char* kPredictFile        = "/predict.json";   // a builder's own calibration (flow_lab.h)
 constexpr const char* kShotsFile          = "/shots.json";     // the logged shots, kept through restarts (flow_lab.h)
-constexpr uint8_t  kPredictFitMinShots    = 4;       // shots with a cup weight before the test shots can be fitted
+constexpr uint8_t  kPredictFitMinShots    = 1;       // learning refits from the first shot with a cup weight (2026-12-21)
+constexpr uint8_t  kPredictSlopeMinShots  = 4;       // the loss per second is fitted only from this many (fewer: the fixed amount only)
+constexpr uint8_t  kPredictLearnShots     = 5;       // first learning: shots with a cup weight before it may be switched off (Skorch)
 constexpr uint32_t kPredictAskMinPumpMs   = 5000;    // a shot this short is not asked about (a flush by hand, a mistake)
 constexpr uint32_t kPredictReadingMs      = 100;     // the weight stop looks at the prediction this often
-// Tuning by the user (Skorch, 2026-12-11): after a predicted shot they say what the cup weighed.
-constexpr double   kPredictTuneShare      = 0.5;     // this share of the difference goes into the trim (half: Skorch)
+// The cup question: an answer this far from the prediction is refused.
 constexpr double   kPredictTuneMaxErrorG  = 30.0;    // an answer further off than this is refused (the wrong cup?)
 
 // The pump test (flow_lab.h, on calibrate.html): open flow at each power, into a jug on a scale

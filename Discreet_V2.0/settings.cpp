@@ -41,6 +41,7 @@ float getValue(const Settings& s, Id id) {
     case Id::kPredictTune:    return s.predictTune ? 1.0f : 0.0f;
     case Id::kPredictOn:      return s.predictOn ? 1.0f : 0.0f;
     case Id::kLogShots:       return s.logShots ? 1.0f : 0.0f;
+    case Id::kPredictLearned: return s.predictLearned ? 1.0f : 0.0f;
     case Id::kCount:          break;
   }
   return 0.0f;
@@ -63,6 +64,7 @@ void setValue(Settings& s, Id id, float v) {
     case Id::kPredictTune:    s.predictTune = (v != 0.0f); break;
     case Id::kPredictOn:      s.predictOn = (v != 0.0f); break;
     case Id::kLogShots:       s.logShots = (v != 0.0f); break;
+    case Id::kPredictLearned: s.predictLearned = (v != 0.0f); break;
     case Id::kCount:          break;
   }
 }
@@ -70,7 +72,7 @@ void setValue(Settings& s, Id id, float v) {
 Id idAt(uint8_t i) { return static_cast<Id>(i); }
 
 // The on/off settings, kept as true/false in the file.
-bool isSwitch(Id id) { return id == Id::kPidOnly || id == Id::kWeightOn || id == Id::kPredictTune || id == Id::kPredictOn || id == Id::kLogShots; }
+bool isSwitch(Id id) { return id == Id::kPidOnly || id == Id::kWeightOn || id == Id::kPredictTune || id == Id::kPredictOn || id == Id::kLogShots || id == Id::kPredictLearned; }
 
 bool numberAcceptable(const Spec& spec, float v) {
   return !isnan(v) && !isinf(v) && v >= spec.minValue && v <= spec.maxValue &&
@@ -201,6 +203,13 @@ bool writeSavedToCard() {
 // ---------------------------------------------------------------------------
 //  Start-up
 // ---------------------------------------------------------------------------
+// Predicted weight's first learning (Skorch, 2026-12-21): switching predicted weight on for the
+// first time switches learning (LOG SHOTS) on, and it stays on until 5 shots have a cup weight
+// (predictLearned). After that, learning can be switched on and off freely.
+static void keepFirstLearningOn(Settings& s) {
+  if (s.predictOn && !s.predictLearned) s.logShots = true;
+}
+
 LoadSource load() {
   s_saved = makeDefaults();
   s_live = makeLiveDefaults();
@@ -217,6 +226,7 @@ LoadSource load() {
       // change it in place, and the buffer is written back to the card below.
       deserializeJson(doc, static_cast<const char*>(buffer));
       applyDocument(doc, s_saved, nullptr);
+      keepFirstLearningOn(s_saved);
 
       if (used == 0) {
         source = LoadSource::kMainFile;
@@ -263,6 +273,8 @@ SaveResult saveFromJson(const char* json, size_t length) {
   applyDocument(doc, newSaved, &fixed);
   Settings newActive = s_active;
   applyDocument(doc, newActive, nullptr);    // same values, so the same fixes
+  keepFirstLearningOn(newSaved);
+  keepFirstLearningOn(newActive);
 
   s_saved  = newSaved;
   s_active = newActive;
@@ -289,10 +301,18 @@ bool setPredictTrimG(float g) {
   return writeSavedToCard();
 }
 
-bool setLogShots(bool on, bool askToo) {
+bool setLogShots(bool on) {
   s_saved.logShots  = on;
   s_active.logShots = on;
-  if (askToo) { s_saved.predictTune = true; s_active.predictTune = true; }
+  keepFirstLearningOn(s_saved);
+  keepFirstLearningOn(s_active);
+  s_revision++;
+  return writeSavedToCard();
+}
+
+bool setPredictLearned(bool done) {
+  s_saved.predictLearned  = done;
+  s_active.predictLearned = done;
   s_revision++;
   return writeSavedToCard();
 }

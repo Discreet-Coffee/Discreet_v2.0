@@ -60,7 +60,7 @@ const discreet = (() => {
 
   // /api/status -> what the pages show (the same fields the touchscreen reads)
   function readStatus(j) {
-    const set = j.settings || {}, live = j.live || {}, prof = j.profile || {};
+    const set = j.settings || {}, live = j.live || {}, prof = j.profile || {}, pa = j.predictAsk || {};
     const brewOn = !!j.brewSwitchOn;
     const d = {
       temp: j.temperatureC || 0, pressure: j.pressureBar || 0, weight: j.weightG || 0,
@@ -72,8 +72,12 @@ const discreet = (() => {
       scaleOn: !!j.scaleOn, steaming: !!j.steaming,
       source: j.scaleSource === 'bluetooth' ? 1 : j.scaleSource === 'loadCell' ? 2 : j.scaleSource === 'predict' ? 3 : 0,
       weightOn: j.weightOn !== false,
-      tuneAsk: !!(j.predictAsk && j.predictAsk.pending), tuneTargetG: (j.predictAsk && (j.predictAsk.predictedG || j.predictAsk.targetG)) || 0,
-      predictTrimG: set.predictTrimG || 0,          // the weight tile switch (machine V2.3.0; older machines: always on)
+      tuneAsk: !!pa.pending, tuneTargetG: pa.predictedG || pa.targetG || 0,
+      // learning (machine V2.3.12): on, shots with a cup weight, and the scale's report after a shot
+      learning: !!pa.learning, learnShots: pa.shots || 0, learnNeed: pa.need || 5, learnDone: pa.done !== false,
+      predictOn: !!set.predictOn,
+      report: { pending: !!(pa.report && pa.report.pending), cupG: (pa.report && pa.report.cupG) || 0,
+                predictedG: (pa.report && pa.report.predictedG) || 0, by: (pa.report && pa.report.by) || 'scale' },
       brewOn, scaleWaiting: !!j.scaleWaiting, flushMode: !!j.flushMode,
       profileName: prof.name || '', profileStep: prof.step || 0, profileSteps: prof.steps || 0,
       profileTargetBar: prof.targetBar || 0, firmware: j.firmware || '', memory: j.memory || null,
@@ -586,12 +590,11 @@ const discreet = (() => {
     pidKd:         { title: 'PID Kd derivative', step: 1, dec: 0, colour: 'green' },
     tempOffsetC:   { title: 'TEMP OFFSET °C', step: 1, dec: 0, colour: 'teal' },
     weightOffsetG: { title: 'WEIGHT OFFSET g', step: 1, dec: 0, colour: 'amber' },
-    predictTrimG:  { title: 'PREDICT TRIM g', step: 0.5, dec: 1, colour: 'blue' },
   };
   const cfg = { loaded: false, dirty: false, v: {}, saveStage: 0, saveStageAt: 0, saving: false };
   const fieldTiles = {};
   const saveCards = [];
-  let graphTile = null, pidSwitch = null, tuneSwitch = null, predictSwitch = null, askRow = null, trimLine = null, calStatusEl = null;
+  let graphTile = null, pidSwitch = null, learnSwitch = null, predictSwitch = null, learnLine = null, calStatusEl = null;
 
   function fieldStep(key, dir) {
     if (!cfg.loaded) return;
@@ -610,10 +613,16 @@ const discreet = (() => {
       setRing(t.ring, (cfg.v[k] - r[0]) / (r[1] - r[0]), FIELDS[k].colour);
     });
     if (pidSwitch) pidSwitch.checked = !!cfg.v.pidOnly;
-    if (tuneSwitch) tuneSwitch.checked = !!cfg.v.predictTune;
     if (predictSwitch) predictSwitch.checked = !!cfg.v.predictOn;
-    if (askRow) askRow.classList.toggle('off', !cfg.v.predictOn && !cfg.v.logShots);
-    if (trimLine) setText(trimLine, cfg.loaded ? 'learnt so far: ' + (cfg.v.predictTrimG > 0 ? '+' : '') + Number(cfg.v.predictTrimG).toFixed(1) + ' g' : '');
+    refreshLearn();
+  }
+  // learning (LOG SHOTS, machine V2.3.12): from the status, so it follows the machine
+  function refreshLearn() {
+    if (!learnSwitch || !d) return;
+    learnSwitch.checked = !!d.learning;
+    const locked = d.predictOn && !d.learnDone;
+    setText(learnLine, !online ? '' : locked ? 'Learning: ' + d.learnShots + ' of ' + d.learnNeed + ' shots (stays on until ' + d.learnNeed + ')' :
+      d.learning ? 'Learning: the prediction is updated after every shot' : '');
   }
 
   function saveCard(grid) {
@@ -708,9 +717,9 @@ const discreet = (() => {
     const cg = el('button', 'btn green', cb, 'CALIBRATE'); cg.type = 'button';
     cg.addEventListener('click', calibrate);
     navTile(ag, 'PRESSURE / OPV', 'Checks the pressure sensor against your OPV, or finds your OPV', 'TEST OPV', null, '/opv.html');
-    // predicted weight (Skorch, 2026-12-20): switch it on (off by default: a warning first, and
-    // "ask the cup weight" goes on with it), ask the cup weight after each predicted shot (only
-    // while it is on), and CALIBRATE (calibrate.html). Both switches are saved with SAVE.
+    // predicted weight (Skorch, 2026-12-20; learning 2026-12-21): switch it on (off by default: a
+    // warning first; SAVE also switches learning on the first time), learning (every shot logged,
+    // switched at once; the first 5 shots keep it on), and CALIBRATE (calibrate.html).
     const bw = el('div', 'card tile pw-tile', ag);
     el('div', 'ctitle', bw, 'PREDICTED WEIGHT');
     const row = (text) => {
@@ -723,16 +732,22 @@ const discreet = (() => {
     };
     const on = row('Use predicted weight');
     predictSwitch = on.sw;
-    const ask = row('Ask the cup weight after each shot');
-    tuneSwitch = ask.sw; askRow = ask.r;
+    const lr = row('Learning (log every shot)');
+    learnSwitch = lr.sw;
     predictSwitch.addEventListener('change', () => {
       if (!cfg.loaded) { predictSwitch.checked = !!cfg.v.predictOn; return; }
       cfg.v.predictOn = predictSwitch.checked;
-      if (cfg.v.predictOn) { cfg.v.predictTune = true; $('predictOv').classList.remove('hidden'); }
+      if (cfg.v.predictOn) $('predictOv').classList.remove('hidden');   // SAVE switches learning on the first time
       markDirty(); refreshFields();
     });
-    tuneSwitch.addEventListener('change', () => { if (!cfg.loaded || (!cfg.v.predictOn && !cfg.v.logShots)) { tuneSwitch.checked = !!cfg.v.predictTune; return; } cfg.v.predictTune = tuneSwitch.checked; markDirty(); });
-    trimLine = el('div', 'sub small center', bw, '');
+    // learning is switched at once (not with SAVE); the first 5 shots keep it on
+    learnSwitch.addEventListener('change', async () => {
+      const want = learnSwitch.checked;
+      if (!want && d.predictOn && !d.learnDone) { learnSwitch.checked = true; showToast('Learning stays on for the first ' + d.learnNeed + ' shots'); return; }
+      try { await api.learn(want); showToast(want ? 'Learning on: every shot is logged' : 'Learning off'); }
+      catch (e) { learnSwitch.checked = !want; showToast('Not changed: ' + e.message); }
+    });
+    learnLine = el('div', 'sub small center', bw, '');
     const bc = el('a', 'btn link-btn pw-cal', bw, 'CALIBRATE'); bc.href = '/calibrate.html';
     backTile(ag);
     refreshGraphTile();
@@ -753,9 +768,7 @@ const discreet = (() => {
       if (typeof c.brewTempC !== 'number' && d) cfg.v.brewTempC = d.setpoint;
       if (typeof c.targetWeightG !== 'number' && d) cfg.v.targetWeightG = d.targetWeight;
       cfg.v.pidOnly = !!c.pidOnly;
-      cfg.v.predictTune = !!c.predictTune;
       cfg.v.predictOn = !!c.predictOn;
-      cfg.v.logShots = !!c.logShots;      // LOG SHOTS (calibrate page): the ask switch works with it too
       cfg.loaded = true;
       refreshFields();
     } catch (e) { /* the info line says so */ }
@@ -777,7 +790,7 @@ const discreet = (() => {
     // only the settings these pages edit: the machine keeps everything else (the Wi-Fi details too)
     const body = { pidKp: cfg.v.pidKp, pidKi: cfg.v.pidKi, pidKd: cfg.v.pidKd, tempOffsetC: cfg.v.tempOffsetC,
                    steamTempC: cfg.v.steamTempC, weightOffsetG: cfg.v.weightOffsetG, pidOnly: !!cfg.v.pidOnly,
-                   predictTune: !!cfg.v.predictTune, predictOn: !!cfg.v.predictOn,
+                   predictOn: !!cfg.v.predictOn,
                    brewTempC: Math.round(cfg.v.brewTempC), targetWeightG: Math.round(cfg.v.targetWeightG) };
     try {
       await api.saveConfig(body);
@@ -1084,39 +1097,70 @@ const discreet = (() => {
   }
 
   // ============================================ predicted weight tuning ====
-  // After a predicted shot (once the brew switch is off), with "ask the cup weight" on, the
-  // machine asks what the cup weighed. The card says what it predicted and starts there; it
-  // shows how far over or under that is. The machine puts half of it into the trim.
-  const tune = { shownFor: -1, busy: false };
-  function tuneCupG() { const v = parseFloat($('tuneCup').value); return isFinite(v) ? v : tune.shownFor; }
+  // After a learning shot (Skorch, 2026-12-21): no scale, so what was in the cup? Or, weighed by a
+  // Bluetooth scale or the load cell, a report of what it weighed against the prediction.
+  const tune = { key: '', busy: false, report: false, predictedG: 0 };
+  function tuneCupG() { const v = parseFloat($('tuneCup').value); return isFinite(v) ? v : tune.predictedG; }
   function tuneShowDiff() {
-    const diff = Math.round((tuneCupG() - tune.shownFor) * 10) / 10;
+    const diff = Math.round((tuneCupG() - tune.predictedG) * 10) / 10;
     setText($('tuneDiff'), Math.abs(diff) < 0.05 ? 'Spot on' : Math.abs(diff).toFixed(1) + ' g ' + (diff > 0 ? 'more' : 'less') + ' than predicted');
     $('tuneDiff').style.color = css(Math.abs(diff) < 0.05 ? 'green' : 'amber');
   }
+  function learnNote() {
+    if (!d.learning) return '';
+    const first = d.predictOn && !d.learnDone ? 'Learning: ' + d.learnShots + ' of ' + d.learnNeed + ' shots. ' : 'Learning is on. ';
+    return first + 'Pull at least ' + d.learnNeed + ' shots before relying on predicted weight, and keep learning until it is within 3 g. ' +
+      'New beans or a new grind can move it: learn again now and then.';
+  }
   function updateTune() {
     const ov = $('tuneOv');
-    if (!d.tuneAsk || d.brewOn) { ov.classList.add('hidden'); tune.shownFor = -1; return; }
-    if (tune.shownFor === d.tuneTargetG && !ov.classList.contains('hidden')) return;
-    tune.shownFor = d.tuneTargetG;
-    setText($('tuneAim'), 'I predicted this shot at ' + d.tuneTargetG.toFixed(1) + ' g. Weigh what is in the cup (not the cup itself) and enter it.');
-    $('tuneCup').value = d.tuneTargetG.toFixed(1);
-    tuneShowDiff();
+    const asking = d.tuneAsk, reporting = d.report.pending && !asking;
+    if ((!asking && !reporting) || d.brewOn) { ov.classList.add('hidden'); tune.key = ''; return; }
+    const key = (asking ? 'a' : 'r') + (asking ? d.tuneTargetG : d.report.cupG);
+    if (tune.key === key && !ov.classList.contains('hidden')) { setText($('tuneNote'), learnNote()); return; }
+    tune.key = key;
+    tune.report = reporting;
+    tune.predictedG = asking ? d.tuneTargetG : d.report.predictedG;
+    $('tuneRow').classList.toggle('hidden', reporting);
+    $('tuneDiff').classList.toggle('hidden', reporting);
+    $('tuneSkip').classList.toggle('hidden', reporting);
+    setText($('tuneSave'), reporting ? 'OK' : 'SAVE');
+    if (reporting) {
+      const off = Math.round((d.report.cupG - d.report.predictedG) * 10) / 10;
+      setText($('tuneTitle'), 'SHOT WEIGHED');
+      setText($('tuneAim'), 'The ' + d.report.by + ' weighed ' + d.report.cupG.toFixed(1) + ' g in the cup. I predicted ' + d.report.predictedG.toFixed(1) +
+        ' g (' + (Math.abs(off) < 0.05 ? 'spot on' : Math.abs(off).toFixed(1) + ' g ' + (off > 0 ? 'under' : 'over')) + ').');
+    } else {
+      setText($('tuneTitle'), 'PREDICTED WEIGHT');
+      setText($('tuneAim'), 'I predicted ' + d.tuneTargetG.toFixed(1) + ' g. What was in the cup? Weigh what is in it (not the cup itself) and enter it.');
+      $('tuneCup').value = d.tuneTargetG.toFixed(1);
+      tuneShowDiff();
+    }
+    setText($('tuneNote'), learnNote());
+    $('tuneDone').classList.toggle('hidden', !(d.learning && d.learnDone));
     ov.classList.remove('hidden');
   }
   function tuneStep(dir) { $('tuneCup').value = Math.max(0, tuneCupG() + dir * 0.5).toFixed(1); tuneShowDiff(); }
   async function tuneSend(skip) {
-    if (tune.busy) return;
+    if (tune.busy) return false;
     tune.busy = true;
+    let ok = true;
     try {
-      if (skip) { await api.predictSkip(); showToast('Skipped: nothing changed'); }
+      if (skip || tune.report) { await api.predictSkip(); if (skip) showToast('Skipped: nothing changed'); }
       else {
         const r = await api.predictCup(Math.round(tuneCupG() * 10) / 10);
-        showToast(Math.abs(r.changeG) < 0.05 ? 'Saved: no change needed' : 'Saved: the next shot will stop ' + Math.abs(r.changeG).toFixed(1) + ' g ' + (r.changeG > 0 ? 'sooner' : 'later'));
+        showToast(!r.done && r.shots < r.need ? 'Saved: ' + r.shots + ' of ' + r.need + ' shots' : 'Saved: the prediction is updated');
       }
       $('tuneOv').classList.add('hidden');
-    } catch (e) { showToast('Not saved: ' + e.message); }
+    } catch (e) { ok = false; showToast('Not saved: ' + e.message); }
     tune.busy = false;
+    return ok;
+  }
+  // I'M HAPPY: the answer (if any) first, then learning off
+  async function tuneStopLearning() {
+    if (!(await tuneSend(false))) return;
+    try { await api.learn(false); showToast('Learning off: predicted weight now stops your shots'); }
+    catch (e) { showToast('Learning is still on: ' + e.message); }
   }
 
   // ============================================================== reading ====
@@ -1150,6 +1194,7 @@ const discreet = (() => {
     const shotActive = d.brewOn;
     updateBrew(shotActive);
     updateTune();
+    refreshLearn();
     updateControls();
     if (shotActive && !wasShot) clearShotLines();          // brew switch on: empty pressure and weight lines
     wasShot = shotActive;
@@ -1190,6 +1235,7 @@ const discreet = (() => {
     $('tuneCup').addEventListener('input', tuneShowDiff);
     $('tuneSave').addEventListener('click', () => tuneSend(false));
     $('tuneSkip').addEventListener('click', () => tuneSend(true));
+    $('tuneDone').addEventListener('click', tuneStopLearning);
     $('predictOk').addEventListener('click', () => $('predictOv').classList.add('hidden'));
 
     $('pNew').addEventListener('click', () => { const p = template(3); p.name = 'New profile'; editorOpen(p, true); });

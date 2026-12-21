@@ -217,6 +217,7 @@ const char* phaseName(Phase p) {
 }
 
 // ---------------------------------------------------------------- test shots
+void refit();   // learning (below)
 struct LogRow {
   uint16_t tCs;          // hundredths of a second since the pump started
   uint8_t  power;        // applied pump power
@@ -254,6 +255,10 @@ uint8_t     s_shotCount = 0;
 uint8_t     s_fileNo = 0;
 float       s_pendingCupG = kNoWeight;   // a cup weight that came in during the last 3 s of logging
 uint32_t    s_logShotNo = 0;             // shot::shotNumber() of the shot being logged
+bool        s_report = false;            // a logged shot weighed by a scale: "cup X g, predicted Y g" (2026-12-21)
+float       s_reportCupG = 0;
+float       s_reportPredictedG = 0;
+const char* s_reportBy = "";
 
 int16_t tenths(float v) {
   const float x = roundf(v * 10.0f);
@@ -373,6 +378,15 @@ void finishLog() {
   s.highS = predict::highSeconds();
   if (s_pendingCupG >= 0) { s.cupG = s_pendingCupG; s_pendingCupG = kNoWeight; }   // answered before the file was done
   saveShots();
+  // weighed by a scale: no question, a report instead (Skorch, 2026-12-21)
+  const ScaleSource src = scale::source();
+  if (s.scaleG > 0 && (src == ScaleSource::kBluetooth || src == ScaleSource::kLoadCell)) {
+    s_report = true;
+    s_reportCupG = s.scaleG;
+    s_reportPredictedG = s.predictedG;
+    s_reportBy = src == ScaleSource::kBluetooth ? "Bluetooth scale" : "load cell";
+  }
+  refit();
   Serial.printf("[test shot] %u: pumped %.1f g, scale %.1f g, file %u\n", s_shotCount, static_cast<double>(s.pumpedG),
                 static_cast<double>(s.scaleG), s.number);
 }
@@ -436,7 +450,7 @@ struct ShotFit {
 // pumped - cup = retain + loss x seconds above 7 bar, by least squares over the logged shots
 // with a cup weight. If the shots all spent about the same time above 7 bar, the loss per
 // second cannot be told apart from the fixed amount: the loss in use is kept and only the
-// fixed amount is fitted.
+// fixed amount is fitted. The same with fewer than 4 shots (learning refits from the first).
 ShotFit shotFit() {
   ShotFit f;
   const predict::Calibration& cal = predict::calibration();
@@ -455,7 +469,7 @@ ShotFit shotFit() {
   if (f.shots < config::kPredictFitMinShots) return f;
   const double n = f.shots, spread = sxx - sx * sx / n;
   double b = cal.highLossGPerS;
-  if (spread > 4.0 * n) b = (sxy - sx * sy / n) / spread;      // the times differ by more than about 2 s
+  if (f.shots >= config::kPredictSlopeMinShots && spread > 4.0 * n) b = (sxy - sx * sy / n) / spread;   // the times differ by more than about 2 s
   if (b < 0) b = 0;
   if (b > 6) b = 6;
   double a = (sy - b * sx) / n;
@@ -533,6 +547,31 @@ bool loadCalibration() {
   return parseCalibration(text, strlen(text), c) && predict::setCalibration(c);   // a bad file changes nothing
 }
 
+// ---------------------------------------------------------------- learning
+// Learning (Skorch, 2026-12-21): each logged shot with a cup weight refits the numbers at once
+// (no button), the pump test's flow table is kept, and the old trim goes back to 0 (the fit holds
+// what it had learnt). After 5 such shots the first learning is done: it may be switched off.
+void refit() {
+  const ShotFit f = shotFit();
+  if (f.ok) {
+    predict::Calibration c = predict::calibration();
+    if (c.retainG != f.retainG || c.highLossGPerS != f.highLossGPerS) {
+      c.retainG = f.retainG;
+      c.highLossGPerS = f.highLossGPerS;
+      if (predict::setCalibration(c) && saveCalibration(c)) {
+        Serial.printf("[predict] learnt from %u shots: %.1f g + %.2f g/s\n", f.shots, static_cast<double>(f.retainG), static_cast<double>(f.highLossGPerS));
+      } else {
+        Serial.println("[predict] could not save /predict.json on the card");
+      }
+    }
+    if (settings::active().predictTrimG != 0) settings::setPredictTrimG(0);
+  }
+  if (f.shots >= config::kPredictLearnShots && !settings::active().predictLearned) {
+    settings::setPredictLearned(true);
+    Serial.println("[predict] first learning done: learning may now be switched off");
+  }
+}
+
 // ---------------------------------------------------------------- the page
 WebServer* s_server = nullptr;
 
@@ -608,7 +647,7 @@ void handleGet() {
   model["highBar"] = cal.highBar;
   model["highLossGPerS"] = cal.highLossGPerS;
   model["trimG"] = settings::active().predictTrimG;
-  model["ask"] = settings::active().predictTune;              // "ask the cup weight" switch
+  model["learning"] = settings::active().logShots;          // learning (LOG SHOTS)
   JsonArray table = model["table"].to<JsonArray>();
   for (uint8_t i = 0; i < cal.rowCount; i++) {
     JsonObject o = table.add<JsonObject>();
@@ -635,6 +674,10 @@ void handleGet() {
   sp["highLossGPerS"] = sf.highLossGPerS;
   sp["rmsNowG"] = sf.rmsNowG;
   sp["rmsFitG"] = sf.rmsFitG;
+  JsonObject learn = doc["learn"].to<JsonObject>();         // the first learning (2026-12-21)
+  learn["shots"] = sf.shots;
+  learn["need"] = config::kPredictLearnShots;
+  learn["done"] = settings::active().predictLearned;
   sendJson(200, doc);
 }
 
@@ -688,24 +731,19 @@ void handlePost() {
     if (i < 0 || i >= s_shotCount || !(g >= 0 && g < 500)) { sendError(400, "shot or grams not valid"); return; }
     s_shots[i].cupG = g;
     saveShots();
+    refit();
   } else if (strcmp(action, "log") == 0) {
     const bool on = doc["on"] | false;
-    // no scale to weigh them: the cup question after each logged shot (Skorch, 2026-12-21)
-    if (!settings::setLogShots(on, on && !scale::anyScaleAnswering())) { sendError(500, "Could not save the setting on the card"); return; }
+    // the first learning stays on until 5 shots have a cup weight (Skorch, 2026-12-21)
+    if (!on && settings::active().predictOn && !settings::active().predictLearned) {
+      sendError(409, "Learning stays on until 5 shots have a cup weight"); return;
+    }
+    if (!settings::setLogShots(on)) { sendError(500, "Could not save the setting on the card"); return; }
   } else if (strcmp(action, "saveFlow") == 0) {
     predict::Calibration c;
     if (!flowProposal(c)) { sendError(409, "Run the pump test first (at least 4 powers)"); return; }
     if (!predict::setCalibration(c) || !saveCalibration(c)) { sendError(500, "Could not save /predict.json on the card"); return; }
     Serial.println("[predict] pump test saved as the flow table");
-  } else if (strcmp(action, "saveShots") == 0) {
-    const ShotFit f = shotFit();
-    if (!f.ok) { sendError(409, "Needs at least 4 logged shots with a cup weight"); return; }
-    predict::Calibration c = predict::calibration();
-    c.retainG = f.retainG;
-    c.highLossGPerS = f.highLossGPerS;
-    if (!predict::setCalibration(c) || !saveCalibration(c)) { sendError(500, "Could not save /predict.json on the card"); return; }
-    settings::setPredictTrimG(0);                            // the fit now holds what the trim had learnt
-    Serial.printf("[predict] shot fit saved: %.1f g + %.2f g/s\n", static_cast<double>(f.retainG), static_cast<double>(f.highLossGPerS));
   } else if (strcmp(action, "builtIn") == 0) {
     storage::remove(config::kPredictFile);
     storage::remove("/predict.bak");
@@ -738,6 +776,7 @@ void noteCupG(float grams) {
   if (s_shotCount > 0 && s_shots[s_shotCount - 1].shotNo == shot::shotNumber() && s_shots[s_shotCount - 1].cupG < 0) {
     s_shots[s_shotCount - 1].cupG = grams;
     saveShots();
+    refit();
   }
 }
 
@@ -758,6 +797,7 @@ void update(uint32_t nowMs) {
     if (settings::active().logShots && brewOn && !shot::testRunning() && !shot::flushMode() && st != ShotState::kHold && st != ShotState::kIdle) {
       s_logging = true;
       s_logShotNo = shot::shotNumber();
+      s_report = false;                            // a new shot: the last report is old
       s_logStartMs = nowMs;
       s_lastRowMs = nowMs - config::kShotLogEveryMs;
       s_rowCount = 0;
@@ -792,4 +832,18 @@ void update(uint32_t nowMs) {
   r.predicted10 = tenths(predict::weightG());
 }
 
+}  // namespace flow_lab
+
+namespace flow_lab {
+uint8_t learnShots() {
+  uint8_t n = 0;
+  for (uint8_t i = 0; i < s_shotCount; i++) if (cupOf(s_shots[i]) > 0) n++;
+  if (s_finishing && s_pendingCupG > 0) n++;       // answered before its file was finished
+  return n;
+}
+bool        reportPending()    { return s_report; }
+float       reportCupG()       { return s_reportCupG; }
+float       reportPredictedG() { return s_reportPredictedG; }
+const char* reportBy()         { return s_reportBy; }
+void        clearReport()      { s_report = false; }
 }  // namespace flow_lab

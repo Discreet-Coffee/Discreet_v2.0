@@ -244,16 +244,17 @@ void handleCalibrate(WebServer& server) {
   server.send(202, "application/json", calibrationJson());
 }
 
-// POST /api/predict {"cupG":41.0} or {"skip":true} (2026-12-11): the answer to "what did the cup
-// weigh?" after a predicted shot with "ask the cup weight" on. Half the difference from the
-// prediction goes into the trim: 5 g over makes the prediction 2.5 g heavier, so the next shot
-// stops a little sooner. The answer is also kept with the logged shot (flow_lab.h), for the
-// test-shot fit on calibrate.html.
+// POST /api/predict {"cupG":41.0} or {"skip":true}: the answer to "what did the cup weigh?" after a
+// logged shot with no scale (learning, Skorch 2026-12-21). It is kept with the logged shot
+// (flow_lab.h), which refits the numbers at once. {"skip":true} also closes a scale's report.
 void handlePredict(WebServer& server) {
   JsonDocument doc;
   if (!readBody(server, doc)) return;
+  if (doc["skip"] | false) {                                // SKIP, or OK on a scale's report
+    if (!shot::tuneAskPending() && !flow_lab::reportPending()) { sendError(server, 409, "No shot is waiting for its weight"); return; }
+    shot::clearTuneAsk(); flow_lab::clearReport(); sendOk(server); return;
+  }
   if (!shot::tuneAskPending()) { sendError(server, 409, "No predicted shot is waiting for its weight"); return; }
-  if (doc["skip"] | false) { shot::clearTuneAsk(); sendOk(server); return; }
   if (!doc["cupG"].is<float>()) { sendError(server, 400, "cupG must be a number"); return; }
   const double cupG = doc["cupG"].as<double>();
   const double errorG = cupG - shot::tuneAskTargetG();
@@ -261,20 +262,14 @@ void handlePredict(WebServer& server) {
     sendError(server, 400, "That is more than 30 g from the prediction: was it the right cup? Not used");
     return;
   }
-  const double oldTrim = settings::active().predictTrimG;
-  double newTrim = oldTrim + errorG * config::kPredictTuneShare;
-  const settings::Spec& sp = settings::spec(settings::Id::kPredictTrimG);
-  if (newTrim < sp.minValue) newTrim = sp.minValue;
-  if (newTrim > sp.maxValue) newTrim = sp.maxValue;
-  newTrim = round(newTrim * 10.0) / 10.0;
-  const bool saved = settings::setPredictTrimG(static_cast<float>(newTrim));
-  flow_lab::noteCupG(static_cast<float>(cupG));            // the logged shot, if logging is on
+  flow_lab::noteCupG(static_cast<float>(cupG));            // kept with the logged shot, which refits the numbers
   shot::clearTuneAsk();
-  Serial.printf("[predict] cup %.1f g for %.1f g: trim %.1f -> %.1f g\n", cupG, shot::tuneAskTargetG(), oldTrim, newTrim);
+  Serial.printf("[predict] cup %.1f g, predicted %.1f g\n", cupG, shot::tuneAskTargetG());
   JsonDocument reply;
-  reply["trimG"] = newTrim;
-  reply["changeG"] = newTrim - oldTrim;
-  reply["saved"] = saved;
+  reply["offG"] = errorG;                                  // how far off the prediction was
+  reply["shots"] = flow_lab::learnShots();
+  reply["need"] = config::kPredictLearnShots;
+  reply["done"] = settings::active().predictLearned;
   sendJson(server, 200, reply);
 }
 
@@ -377,6 +372,15 @@ String statusJson() {
   ask["pending"] = shot::tuneAskPending();
   ask["targetG"] = shot::tuneAskTargetG();
   ask["predictedG"] = shot::tuneAskTargetG();             // the same: the name says what it is (2026-12-20)
+  ask["learning"] = s.settings.logShots;                // learning predicted weight (LOG SHOTS, 2026-12-21)
+  ask["shots"] = flow_lab::learnShots();               // logged shots with a cup weight
+  ask["need"] = config::kPredictLearnShots;            // before the first learning may be switched off
+  ask["done"] = s.settings.predictLearned;
+  JsonObject rep = ask["report"].to<JsonObject>();     // a logged shot weighed by a scale (no question)
+  rep["pending"] = flow_lab::reportPending();
+  rep["cupG"] = flow_lab::reportCupG();
+  rep["predictedG"] = flow_lab::reportPredictedG();
+  rep["by"] = flow_lab::reportBy();
 
   JsonObject set = doc["settings"].to<JsonObject>();
   set["pidKp"]          = s.settings.pidKp;
@@ -394,6 +398,7 @@ String statusJson() {
   set["predictTune"]    = s.settings.predictTune;
   set["predictOn"]      = s.settings.predictOn;
   set["logShots"]       = s.settings.logShots;
+  set["predictLearned"] = s.settings.predictLearned;
 
   JsonObject live = doc["live"].to<JsonObject>();
   live["preinfusionS"]           = s.live.preinfusionS;

@@ -58,7 +58,7 @@ bool     s_stepPumpStarted = false;      // startAt() has run for this step
 bool s_flushMode = false;
 bool s_flushShot = false;                // this brew-switch-on is a flush
 
-// A temporary test (flow_lab.h) that takes over the brew switch, if one is armed.
+// The tests (the pump test, flow_lab.h; the OPV check, opv_check.h) that can take over the brew switch, if one is armed.
 const TestRunner* s_testRunners[kMaxTestRunners] = {};
 uint8_t           s_testRunnerCount = 0;
 const TestRunner* s_testRunner = nullptr;   // the one running this brew-switch-on
@@ -159,13 +159,12 @@ void startShot(uint32_t nowMs) {
 
 
 void endShot() {
-  // The cup question (shot.h): a real shot weighed by predicted weight, with the switch on.
-  // Since 2026-12-21 also after a logged shot with no scale (LOG SHOTS on): the answer is its cup weight.
+  // The cup question (shot.h): a logged shot (learning, LOG SHOTS on) with no scale to weigh it
+  // (Skorch, 2026-12-21): the answer is its cup weight. A scale's shots are weighed by the scale.
   const ScaleSource src = scale::source();
   const bool noScale = src == ScaleSource::kPredict || (src == ScaleSource::kNone && !scale::anyScaleAnswering());
   if (!s_testShot && !s_flushShot && s_state != ShotState::kHold && s_state != ShotState::kIdle &&
-      s_elapsedMs >= config::kPredictAskMinPumpMs && noScale && settings::active().predictTune &&
-      (src == ScaleSource::kPredict || settings::active().logShots)) {
+      s_elapsedMs >= config::kPredictAskMinPumpMs && noScale && settings::active().logShots) {
     s_tuneAsk = true;
     s_tuneAskTargetG = scale::predictedWeightG();   // the shot's prediction (with the scale's last weight, after a hand-over)
   }
@@ -400,7 +399,10 @@ void update(uint32_t nowMs) {
         // with no stop weight runs on to the brew switch (or the 90 s limit).
         const double targetG = s_useProfile ? s_shotProfile.stopAtWeightG : settings::active().targetWeightG;
         const bool weightStop = !s_useProfile || s_shotProfile.stopAtWeightG > 0;
-        if (!s_aborted && weightStop &&
+        // learning predicted weight (LOG SHOTS on, no scale): the prediction does not stop the
+        // shot, the brew switch does, so the cup shows how far off it was (Skorch, 2026-12-21)
+        const bool learning = scale::source() == ScaleSource::kPredict && settings::active().logShots;
+        if (!s_aborted && weightStop && !learning &&
             scale::cutOffReached(nowMs, targetG, weightOffsetFor(scale::source()))) {
           s_weightReached = true;
           // a profile can choose to let the pressure fall by itself instead of releasing it

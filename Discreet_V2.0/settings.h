@@ -89,9 +89,13 @@ bool setWeightOn(bool on);
 // False if outside the limits (-20 to 20 g) or the card could not be written.
 bool setPredictTrimG(float g);
 
-// LOG SHOTS (flow_lab, 2026-12-21), saved at once. askToo also switches "ask the cup weight" on
-// (no scale to weigh the shots). False if the card could not be written.
-bool setLogShots(bool on, bool askToo);
+// LOG SHOTS (learning for predicted weight, flow_lab, 2026-12-21), saved at once. With predicted
+// weight on and the first 5 learning shots not done (predictLearned), it stays on. False if the card
+// could not be written.
+bool setLogShots(bool on);
+
+// The first 5 learning shots are done (flow_lab), saved at once.
+bool setPredictLearned(bool done);
 
 // The saved settings as JSON text. legacyKeys = true uses the prototype's key
 // names (and leaves out settings the prototype did not have). Returns the

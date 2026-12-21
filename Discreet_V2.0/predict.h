@@ -19,8 +19,8 @@
 //
 //    predicted weight in the cup = water pumped - held back + trim   (never below 0)
 //
-//  The trim is the user's tuning (settings predictTrimG): after a predicted shot
-//  they say what the cup really weighed, and half the difference goes into it.
+//  The trim (settings predictTrimG) is kept at 0 since V2.3.12: the cup weights now
+//  refit the numbers (flow_lab.h) instead of moving a trim.
 //
 //  The numbers (the table, the stall pressure, the fixed amount and the loss per
 //  second) are a Calibration. Skorch's are built in (config.h section 14); a

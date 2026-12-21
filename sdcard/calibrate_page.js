@@ -3,8 +3,8 @@
 // is flow_lab.h, GET/POST /api/flowtest). Three parts:
 //   1. the pump test: START, brew switch on, it runs Skorch's 12 powers into a jug on
 //      the scale; SAVE PUMP TEST makes the averages the flow table.
-//   2. test shots: LOG SHOTS on, pull shots, type in any cup weights the scale did not
-//      catch; once 4 have a weight, SAVE SHOT FIT.
+//   2. learning: every shot logged, cup weights from the scale, the pop-up or typed in
+//      below; the machine refits after each one (2026-12-21). The first 5 keep it on.
 //   3. back to the built-in numbers.
 // The fits are worked out on the machine (the touchscreen shows the same).
 // ============================================================================
@@ -25,10 +25,9 @@
   const sign = (v) => (v > 0 ? '+' : '') + f1(v);
 
   function inUse(m) {
-    return '<b>' + (m.ready ? 'Switched on' : 'Switched off') + '</b>. Ask the cup weight: <b>' + (m.ask ? 'on' : 'off') + '</b>.<br>' +
+    return '<b>' + (m.ready ? 'Switched on' : 'Switched off') + '</b>. Learning: <b>' + (m.learning ? 'on' : 'off') + '</b>.<br>' +
       'Numbers: <b>' + (m.builtIn ? 'built in (Skorch\'s machine)' : 'your own (predict.json)') + '</b>. ' +
-      'Held back: ' + f1(m.retainG) + ' g + ' + f2(m.highLossGPerS) + ' g/s above ' + f1(m.highBar) + ' bar. ' +
-      'Learnt trim: ' + sign(m.trimG) + ' g.';
+      'Held back: ' + f1(m.retainG) + ' g + ' + f2(m.highLossGPerS) + ' g/s above ' + f1(m.highBar) + ' bar.';
   }
 
   function showFlow(j) {
@@ -50,9 +49,13 @@
   }
 
   function showShots(j) {
-    const lg = j.log, sf = j.shotFit;
+    const lg = j.log, sf = j.shotFit, ln = j.learn || { shots: 0, need: 5, done: true };
+    const locked = !!j.model.ready && !ln.done;            // the first learning stays on until 5 shots
     $('logSwitch').checked = !!lg.on;
-    $('logStatus').textContent = lg.logging ? 'Logging this shot...' : lg.on ? 'Logging: pull a shot' : '';
+    $('logSwitch').disabled = locked;
+    let st = lg.logging ? 'Logging this shot...' : lg.on ? 'Learning: pull a shot' : '';
+    if (locked) st += (st ? '. ' : '') + ln.shots + ' of ' + ln.need + ' shots: learning stays on until ' + ln.need;
+    $('logStatus').textContent = st;
     const shots = lg.shots || [];
     $('shotTable').classList.toggle('hidden', !shots.length);
     if (!typing) {
@@ -63,12 +66,9 @@
           (cup === null ? '' : f1(cup)) + '" placeholder="g"></td></tr>';
       }).join('');
     }
-    let fit = '';
-    if (sf.shots) fit = 'In use, these shots are off by about ' + f1(sf.rmsNowG) + ' g.';
-    if (sf.ok) fit += ' <b class="ok">With the fit: about ' + f1(sf.rmsFitG) + ' g</b> (' + f1(sf.retainG) + ' g + ' + f2(sf.highLossGPerS) + ' g/s above 7 bar).';
-    else fit += (fit ? ' ' : '') + (sf.needShots - sf.shots > 0 ? (sf.needShots - sf.shots) + ' more shot' + (sf.needShots - sf.shots > 1 ? 's' : '') + ' with a cup weight to go.' : '');
-    $('fit').innerHTML = fit;
-    $('shotSave').disabled = !sf.ok;
+    // the numbers are refitted after every shot with a cup weight, so the fit is what is in use
+    $('fit').innerHTML = sf.shots ? 'With the numbers in use, these ' + sf.shots + ' shot' + (sf.shots > 1 ? 's are' : ' is') +
+      ' off by about <b class="ok">' + f1(sf.rmsNowG) + ' g</b>.' : '';
   }
 
   function show(j) {
@@ -102,9 +102,8 @@
     if (confirm('Clear the pump test results and the logged shots from this list? (The files on the card stay.)')) act({ action: 'clear' }, 'Cleared');
   });
   $('logSwitch').addEventListener('change', (e) => act({ action: 'log', on: e.target.checked }));
-  $('shotSave').addEventListener('click', () => act({ action: 'saveShots' }, 'Saved: the shot fit is in use, and the trim is back to 0'));
   $('builtIn').addEventListener('click', () => {
-    if (confirm('Go back to the built-in numbers? Your saved pump test and shot fit are deleted, and the trim goes back to 0.')) act({ action: 'builtIn' }, 'Back to the built-in numbers');
+    if (confirm('Go back to the built-in numbers? Your saved pump test and learnt numbers are deleted.')) act({ action: 'builtIn' }, 'Back to the built-in numbers');
   });
   // a typed cup weight is sent when the box is left (or Enter)
   const table = $('shotTable');
