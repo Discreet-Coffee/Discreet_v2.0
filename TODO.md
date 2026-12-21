@@ -19,14 +19,12 @@ until 2026-12-21.
     - (f) ~~Small tidy-ups~~: DONE 2026-12-21: both REVIEW_REPORT.md files moved into docs/, and the website README has a "How to..." section (site 687d022).
     - (g) Website: 3 medium Dependabot alerts in css-what, held by Astro, build-time only; clears with an Astro update.
 
-## Skorch's checks on the machine (when he has time)
+## New build to-do (when Skorch rebuilds the machine and gets the new screen)
 
+*Moved here 2026-12-21 (Skorch: do these at the rebuild, with the wiring open):*
 36. **Two safety checks on the machine, Skorch will do them later (decided 2026-12-21).** (a) Thermocouple plug pulled while on: E3 (2 long, 3 short), heater off and staying off. (b) Heater off for the whole of a Wi-Fi firmware update while heating (Claude can do this at the next flash with Skorch watching the heater light). Both pass in the host tests; neither is checked on the machine.
 *Pressure sensor (talked through 2026-12-05, nothing built):*
 15. Check the sensor against a portafilter pressure gauge (0 to 16 bar): 0.0 bar when depressurised, then about 3, 6, 9 and 11 bar (not 12: the reading tops out there, and the ESP32 input is least accurate near the top). Set the OPV to about 11 to 11.5 bar with the same gauge, so a blind-basket run shows the OPV as a flat line the sensor can see. Find the sensor's rated range: if it goes above 12 bar, the cap is the wiring or `kPressureFullScaleBar`, not the sensor.
-
-## New build to-do (when Skorch rebuilds the machine and gets the new screen)
-
 37. **New build to-do (Skorch, 2026-12-21: he plans a full rebuild of the machine; tests that need a fresh machine or screen wait for it, and are done together then).** (a) The screen's Wi-Fi setup with nothing saved: it opens by itself, scan, tap the network, type the password, joins, and remembers it after a restart (see item 19).
 19. **Screen V1.3.2** (built and pushed 2026-12-09, flashed to Skorch's screen the same day, not tested yet): test with no Wi-Fi saved on the screen and the machine switched on after it: Wi-Fi setup opens after 30 s, and once the machine starts "Discreet Coffee" it closes by itself within about 15 s and the screen shows Discreet AP. Also check that it stays open when you tap a network first.
 *Fresh install from the website (added 2026-12-05):*
