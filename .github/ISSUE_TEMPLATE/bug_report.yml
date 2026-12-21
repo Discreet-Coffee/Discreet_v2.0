@@ -1,0 +1,69 @@
+name: Bug report
+description: Something on the machine or its web page didn't work as it should
+title: "Bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it. The more of this you can fill in, the quicker it can be found.
+        Not sure it's a bug, or need help with a build? Ask on the [Discord](https://discreetcoffee.co.uk/discord) first.
+        Don't paste your config.json: it holds your Wi-Fi password.
+  - type: input
+    id: firmware
+    attributes:
+      label: Machine firmware version
+      description: At the bottom of the web page's Tuning tab, for example V2.4.0
+      placeholder: V2.4.0
+    validations:
+      required: true
+  - type: input
+    id: screen
+    attributes:
+      label: Touchscreen version (if you have one)
+      description: On the screen's Tuning page, for example V1.5.0
+      placeholder: V1.5.0, or no screen
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, and what the machine did. Times help (for example "12 s into the shot").
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: input
+    id: restart
+    attributes:
+      label: Last restart
+      description: Under the version at the bottom of the web page's Tuning tab, "Last restart:" (for example "switched on" or "crashed")
+  - type: input
+    id: beeps
+    attributes:
+      label: Beep code or error shown
+      description: For example "2 long, 3 short" or E3. Leave empty if none.
+  - type: dropdown
+    id: scale
+    attributes:
+      label: Scale
+      options:
+        - None (predicted weight or no weight stop)
+        - Bluetooth scale
+        - Load cell
+  - type: dropdown
+    id: again
+    attributes:
+      label: Does it happen again?
+      options:
+        - Every time
+        - Sometimes
+        - Only once so far
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Photos, a screenshot of the graph, or a shotlog_N.csv from the SD card are all useful. Drag files in here.

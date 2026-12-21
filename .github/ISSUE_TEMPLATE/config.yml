@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Help with a build, or a question
+    url: https://discreetcoffee.co.uk/discord
+    about: Ask on the Discord. Quicker for questions, wiring and setup.
+  - name: No GitHub account? Report it on the website
+    url: https://discreetcoffee.co.uk/contact?reason=bug
+    about: The contact form has a "Report a bug" option.
+  - name: A problem with the touchscreen
+    url: https://github.com/Discreet-Coffee/Screen_Discreet/issues/new/choose
+    about: The touchscreen has its own repository.
