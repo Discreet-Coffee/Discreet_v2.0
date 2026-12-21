@@ -51,6 +51,16 @@ ARDUINOJSON=/path/to/ArduinoJson/src bash tests/run_all.sh
 
 Expect `27 suites passed, 0 failed` (`loop_guard` added 2026-12-18, `profiles` added 2026-12-03, `memory_watch` 2026-12-04, `wifi_mode` 2026-12-09, `predicted_weight` and `predict_calibration` (was flow_test_TEMPORARY) 2026-12-11, `opv_check` 2026-12-20). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
 
+## Branches and commits (Skorch, 2026-12-21)
+
+- `main` = the last public release (what builders get). `dev` = all work in progress: commit
+  here. When the dev work is finished and released, dev is merged into main. A short-lived
+  branch only for an experiment that might be thrown away. On GitHub, main, dev and the `v*`
+  tags cannot be deleted or force-pushed (rulesets), so history is never lost.
+- Commit subjects: a flashed version is "V2.x.y: what it does" (screen "V1.x.y: ..."); anything
+  else is "fix: / feat: / docs: / test: / chore: what it does". Every code change has a body
+  saying why and how it was tested.
+
 ## Every version: changelog, commit, tag (Skorch, 2026-12-21)
 
 Each flashed version gets an entry in CHANGELOG.md (what changed, why, tested, what was not
