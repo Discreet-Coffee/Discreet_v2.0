@@ -180,8 +180,11 @@ A version 1 `config.json` is still read as it is.
 
 ## More
 
-- [`HANDOVER.md`](HANDOVER.md): design decisions, every difference from version 1, test
-  results and known risks
+- [`HANDOVER.md`](HANDOVER.md): where the project stands, and how it is laid out
+- [`DECISIONS.md`](DECISIONS.md): design decisions, and every difference from version 1
+- [`TESTING.md`](TESTING.md): test results and known risks
+- [`TODO.md`](TODO.md): the to-do list
+- [`CHANGELOG.md`](CHANGELOG.md): what changed in each version
 - The touchscreen is a separate project:
   [Discreet-Coffee/Screen_Discreet](https://github.com/Discreet-Coffee/Screen_Discreet)
 

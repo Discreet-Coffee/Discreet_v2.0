@@ -1,6 +1,6 @@
 # Discreet V2: project context for Claude Code
 
-Read this first, then `HANDOVER.md` in this folder.
+Read this first, then `HANDOVER.md` (where things stand) and `TODO.md` (the to-do list) in this folder.
 
 ## What this project is
 
@@ -21,25 +21,25 @@ A separate **touchscreen** (Waveshare ESP32-S3 7B) talks to this machine over Wi
 
 The libraries are not in this repository, and are not shared as a zip (Skorch can't, 2026-12-10): builders install them manually (versions in README.md).
 
-Module map (details in HANDOVER.md): `loop_guard` (heater and pump off if the loop freezes, 2026-12-18), `own_network.h` (what the own network may not see); constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`, `predict` (predicted weight, V2.3.0), `flow_lab` (its calibration: the pump test, test shots, predict.json); `shot`, `profile`, `control`, `machine_status`; `network`, `wifi_mode` (its own Wi-Fi, V2.2.0), `web_server`, `web_api`, `web_files`; `memory_watch` (H7).
+Module map (details in HANDOVER.md, "Firmware files"): `loop_guard` (heater and pump off if the loop freezes, 2026-12-18), `own_network.h` (what the own network may not see); constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`, `predict` (predicted weight, V2.3.0), `flow_lab` (its calibration: the pump test, test shots, predict.json); `shot`, `profile`, `control`, `machine_status`; `network`, `wifi_mode` (its own Wi-Fi, V2.2.0), `web_server`, `web_api`, `web_files`; `memory_watch` (H7).
 
 ## Current status (be honest about this)
 
-- Versions, what is flashed and what is tested: HANDOVER.md section 1 (status) and section 7 (test results). The HANDOVER is the record; keep it current.
+- Versions, what is flashed and what is tested: HANDOVER.md (status) and TESTING.md (test results). Together with TODO.md and DECISIONS.md they are the record; keep them current.
 - Builds for the ESP32 with core 2.0.17 and the prototype's library versions (README.md). Flash about 94% of the 1.2 MB app slot (V2.3.1).
 - Host-side tests run in WSL on this PC (last run: `tests/test_results.txt`). How to run them from Windows: `wsl bash -lc "cd /mnt/c/.../GIT/Discreet_V2.0 && ARDUINOJSON=/mnt/c/.../libraries/discreet_libraries/ArduinoJson/src bash tests/run_all.sh"` (ArduinoJson 7.4.3, the firmware's own copy, since 2026-12-16).
 - Do not say the firmware "works". Say what was tested and what was not.
 
 ## Rules for working here
 
-1. **V2 is the reference now (decided 2026-12-02).** The prototype no longer is. `shot_vs_prototype` (V2's shot code against a copy of the prototype loop) currently shows **0 differences** and stays as a record of how V2 differs from version 1. A change that makes it differ is allowed only once Skorch has approved it. Then list it in HANDOVER.md section 5 and update the test to expect it. Never change the test to hide an unintended difference.
-2. **Ask before changing behaviour.** Skorch makes the decisions (the decision log is in HANDOVER.md section 4). Do not add features, remove limits or faults, or change timings and defaults without asking. Tuning constants live in `config.h` (marked TUNE) and defaults and limits in `settings_table.h`.
+1. **V2 is the reference now (decided 2026-12-02).** The prototype no longer is. `shot_vs_prototype` (V2's shot code against a copy of the prototype loop) currently shows **0 differences** and stays as a record of how V2 differs from version 1. A change that makes it differ is allowed only once Skorch has approved it. Then list it in DECISIONS.md ("Where behaviour differs from the prototype") and update the test to expect it. Never change the test to hide an unintended difference.
+2. **Ask before changing behaviour.** Skorch makes the decisions (the decision log is DECISIONS.md). Do not add features, remove limits or faults, or change timings and defaults without asking. Tuning constants live in `config.h` (marked TUNE) and defaults and limits in `settings_table.h`.
 3. **Never weaken safety.** Do not remove or relax: the heater over-temperature lock (E6, 170 C), the heater-not-heating check (E7), the pump cut on overpressure, the relay and heater being off at start-up, the heater and pump off during updates, no uploads during a shot, or the safe settings save. If a test fails, fix the cause. Do not loosen the test.
 4. **Only the standard `/api/...` addresses.** The version 1 addresses (`web_legacy.cpp`) were removed on 2026-12-02, once Skorch had checked the updated touchscreen. Do not bring them back. Old settings key names must still be read: Skorch chose to keep them for builders upgrading from version 1.
 5. **Naming standard.** Files `lower_snake_case`; types `PascalCase`; functions and variables `camelCase`; constants `kPascalCase`; units in names (`Ms`, `C`, `Bar`, `G`); one namespace per module; JSON names `camelCase`. Header comments say what a module does in plain English.
 6. **Surgical changes.** Small, one-purpose edits. Explain what you changed and why in plain English. Show test results, not just claims.
 7. **Do not use the 64-bit test host's results as proof for the ESP32 in memory-sensitive places** (JSON buffer sizes, stack sizes). The ESP32 is 32-bit. The device uses ArduinoJson 7.4.3, where the JSON capacity limits are not enforced; since 2026-12-16 the tests use the same 7.4.3, and since 2026-12-18 the code uses the version 7 style of call (`JsonDocument`, `doc["k"].to<JsonObject>()`), so ArduinoJson 6 no longer compiles it (0 warnings; Skorch, D-104 option A).
-8. **No secrets in the repository.** `config.json` on the card holds the Wi-Fi password in plain text (a decision, see HANDOVER.md). `.gitignore` blocks every `config.json` except the two placeholder templates (`sdcard/` and `builds/sdcard_ready/`). Never put real credentials in those.
+8. **No secrets in the repository.** `config.json` on the card holds the Wi-Fi password in plain text (a decision, see DECISIONS.md). `.gitignore` blocks every `config.json` except the two placeholder templates (`sdcard/` and `builds/sdcard_ready/`). Never put real credentials in those.
 
 ## How to run the tests
 
@@ -70,14 +70,14 @@ track a bug down.
 
 ## Open items
 
-- The to-do list is HANDOVER.md section 10. Keep it up to date as work is done.
+- The to-do list is TODO.md. Keep it up to date as work is done.
 
 ## Quirks that are kept on purpose (do not "fix" without asking)
 
 - (Changed 2026-12-03, Skorch's decisions: brew temperature buttons are ignored while
   steaming, the pump power shown is the real drive, and the screen's Pause button is gone.)
 - The brew switch off detection counts 100 loop passes (plus a 10 ms minimum).
-- The scale rules (2026-12-03) apply to both the load cell and the Bluetooth scale (HANDOVER section 5, item 2).
+- The scale rules (2026-12-03) apply to both the load cell and the Bluetooth scale (DECISIONS.md, "Where behaviour differs from the prototype", item 2).
 - A group flush with no portafilter stops with E1 after 4 s, unless flush mode is on (the screen's FLUSH button, 2026-12-03).
 
 ## Error code reference

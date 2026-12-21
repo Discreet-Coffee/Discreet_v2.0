@@ -5,8 +5,9 @@ One entry per version, newest first. Each flashed version has a git tag of the s
 `git checkout v2.3.11`, or compare two versions with `git diff v2.3.10 v2.3.11`.
 
 Each entry says what changed, why, how it was tested, and what was not tested. The
-detail (Skorch's decisions, test results, bench notes) is in HANDOVER.md; the item
-numbers below point to its to-do list (section 10).
+detail is in DECISIONS.md (Skorch's decisions), TESTING.md (test results) and TODO.md:
+the item numbers below ("HANDOVER item 35") are the item numbers in TODO.md, which was
+section 10 of HANDOVER.md until 2026-12-21.
 
 The touchscreen has its own changelog in the Screen_Discreet repository. Versions that
 need each other are named in both.
