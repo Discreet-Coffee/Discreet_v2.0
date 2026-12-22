@@ -46,4 +46,10 @@ void steam(bool on);
 // (the +/- buttons can still nudge it). Steam mode is left alone.
 void useBrewDefault();
 
+// The new install test (install_test.h) holds the boiler at its own target (as displayed). Until it
+// is cleared, saves, the +/- buttons, Steam and profiles do not move the heater. Clearing goes back
+// to the brew target. Every safety check (E3, E6, E7) works the same.
+void setTestTarget(double displayC);
+void clearTestTarget();
+
 }  // namespace temperature

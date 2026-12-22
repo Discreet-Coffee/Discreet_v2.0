@@ -49,7 +49,7 @@ personal folder names out of the .bin file; the script refuses a .bin that conta
 | What | Command (from this repository) | Result |
 |---|---|---|
 | Firmware | `bash tools/build_firmware.sh` (Git Bash) | `builds/Discreet_V2_app.bin`, `builds/Discreet_V2_full_flash_at_0x0.bin`, web pages copied to `builds/sdcard_ready/` |
-| All tests (about 10 min) | `wsl bash -l /mnt/c/<path>/tools/run_tests_wsl.sh` | `tests/test_results.txt`, last line `== 27 suites passed, 0 failed ==` |
+| All tests (about 10 min) | `wsl bash -l /mnt/c/<path>/tools/run_tests_wsl.sh` | `tests/test_results.txt`, last line `== 28 suites passed, 0 failed ==` |
 | One test suite | `wsl bash -l /mnt/c/<path>/tools/run_one_suite_wsl.sh web_api` | its failing checks |
 | Watch a shot live | `bash tools/watch_machine.sh out.csv 900 <machine address>` | a line per poll: state, pump, pressure, weight, logging, restarts |
 

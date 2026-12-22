@@ -1,0 +1,1 @@
+{"name":"Blooming Espresso","temperatureC":90,"stopAtWeightG":45,"atWeight":"rampDown","steps":[{"pressureBar":3.5,"transition":"jump","seconds":8},{"pump":"off","seconds":30},{"pressureBar":9,"transition":"ramp","seconds":4},{"pressureBar":6,"transition":"ramp","seconds":25}]}

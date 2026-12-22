@@ -55,6 +55,12 @@ void run(Command command) {
     case Command::kWeightOff:
       if (!shot::brewSwitchOn()) settings::setWeightOn(command == Command::kWeightOn);   // a shot keeps what it started with
       break;
+    case Command::kValveRelayOn:
+    case Command::kValveRelayOff:
+      if (!shot::brewSwitchOn()) settings::setValveRelay(command == Command::kValveRelayOn);
+      break;
+    case Command::kMaintenanceContinue: shot::continueInMaintenance(); break;
+    case Command::kMaintenanceCancel:   shot::cancelInMaintenance(); break;
   }
 }
 
@@ -82,6 +88,10 @@ const CommandName kCommands[] = {
     {"wifiStayOwn", Command::kWifiStayOwn},
     {"weightOn", Command::kWeightOn},
     {"weightOff", Command::kWeightOff},
+    {"valveRelayOn", Command::kValveRelayOn},
+    {"valveRelayOff", Command::kValveRelayOff},
+    {"maintenanceContinue", Command::kMaintenanceContinue},
+    {"maintenanceCancel", Command::kMaintenanceCancel},
 };
 }  // namespace
 

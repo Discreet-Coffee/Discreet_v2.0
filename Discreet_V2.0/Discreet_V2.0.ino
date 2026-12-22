@@ -12,7 +12,7 @@
 //    load_cell ble_scale scale                   weighing
 //    shot profile control machine_status         the shot, pressure profiles and the commands
 //    predict                                     predicted weight with no scale (flow_lab: its calibration)
-//    opv_check                                   the OPV check (the pump against the blind basket)
+//    opv_check install_test                      the OPV check, and the test for a new machine
 //    memory_watch                                warns (H7) if memory runs low
 //    loop_guard                                  heater and pump off if the loop freezes
 //    network wifi_mode web_server web_api        Wi-Fi (yours, or its own) and the web pages
@@ -27,6 +27,7 @@
 #include "config.h"
 #include "faults.h"
 #include "flow_lab.h"
+#include "install_test.h"
 #include "loop_guard.h"
 #include "memory_watch.h"
 #include "network.h"
@@ -140,9 +141,11 @@ void loop() {
   scale::update(now);
   pressure::update(shot::pressureReadable(), now);
   temperature::update(now);
+  valve::setFitted(settings::active().valveRelay);   // the 3-way valve relay setting (V2.4.0)
   shot::update(now);
   flow_lab::update(now);                    // the test shot log (flow_lab.h)
   opv_check::update(now);                   // E2 back on when no OPV check is running (opv_check.h)
+  install_test::update(now);                // the new install test's heater part (install_test.h)
   memory_watch::update(now);
   buzzer::update();
 

@@ -42,6 +42,7 @@ float getValue(const Settings& s, Id id) {
     case Id::kPredictOn:      return s.predictOn ? 1.0f : 0.0f;
     case Id::kLogShots:       return s.logShots ? 1.0f : 0.0f;
     case Id::kPredictLearned: return s.predictLearned ? 1.0f : 0.0f;
+    case Id::kValveRelay:     return s.valveRelay ? 1.0f : 0.0f;
     case Id::kCount:          break;
   }
   return 0.0f;
@@ -65,6 +66,7 @@ void setValue(Settings& s, Id id, float v) {
     case Id::kPredictOn:      s.predictOn = (v != 0.0f); break;
     case Id::kLogShots:       s.logShots = (v != 0.0f); break;
     case Id::kPredictLearned: s.predictLearned = (v != 0.0f); break;
+    case Id::kValveRelay:     s.valveRelay = (v != 0.0f); break;
     case Id::kCount:          break;
   }
 }
@@ -72,7 +74,7 @@ void setValue(Settings& s, Id id, float v) {
 Id idAt(uint8_t i) { return static_cast<Id>(i); }
 
 // The on/off settings, kept as true/false in the file.
-bool isSwitch(Id id) { return id == Id::kPidOnly || id == Id::kWeightOn || id == Id::kPredictTune || id == Id::kPredictOn || id == Id::kLogShots || id == Id::kPredictLearned; }
+bool isSwitch(Id id) { return id == Id::kPidOnly || id == Id::kWeightOn || id == Id::kPredictTune || id == Id::kPredictOn || id == Id::kLogShots || id == Id::kPredictLearned || id == Id::kValveRelay; }
 
 bool numberAcceptable(const Spec& spec, float v) {
   return !isnan(v) && !isinf(v) && v >= spec.minValue && v <= spec.maxValue &&
@@ -84,7 +86,10 @@ Settings makeDefaults() {
   for (uint8_t i = 0; i < kSpecCount; i++) setValue(s, idAt(i), kSpecs[i].defaultValue);
   s.wifiSsid[0] = 0;
   s.wifiPassword[0] = 0;
-  s.profile[0] = 0;                       // Classic
+  // No readable settings: a new machine, or a dead card. It starts in Maintenance (30 C), so a
+  // machine nobody has checked yet is never hot (Skorch, V2.4.0). See also load().
+  strncpy(s.profile, config::kMaintenanceName, kProfileNameMaxLen);
+  s.profile[kProfileNameMaxLen] = 0;
   return s;
 }
 
@@ -206,7 +211,9 @@ bool writeSavedToCard() {
 // Predicted weight's first learning (Skorch, 2026-12-21): switching predicted weight on for the
 // first time switches learning (LOG SHOTS) on, and it stays on until 5 shots have a cup weight
 // (predictLearned). After that, learning can be switched on and off freely.
-static void keepFirstLearningOn(Settings& s) {
+// Predicted weight also needs the valve relay (V2.4.0): without it, it stays off.
+static void keepConsistent(Settings& s) {
+  if (!s.valveRelay) s.predictOn = false;
   if (s.predictOn && !s.predictLearned) s.logShots = true;
 }
 
@@ -226,7 +233,10 @@ LoadSource load() {
       // change it in place, and the buffer is written back to the card below.
       deserializeJson(doc, static_cast<const char*>(buffer));
       applyDocument(doc, s_saved, nullptr);
-      keepFirstLearningOn(s_saved);
+      if (doc[kProfileKey].isNull()) s_saved.profile[0] = 0;       // a file from before profiles: Classic, as it always was
+      // A file from before V2.4.0 has no valveRelay. Predicted weight on means the relay is fitted (it needs it).
+      if (doc[spec(Id::kValveRelay).key].isNull() && s_saved.predictOn) s_saved.valveRelay = true;
+      keepConsistent(s_saved);
 
       if (used == 0) {
         source = LoadSource::kMainFile;
@@ -273,8 +283,8 @@ SaveResult saveFromJson(const char* json, size_t length) {
   applyDocument(doc, newSaved, &fixed);
   Settings newActive = s_active;
   applyDocument(doc, newActive, nullptr);    // same values, so the same fixes
-  keepFirstLearningOn(newSaved);
-  keepFirstLearningOn(newActive);
+  keepConsistent(newSaved);
+  keepConsistent(newActive);
 
   s_saved  = newSaved;
   s_active = newActive;
@@ -304,8 +314,8 @@ bool setPredictTrimG(float g) {
 bool setLogShots(bool on) {
   s_saved.logShots  = on;
   s_active.logShots = on;
-  keepFirstLearningOn(s_saved);
-  keepFirstLearningOn(s_active);
+  keepConsistent(s_saved);
+  keepConsistent(s_active);
   s_revision++;
   return writeSavedToCard();
 }
@@ -313,6 +323,15 @@ bool setLogShots(bool on) {
 bool setPredictLearned(bool done) {
   s_saved.predictLearned  = done;
   s_active.predictLearned = done;
+  s_revision++;
+  return writeSavedToCard();
+}
+
+bool setValveRelay(bool fitted) {
+  s_saved.valveRelay  = fitted;
+  s_active.valveRelay = fitted;
+  keepConsistent(s_saved);
+  keepConsistent(s_active);
   s_revision++;
   return writeSavedToCard();
 }

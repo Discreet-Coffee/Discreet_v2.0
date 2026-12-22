@@ -83,6 +83,7 @@ enum class GoodNews : uint8_t {           // short beeps only. Numbers chosen by
   kWifiConnected          = 2,
   kBluetoothScaleConnected = 3,
   kSteamReady             = 4,
+  kMaintenanceAsk         = 5,   // V2.4.0: brew switch on in Maintenance; the pump waits for an answer (shot.h)
 };
 
 enum class BeepKind : uint8_t { kGoodNews, kHeadsUp, kError };
@@ -130,6 +131,7 @@ struct Settings {
   bool  predictOn      = false;   // NEW (2026-12-20): predicted weight may stop a shot (no scale). Off until the user switches it on
   bool  logShots       = false;   // NEW (2026-12-21): log every shot (flow_lab) to calibrate predicted weight. Kept through restarts
   bool  predictLearned = false;   // NEW (2026-12-21): the first 5 learning shots are done; until then, predicted weight on keeps logging on
+  bool  valveRelay     = false;   // NEW (V2.4.0): the 3-way valve relay is fitted. Off: the relay is never driven, and predicted weight stays off
   char  wifiSsid[kWifiSsidMaxLen + 1]         = {0};
   char  wifiPassword[kWifiPasswordMaxLen + 1] = {0};
   char  profile[kProfileNameMaxLen + 1]       = {0};   // the selected profile; empty = Classic

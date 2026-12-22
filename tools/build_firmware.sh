@@ -44,8 +44,8 @@ cp "/x/b/$SKETCH.ino.bin" "$REPO/builds/Discreet_V2_app.bin"
   0x8000 "/x/b/$SKETCH.ino.partitions.bin" \
   0xe000 "$T/hardware/esp32/2.0.17/tools/partitions/boot_app0.bin" \
   0x10000 "/x/b/$SKETCH.ino.bin"
-rm -f "$REPO/builds/sdcard_ready"/*          # emptied first, so a file removed from sdcard/ is not shipped
-cp -f "$REPO/sdcard"/* "$REPO/builds/sdcard_ready/"
+rm -rf "$REPO/builds/sdcard_ready"/*         # emptied first, so a file removed from sdcard/ is not shipped
+cp -rf "$REPO/sdcard"/* "$REPO/builds/sdcard_ready/"   # -r: the profiles folder
 
 if grep -aq "Users" "$REPO/builds/Discreet_V2_full_flash_at_0x0.bin"; then
   echo "WARNING: a personal folder path is inside the .bin file"; exit 1

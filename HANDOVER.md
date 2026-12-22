@@ -2,14 +2,15 @@
 
 *Machine firmware and web pages, rewritten from the prototype into separate modules. Read this before you flash anything.*
 
-## Where things stand (21 Dec 2026)
+## Where things stand (22 Dec 2026)
 
-- **On Skorch's machine:** machine V2.3.12 and screen V1.4.13 (branch `dev`, tags v2.3.12 and v1.4.13).
-  Everything on the bench checklist has been run on the machine (Skorch, 2026-12-21).
+- **On Skorch's machine:** machine V2.3.13 and screen V1.4.14 (branch `dev`, tags v2.3.13 and v1.4.14).
+  Everything on the bench checklist had been run on V2.3.12 (Skorch, 2026-12-21). **New in V2.3.13 and not
+  yet run on the machine:** the new install test and the question in Maintenance (TODO.md item 39).
 - **Public release (branch `main`):** machine V2.2.1, screen V1.3.3.
-- **Next:** Skorch pulls 5 learning shots with predicted weight on. Then release as machine V2.4.0 and
-  screen V1.5.0: merge `dev` into `main`, GitHub Releases, website download links (TODO.md items 35 and 34).
-- **Tests:** 27 suites, run in WSL on Skorch's PC and on GitHub on every push to `main` or `dev`.
+- **Next:** Skorch runs the new install test standing at the machine, and pulls his last 2 learning shots. Then release as machine V2.4.0 and
+  screen V1.5.0: merge `dev` into `main`, GitHub Releases, website download links (TODO.md items 39, 35 and 34).
+- **Tests:** 28 suites, run in WSL on Skorch's PC and on GitHub on every push to `main` or `dev`.
 - **Every flashed version:** a CHANGELOG.md entry, a "V2.x.y: ..." commit and a tag (CLAUDE.md).
 
 ## The project documents
@@ -33,10 +34,10 @@ DECISIONS.md, 7 and 8 TESTING.md, and 10 TODO.md. Nothing was dropped.
 
 | Folder or file | What it is |
 | --- | --- |
-| `Discreet_V2.0/` | The firmware: `Discreet_V2.0.ino` + 42 `.h` and `.cpp` files, one sketch folder (the folder and the `.ino` must share a name) |
+| `Discreet_V2.0/` | The firmware: `Discreet_V2.0.ino` + 58 `.h` and `.cpp` files, one sketch folder (the folder and the `.ino` must share a name) |
 | `sdcard/` | The web pages and styles to copy to the SD card |
 | `tests/` | The test harness, `run_all.sh` (needs g++, node and ArduinoJson 7.4.3, the firmware's own version, since 2026-12-16) and `test_results.txt` (the last full run) |
-| `builds/` | The ready-to-flash `.bin` files and `sdcard_ready/` (the card contents, with a `config.json` holding placeholder Wi-Fi details) |
+| `builds/` | The ready-to-flash `.bin` files and `sdcard_ready/` (the card contents, with a `config.json` holding placeholder Wi-Fi details, and `profiles/` with three starter profiles) |
 | `docs/` | Printable beep cheat sheet and machine test checklist |
 
 ### Firmware files
@@ -49,6 +50,7 @@ DECISIONS.md, 7 and 8 TESTING.md, and 10 TODO.md. Nothing was dropped.
 | The machine | `temperature`, `pressure`, `pump`, `valve` | Heater and PID, pressure sensor, pump dimmer, release valve relay |
 | Weighing | `load_cell`, `ble_scale`, `scale` | The two scales, and the rules for trusting them |
 | Predicted weight | `predict`; `flow_lab` | The weight in the cup worked out from the pump (2026-12-11). Its calibration: the pump test, learning (every shot logged, the numbers refitted after each cup weight) and `/predict.json` |
+| Checks | `opv_check`; `install_test` | The pressure sensor against the OPV. The test for a newly built machine: pressure, valve, heater (V2.3.13) |
 | The shot | `shot`, `control`, `machine_status` | Pre-infusion, bloom, extraction, weight stop. Commands from the buttons. One snapshot of the whole machine |
 | Network | `network`, `web_server`, `web_api`, `web_files` | Wi-Fi and updates, the standard interface (also used by the touchscreen), files |
 

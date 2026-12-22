@@ -8,7 +8,8 @@
 //    POST /api/adjust        {"parameter":"preinfusionS","delta":1}
 //    POST /api/command       {"command":"tare"}   (steamOn, steamOff, tare, continueShot, flushOn, flushOff,
 //                                                 wifiUseHome, wifiStayOwn,
-//                                                 weightOn, weightOff)
+//                                                 weightOn, weightOff, valveRelayOn, valveRelayOff,
+//                                                 maintenanceContinue, maintenanceCancel)
 //    POST /api/wifi          {"ssid":"MyNet","password":"..."}  new Wi-Fi details: saved, then tried at once (V2.2.1)
 //    GET  /api/config        the saved settings
 //    POST /api/config        save settings (any or all of them)
@@ -17,7 +18,8 @@
 //    POST /api/calibrate     {"knownWeightG":100}  start load cell calibration
 //    GET  /api/calibration   how that is going
 //    GET  /api/limits        the default, minimum and maximum of every setting (from settings_table.h)
-//    GET  /api/profiles      {"selected":"Bloom 10 to 7","profiles":["Bloom 10 to 7",...]} ("" = Classic)
+//    GET  /api/profiles      {"selected":"Turbo Shot","profiles":["Maintenance","Spring Lever",...],
+//                             "builtIn":["Maintenance"]} ("" = Classic, which is not listed)
 //    GET  /api/profile?name= one profile (layout in profile.h)
 //    POST /api/profile       save a profile (the JSON; its "name" is its file name)
 //    DELETE /api/profile?name=  delete one (Classic is selected if it was in use)

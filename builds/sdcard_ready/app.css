@@ -135,7 +135,7 @@ a.link-btn { text-decoration: none; }
 .spacer { display: none; }
 .nav-tile .nav-what { margin: 18px 0 14px; }
 .cal-tile .info-line { white-space: pre-line; }
-.cal-tile .small:empty { display: none; }
+.cal-tile .pw-row { margin-top: 0; }
 
 /* ---- Profiles ---- */
 .plist { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
@@ -325,7 +325,11 @@ body.wide .spacer { display: block; visibility: hidden; }
 body.wide .nav-tile .nav-what { flex: 1; display: flex; align-items: center; justify-content: center; margin: 0; font-size: 17px; }
 body.wide .nav-tile .big-btn, body.wide .nav-tile .btns2 .btn { min-height: 80px; }
 body.wide .cal-tile { gap: 6px; }
-body.wide .cal-tile .info-line { font-size: 13px; line-height: 18px; }
+body.wide .cal-tile .info-line { font-size: 13px; line-height: 17px; }
+body.wide .cal-tile .pw-row { font-size: 15px; line-height: 1.2; }
+body.wide .nav-tile.two-btn { gap: 10px; }
+body.wide .nav-tile.two-btn .big-btn { min-height: 74px; margin-top: auto; }
+.nav-tile.two-btn .big-btn + .big-btn { margin-top: 10px; }
 body.wide .cal-tile .btns2 { margin-top: auto; grid-template-columns: 90px 1fr; gap: 8px; }
 body.wide .cal-tile .btn { min-height: 52px; font-size: 16px; }
 body.wide .tile { display: flex; flex-direction: column; padding: 12px 14px; }

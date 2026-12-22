@@ -76,6 +76,8 @@ const discreet = (() => {
       // learning (machine V2.3.12): on, shots with a cup weight, and the scale's report after a shot
       learning: !!pa.learning, learnShots: pa.shots || 0, learnNeed: pa.need || 5, learnDone: pa.done !== false,
       predictOn: !!set.predictOn,
+      valveRelay: set.valveRelay !== false,   // the 3-way valve relay is fitted (V2.4.0; older machines do not say)
+      maintAsk: !!j.maintenanceAsk,           // a shot in Maintenance waits for an answer
       report: { pending: !!(pa.report && pa.report.pending), cupG: (pa.report && pa.report.cupG) || 0,
                 predictedG: (pa.report && pa.report.predictedG) || 0, by: (pa.report && pa.report.by) || 'scale' },
       brewOn, scaleWaiting: !!j.scaleWaiting, flushMode: !!j.flushMode,
@@ -83,7 +85,7 @@ const discreet = (() => {
       profileTargetBar: prof.targetBar || 0, firmware: j.firmware || '', memory: j.memory || null,
       lastRestart: j.lastRestart || '',   // why the machine last restarted (V2.3.12)
     };
-    d.scaleHold = brewOn && j.shotState === 'hold';
+    d.scaleHold = brewOn && j.shotState === 'hold' && !d.maintAsk;
     d.weightStopOff = brewOn && !d.scaleHold && d.source > 0 && j.scaleTrust === 'ignored';
     if (d.profileName) d.targetWeight = prof.stopAtWeightG || 0;   // a profile's own stop weight
     return d;
@@ -91,6 +93,7 @@ const discreet = (() => {
 
   // the label at the top right of the weight card
   function weightLabel(d) {
+    if (d.maintAsk) return { text: 'PUMP WAITING', colour: 'amber' };
     if (!d.weightOn) return { text: 'WEIGHT OFF', colour: 'dim' };   // switched off on the weight tile
     if (d.scaleWaiting) return { text: 'SCALE PROBLEM', colour: 'red' };
     if (d.scaleHold) return { text: 'ZEROING SCALE...', colour: 'amber' };
@@ -190,14 +193,15 @@ const discreet = (() => {
   const step = (name, bar, s, ramp, untilBar, untilG, off) =>
     ({ name, pressureBar: bar, seconds: s, ramp, untilPressureBar: untilBar, untilWeightG: untilG, pumpOff: off });
 
+  // All at 90 C, a good middle ground (Skorch, V2.4.0): about 93 for light roasts, 88 for dark.
   function template(which) {
     switch (which) {
-      case 0: return { name: 'Blooming', temperatureC: 93, stopAtWeightG: 36, rampDown: true,
+      case 0: return { name: 'Blooming', temperatureC: 90, stopAtWeightG: 36, rampDown: true,
         steps: [step('Pre-infusion', 3, 8, false, 3, 0, false), step('Bloom', 0, 5, false, 0, 0, true), step('', 10, 5, true, 0, 0, false), step('', 7, 5, true, 0, 0, false)] };
-      case 1: return { name: 'Lever', temperatureC: 92, stopAtWeightG: 36, rampDown: false,
+      case 1: return { name: 'Lever', temperatureC: 90, stopAtWeightG: 36, rampDown: false,
         steps: [step('Pre-infusion', 3, 8, false, 3, 0, false), step('Peak', 9, 6, true, 0, 0, false), step('Decline', 6, 25, true, 0, 0, false)] };
-      case 2: return { name: 'Turbo', temperatureC: 94, stopAtWeightG: 45, rampDown: false, steps: [step('', 6, 30, false, 0, 0, false)] };
-      default: return { name: 'Simple', temperatureC: 93, stopAtWeightG: 36, rampDown: false,
+      case 2: return { name: 'Turbo', temperatureC: 90, stopAtWeightG: 45, rampDown: false, steps: [step('', 6, 30, false, 0, 0, false)] };
+      default: return { name: 'Simple', temperatureC: 90, stopAtWeightG: 36, rampDown: false,
         steps: [step('Pre-infusion', 3, 8, false, 0, 0, false), step('', 9, 30, false, 0, 0, false)] };
     }
   }
@@ -218,6 +222,10 @@ const discreet = (() => {
         break;
     }
   }
+
+  // The Profiles page's order (Skorch, V2.4.0): Maintenance, Classic (""), then the card's own, as the
+  // machine lists them (alphabetical). An older machine has no built-in list: Classic first.
+  const profileOrder = (names, builtIn) => names.filter((n) => builtIn.includes(n)).concat([''], names.filter((n) => !builtIn.includes(n)));
 
   // a name already on the card? (the SD card ignores capitals: "Test" and "test" are one file)
   const nameTaken = (names, name) => names.some((n) => n.toLowerCase() === name.toLowerCase());
@@ -240,7 +248,7 @@ const discreet = (() => {
   }
 
   const logic = { limits, applyLimits, readStatus, weightLabel, infoLines, versionLine, timerText, tempColour, profileFromJson,
-                  profileToJson, stepText, profileSummary, template, stepChange, nameTaken, cleanName, trim, clamp, layoutFor,
+                  profileToJson, stepText, profileSummary, template, stepChange, nameTaken, profileOrder, cleanName, trim, clamp, layoutFor,
                   tempToChart, weightTop };
 
   // ----------------------------------------------------------------- page ----
@@ -506,6 +514,16 @@ const discreet = (() => {
     return api.command(name).catch((e) => showToast('Not done: ' + e.message));
   }
 
+  // ---- a shot in Maintenance (Skorch, V2.4.0): the water is about 30 C, so the pump waits for an answer ----
+  let maintSentAt = 0;
+  function maintTick() { $('maintOv').classList.toggle('hidden', !(online && d.maintAsk && Date.now() - maintSentAt > 1500)); }
+  function maintAnswer(name, note) {
+    maintSentAt = Date.now();
+    maintTick();
+    command(name);
+    if (note) showToast(note);
+  }
+
   // a short note from the page itself (uses the alerts' message style)
   let toastTimer = null;
   function showToast(text) {
@@ -595,7 +613,7 @@ const discreet = (() => {
   const cfg = { loaded: false, dirty: false, v: {}, saveStage: 0, saveStageAt: 0, saving: false };
   const fieldTiles = {};
   const saveCards = [];
-  let graphTile = null, pidSwitch = null, learnSwitch = null, predictSwitch = null, learnLine = null, calStatusEl = null;
+  let graphTile = null, pidSwitch = null, learnSwitch = null, predictSwitch = null, learnLine = null, calStatusEl = null, calInfoEl = null, relaySwitch = null;
 
   function fieldStep(key, dir) {
     if (!cfg.loaded) return;
@@ -648,9 +666,10 @@ const discreet = (() => {
     if (href) b.href = href; else { b.type = 'button'; b.dataset.go = go; }
     return c;
   }
-  function backTile(grid) {
-    const c = el('div', 'card tile nav-tile', grid);
-    el('div', 'ctitle', c, 'BACK');
+  function backTile(grid, install) {
+    const c = el('div', 'card tile nav-tile' + (install ? ' two-btn' : ''), grid);
+    el('div', 'ctitle', c, install ? 'NEW MACHINE / BACK' : 'BACK');
+    if (install) { const a = el('a', 'btn blue big-btn link-btn', c, 'NEW INSTALL'); a.href = '/install.html'; }
     const b = el('button', 'btn big-btn', c, '‹  TUNING'); b.type = 'button'; b.dataset.go = 'tuning';
   }
   function spacer(grid) { el('div', 'tile spacer', grid); }     // an empty slot in the screen's layout
@@ -665,18 +684,41 @@ const discreet = (() => {
     return sw;
   }
 
+  // a line of text with a small switch at its right
+  function switchRow(card, text) {
+    const r = el('label', 'pw-row', card);
+    el('span', '', r, text);
+    const lab = el('span', 'switch sm', r);
+    const sw = el('input', '', lab); sw.type = 'checkbox';
+    el('span', '', lab);
+    return sw;
+  }
+
+  // The 3-way valve relay is fitted, or not: sent at once, not with SAVE. Without it the machine keeps
+  // predicted weight off and refuses the OPV test.
+  const NEEDS_RELAY = 'This needs the 3-way valve relay. If yours is fitted, switch it on in the 3-WAY VALVE tile';
+  let relaySentAt = 0;
+  async function setRelay() {
+    const want = relaySwitch.checked;
+    if (!d || d.brewOn) { relaySwitch.checked = !want; showToast('Not while the brew switch is on'); return; }
+    relaySentAt = Date.now();
+    if (!want && cfg.v.predictOn) { cfg.v.predictOn = false; refreshFields(); showToast('Predicted weight is off too: it needs the relay'); }
+    await command(want ? 'valveRelayOn' : 'valveRelayOff');
+  }
+  function refreshRelay() { if (relaySwitch && d && Date.now() - relaySentAt > 1500) relaySwitch.checked = d.valveRelay; }
+
   // TUNING:    Brew temp - Steam temp - Brew weight    - Save
   //            PID >     - ADVANCED > - Wi-Fi + files  - Dark mode
   // PID:       Kp        - Ki         - Kd             - Save
   //            PID only  -            -                - BACK
   // ADVANCED:  Temp offset - Weight offset - Graph time - Save
-  //            Scale       - OPV           - Predicted weight - BACK
+  //            Valve, scale - OPV          - Predicted weight - NEW INSTALL, BACK
   function buildDefaults() {
     const tg = $('tunGrid'), pg = $('pidGrid'), ag = $('advGrid');
     ['brewTempC', 'steamTempC', 'targetWeightG'].forEach((k) => { fieldTiles[k] = dialTile(tg, FIELDS[k].title, FIELDS[k].colour, (dir) => fieldStep(k, dir), 120); });
     saveCard(tg);
     navTile(tg, 'PID', 'Kp, Ki, Kd and PID only mode', 'PID', 'pid');
-    navTile(tg, 'ADVANCED', 'Offsets, scale, OPV and predicted weight', 'ADVANCED', 'advanced');
+    navTile(tg, 'ADVANCED', 'Offsets, valve, load cell, OPV, predicted weight and new install', 'ADVANCED', 'advanced');
     const wf = el('div', 'card tile nav-tile', tg);
     el('div', 'ctitle', wf, 'WI-FI AND FILES');
     el('div', 'sub center nav-what', wf, 'The machine\'s Wi-Fi, and the files on its SD card');
@@ -707,36 +749,31 @@ const discreet = (() => {
       refreshGraphTile();
     }, 150);
     saveCard(ag);
-    // scale calibration (load cell): tare, put 400 g on, calibrate (the handlers are set in start())
+    // the 3-way valve relay (Skorch, V2.4.0): fitted or not, sent at once. Then the load cell's calibration:
+    // what is happening takes the place of the instructions for a few seconds.
     const cal = el('div', 'card tile stack cal-tile', ag);
-    el('div', 'ctitle', cal, 'SCALE (load cell)');
-    el('div', 'info-line', cal, '1  Empty it: TARE\n2  400 g on it (a mug of water), wait 3 s: CALIBRATE');
-    calStatusEl = el('div', 'small', cal, '');
+    el('div', 'ctitle', cal, '3-WAY VALVE / LOAD CELL');
+    relaySwitch = switchRow(cal, '3-way valve relay fitted');
+    relaySwitch.addEventListener('change', setRelay);
+    calInfoEl = el('div', 'info-line', cal, 'To calibrate the load cell: with nothing on it, tap TARE. Put exactly 400 g on it, wait 3 seconds, then tap CALIBRATE.');
+    calStatusEl = el('div', 'info-line hidden', cal, '');
     const cb = el('div', 'btns2', cal);
     const ct = el('button', 'btn blue', cb, 'TARE'); ct.type = 'button';
     ct.addEventListener('click', () => { command('tare'); calSay('Tared. Now put exactly 400 g on the scale.'); });
     const cg = el('button', 'btn green', cb, 'CALIBRATE'); cg.type = 'button';
     cg.addEventListener('click', calibrate);
-    navTile(ag, 'PRESSURE / OPV', 'Checks the pressure sensor against your OPV, or finds your OPV', 'TEST OPV', null, '/opv.html');
+    navTile(ag, 'PRESSURE / OPV', 'Checks the pressure sensor against your OPV, or finds your OPV', 'TEST OPV', null, '/opv.html')
+      .querySelector('a').addEventListener('click', (e) => { if (d && !d.valveRelay) { e.preventDefault(); showToast(NEEDS_RELAY); } });
     // predicted weight (Skorch, 2026-12-20; learning 2026-12-21): switch it on (off by default: a
     // warning first; SAVE also switches learning on the first time), learning (every shot logged,
     // switched at once; the first 5 shots keep it on), and CALIBRATE (calibrate.html).
     const bw = el('div', 'card tile pw-tile', ag);
     el('div', 'ctitle', bw, 'PREDICTED WEIGHT');
-    const row = (text) => {
-      const r = el('label', 'pw-row', bw);
-      el('span', '', r, text);
-      const lab = el('span', 'switch sm', r);
-      const sw = el('input', '', lab); sw.type = 'checkbox';
-      el('span', '', lab);
-      return { r, sw };
-    };
-    const on = row('Use predicted weight');
-    predictSwitch = on.sw;
-    const lr = row('Learning (log every shot)');
-    learnSwitch = lr.sw;
+    predictSwitch = switchRow(bw, 'Use predicted weight');
+    learnSwitch = switchRow(bw, 'Learning (log every shot)');
     predictSwitch.addEventListener('change', () => {
       if (!cfg.loaded) { predictSwitch.checked = !!cfg.v.predictOn; return; }
+      if (predictSwitch.checked && !d.valveRelay) { predictSwitch.checked = false; showToast(NEEDS_RELAY); return; }
       cfg.v.predictOn = predictSwitch.checked;
       if (cfg.v.predictOn) $('predictOv').classList.remove('hidden');   // SAVE switches learning on the first time
       markDirty(); refreshFields();
@@ -750,7 +787,7 @@ const discreet = (() => {
     });
     learnLine = el('div', 'sub small center', bw, '');
     const bc = el('a', 'btn link-btn pw-cal', bw, 'CALIBRATE'); bc.href = '/calibrate.html';
-    backTile(ag);
+    backTile(ag, true);
     refreshGraphTile();
     refreshFields();
   }
@@ -818,7 +855,15 @@ const discreet = (() => {
 
   // ---- scale calibration (load cell): tare, put 400 g on, calibrate ----
   const CAL_WEIGHT_G = 400;
-  function calSay(text, colour) { setText(calStatusEl, text); calStatusEl.style.color = colour ? css(colour) : ''; }
+  let calTimer = null;
+  function calSay(text, colour) {
+    setText(calStatusEl, text);
+    calStatusEl.style.color = colour ? css(colour) : '';
+    calStatusEl.classList.remove('hidden');
+    calInfoEl.classList.add('hidden');
+    clearTimeout(calTimer);                                // the instructions come back after a while
+    calTimer = setTimeout(() => { calStatusEl.classList.add('hidden'); calInfoEl.classList.remove('hidden'); }, 16000);
+  }
   async function calibrate() {
     calSay('Calibrating... keep the scale still');
     try { await api.calibrate(CAL_WEIGHT_G); } catch (e) { calSay('Not calibrated: ' + e.message, 'red'); return; }
@@ -836,7 +881,7 @@ const discreet = (() => {
   }
 
   // ========================================================== Profiles page ====
-  const prof = { names: [], selected: '', sel: '', selSet: false, detail: null, busy: false, deleteArmed: false, deleteTimer: null };
+  const prof = { builtIn: [], order: [''], names: [], selected: '', sel: '', selSet: false, detail: null, busy: false, deleteArmed: false, deleteTimer: null };
   let edit = null, editIsNew = false, editOrigName = '', stepSel = -1;
 
   async function profilesOnShow() {
@@ -846,6 +891,8 @@ const discreet = (() => {
     try {
       const l = await api.profiles();
       prof.names = l.profiles || [];
+      prof.builtIn = l.builtIn || [];
+      prof.order = profileOrder(prof.names, prof.builtIn);
       prof.selected = l.selected || '';
       if (!prof.selSet) { prof.selSet = true; prof.sel = prof.selected; }
       if (prof.sel && !prof.names.includes(prof.sel)) prof.sel = '';
@@ -864,15 +911,14 @@ const discreet = (() => {
       if (name === prof.selected) el('div', 'tag', r, 'IN USE');
       r.addEventListener('click', () => choose(name, true));
     };
-    row('Classic', 'Controls page settings', '');
-    prof.names.forEach((n) => row(n, '', n));
+    prof.order.forEach((n) => row(n || 'Classic', !n ? 'Controls page settings' : prof.builtIn.includes(n) ? '30 °C, for working on the machine' : '', n));
   }
 
   async function choose(name, scroll) {
     prof.sel = name;
     prof.detail = null;
     disarmDelete();
-    document.querySelectorAll('#plist .prow').forEach((r, i) => r.classList.toggle('chosen', (i === 0 ? '' : prof.names[i - 1]) === name));
+    document.querySelectorAll('#plist .prow').forEach((r, i) => r.classList.toggle('chosen', prof.order[i] === name));
     showDetail();
     if (scroll) $('pDetail').scrollIntoView({ behavior: 'smooth', block: 'start' });
     if (!name) return;
@@ -888,7 +934,9 @@ const discreet = (() => {
     const use = $('pUse');
     use.textContent = inUse ? 'IN USE' : 'USE THIS';
     use.className = 'btn ' + (inUse ? 'off' : 'green');
-    ['pEdit', 'pCopy', 'pDelete'].forEach((id) => $(id).classList.toggle('hidden', classic));
+    const fixed = classic || prof.builtIn.includes(prof.sel);              // built in: it can be copied, not changed
+    $('pCopy').classList.toggle('hidden', classic);
+    ['pEdit', 'pDelete'].forEach((id) => $(id).classList.toggle('hidden', fixed));
     $('pDelete').textContent = 'DELETE';
     const list = $('pSteps');
     list.textContent = '';
@@ -1195,6 +1243,8 @@ const discreet = (() => {
     updateBrew(shotActive);
     updateTune();
     refreshLearn();
+    refreshRelay();
+    maintTick();
     updateControls();
     if (shotActive && !wasShot) clearShotLines();          // brew switch on: empty pressure and weight lines
     wasShot = shotActive;
@@ -1229,6 +1279,8 @@ const discreet = (() => {
     });
     $('btnFlush').addEventListener('click', () => flushSet(true));
     $('weightToggle').addEventListener('click', () => { if (!d.brewOn) command(d.weightOn ? 'weightOff' : 'weightOn'); });
+    $('maintCancel').addEventListener('click', () => maintAnswer('maintenanceCancel', 'Shot cancelled. Turn the brew switch off'));
+    $('maintGo').addEventListener('click', () => maintAnswer('maintenanceContinue'));
     $('flushStop').addEventListener('click', () => flushSet(false));
     $('tuneMinus').addEventListener('click', () => tuneStep(-1));
     $('tunePlus').addEventListener('click', () => tuneStep(1));

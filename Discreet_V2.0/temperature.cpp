@@ -24,6 +24,7 @@ double s_steamTarget = 0;
 PID    s_pid(&s_input, &s_output, &s_target, 48.0, 8.0, 50.0, DIRECT);   // real tunings are set in begin()
 
 bool     s_steamMode = false;
+bool     s_testing = false;         // the new install test has set the target
 bool     s_steamReady = false;      // the temperature has reached the steam target
 bool     s_heaterOn = false;
 uint32_t s_lastPidMs = 0;
@@ -57,8 +58,8 @@ void applySettings(bool resetTarget) {
   s_pid.SetTunings(s.pidKp, s.pidKi, s.pidKd);
   s_steamTarget = s.steamTempC + s.tempOffsetC;
   if (resetTarget) {
-    s_target = brewDefaultC() + s.tempOffsetC;
-    s_brewTarget = s_target;
+    s_brewTarget = brewDefaultC() + s.tempOffsetC;
+    if (!s_testing) s_target = s_brewTarget;
     s_steamMode = false;
   }
   s_lastSaveCount = settings::saveCount();
@@ -139,6 +140,7 @@ void begin() {
   s_output = 0;
   s_heaterOn = false;
   s_steamReady = false;
+  s_testing = false;
   s_lastPidMs = 0;
   s_invalidReads = 0;
   s_validSinceMs = 0;
@@ -170,6 +172,7 @@ bool   lockedOut() {
 }
 
 void adjustBrewTarget(int deltaC) {
+  if (s_testing) return;
   if (s_steamMode) return;   // ignored while steaming (decided 2026-12-03; the prototype dropped the target into the brew range)
   // Same as the prototype: the target moves within 10..96 (as displayed), and
   // "Brew" will return to wherever it was left.
@@ -180,13 +183,26 @@ void adjustBrewTarget(int deltaC) {
 }
 
 void steam(bool on) {
+  if (s_testing) return;
   s_target = on ? s_steamTarget : s_brewTarget;
   s_steamMode = on;
 }
 
 void useBrewDefault() {
   s_brewTarget = brewDefaultC() + settings::active().tempOffsetC;
-  if (!s_steamMode) s_target = s_brewTarget;
+  if (!s_steamMode && !s_testing) s_target = s_brewTarget;
+}
+
+void setTestTarget(double displayC) {
+  s_testing = true;
+  s_steamMode = false;
+  s_target = displayC + offsetC();
+}
+
+void clearTestTarget() {
+  if (!s_testing) return;
+  s_testing = false;
+  s_target = s_brewTarget;
 }
 
 }  // namespace temperature

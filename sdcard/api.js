@@ -35,6 +35,8 @@ const api = (() => {
     learn: (on) => request('POST', '/api/flowtest', { action: 'log', on: !!on }),   // learning on or off (V2.3.12)
     calibrate: (knownWeightG) => request('POST', '/api/calibrate', { knownWeightG }),
     calibration: () => request('GET', '/api/calibration'),
+    installTest: (from) => request('GET', '/api/installtest?from=' + from),              // the new install test (V2.4.0)
+    installTestDo: (action) => request('POST', '/api/installtest', { action }),
     alerts: () => request('GET', '/api/alerts'),
     files: () => request('GET', '/api/files'),
     deleteFile: (name) => request('DELETE', '/api/files?name=' + encodeURIComponent(name)),

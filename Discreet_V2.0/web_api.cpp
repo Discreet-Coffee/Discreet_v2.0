@@ -3,6 +3,10 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <math.h>
+#include <strings.h>
+
+#include <algorithm>
+#include <vector>
 
 #include "config.h"
 #include "control.h"
@@ -259,16 +263,21 @@ char s_profileText[config::kProfileJsonBytes];
 profile::Profile s_profileRead;
 
 void collectProfileName(const char* name, size_t, void* context) {
-  // Copied explicitly: the name buffer is reused for the next file. (ArduinoJson 7 on the
-  // device and in the tests copies a const char* anyway; version 6 would only keep the pointer.)
-  static_cast<JsonArray*>(context)->add(String(name));
+  static_cast<std::vector<String>*>(context)->push_back(String(name));   // copied: the name buffer is reused
 }
 
+// Maintenance first, then the card's profiles in alphabetical order (Skorch, V2.4.0). Classic is not
+// in the list: the screen and the web page show it after the built-in ones ("builtIn").
 void handleProfileList(WebServer& server) {
+  std::vector<String> found;
+  profile::forEach(collectProfileName, &found);
+  std::sort(found.begin(), found.end(), [](const String& a, const String& b) { return strcasecmp(a.c_str(), b.c_str()) < 0; });
   JsonDocument doc;
   doc["selected"] = profile::activeName();
   JsonArray names = doc["profiles"].to<JsonArray>();
-  profile::forEach(collectProfileName, &names);
+  names.add(config::kMaintenanceName);
+  for (const String& n : found) names.add(n);
+  doc["builtIn"].to<JsonArray>().add(config::kMaintenanceName);
   sendJson(server, 200, doc);
 }
 
@@ -304,6 +313,7 @@ void handleProfileSave(WebServer& server) {
 void handleProfileDelete(WebServer& server) {
   if (shotRunning(server)) return;
   const String name = server.arg("name");
+  if (profile::isMaintenance(name.c_str())) { sendError(server, 400, "Maintenance is built in and cannot be deleted"); return; }
   const bool wasActive = (name == profile::activeName());
   if (!profile::remove(name.c_str())) { sendError(server, 404, "no such profile on the card"); return; }
   if (wasActive) temperature::useBrewDefault();     // back to Classic's temperature
@@ -315,9 +325,12 @@ void handleProfileSelect(WebServer& server) {
   JsonDocument doc;
   if (!readBody(server, doc)) return;
   if (!doc["name"].is<const char*>()) { sendError(server, 400, "name must be text (\"\" = Classic)"); return; }
-  const char* why = profile::select(doc["name"].as<const char*>());
+  const char* name = doc["name"].as<const char*>();
+  const char* why = profile::select(name);
+  // In use even if the choice could not be saved (a dead card): its temperature too, or the machine
+  // would stay at Maintenance's 30 C.
+  if (strcasecmp(name, profile::activeName()) == 0) temperature::useBrewDefault();
   if (why != nullptr) { sendError(server, 404, why); return; }
-  temperature::useBrewDefault();
   sendOk(server);
 }
 
@@ -344,6 +357,7 @@ String statusJson() {
   doc["scaleCheck"]    = scale::checkNote();
   doc["scaleWaiting"]  = scale::waitingForContinue();   // E10: the pump waits for "continueShot"
   doc["flushMode"]     = shot::flushMode();
+  doc["maintenanceAsk"] = shot::maintenanceAsk();       // a shot in Maintenance waits for an answer (V2.4.0)
   doc["weightG"]       = s.weightG;
   doc["weightOn"]      = s.settings.weightOn;        // the weight tile's switch (2026-12-11)
   doc["predictedG"]    = s.predictedG;               // predicted weight (predict.h), whatever the source
@@ -381,6 +395,7 @@ String statusJson() {
   set["predictOn"]      = s.settings.predictOn;
   set["logShots"]       = s.settings.logShots;
   set["predictLearned"] = s.settings.predictLearned;
+  set["valveRelay"]     = s.settings.valveRelay;
 
   JsonObject live = doc["live"].to<JsonObject>();
   live["preinfusionS"]           = s.live.preinfusionS;

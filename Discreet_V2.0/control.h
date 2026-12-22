@@ -35,6 +35,10 @@ enum class Command : uint8_t {
   kWifiStayOwn,    // no, stay on its own network
   kWeightOn,       // weighing on: scale, or predicted weight (the weight tile switch, 2026-12-11). Saved.
   kWeightOff,      // weighing off: no zeroing and no weight stop. Ignored while the brew switch is on
+  kValveRelayOn,   // the 3-way valve relay is fitted (V2.4.0). Saved. Ignored while the brew switch is on
+  kValveRelayOff,  // it is not: never driven, and predicted weight goes off
+  kMaintenanceContinue,   // a shot in Maintenance: carry on (shot.h)
+  kMaintenanceCancel,
 };
 
 void adjust(Parameter parameter, int delta);

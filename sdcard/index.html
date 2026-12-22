@@ -242,6 +242,17 @@
     </div>
   </div>
 
+  <!-- a shot in Maintenance (V2.4.0): the pump waits for an answer -->
+  <div class="overlay hidden" id="maintOv">
+    <div class="sheet stack">
+      <div class="ctitle" style="color:var(--amber)">MAINTENANCE MODE</div>
+      <div>The water is only about 30 &deg;C, and the pump is waiting.</div>
+      <div class="sub">Making coffee? Cancel, turn the brew switch off, and choose another profile.</div>
+      <button class="btn red big-btn" id="maintCancel" type="button">CANCEL SHOT</button>
+      <button class="btn" id="maintGo" type="button">CONTINUE ANYWAY</button>
+    </div>
+  </div>
+
   <!-- flush mode -->
   <div class="flush hidden" id="flushOv">
     <h1>FLUSH MODE ON</h1>

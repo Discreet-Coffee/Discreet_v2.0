@@ -140,6 +140,44 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     check(nodes.saveMessage.textContent === 'Configuration saved.', 'saved message');
     calls.length = 0; await nodes.calibrateButton.l.click(); await new Promise((r) => setTimeout(r, 20));
     check(calls[0].path === '/api/calibrate' && calls[0].body.knownWeightG === 100 && /Calibrated and saved/.test(nodes.calibrationMessage.textContent), 'calibration starts and reports the result'); }
+  // ---- Maintenance, the profile order and the starter profiles (V2.4.0) ----
+  { const ctx = { console, setTimeout: () => 0 }; vm.createContext(ctx); vm.runInContext(fs.readFileSync(W + 'app.js', 'utf8') + ';this.L = discreet.logic;', ctx); const L = ctx.L;
+    check(L.profileOrder(['Maintenance', 'Blooming Espresso', 'Turbo Shot'], ['Maintenance']).join('|') === 'Maintenance||Blooming Espresso|Turbo Shot', 'the list: Maintenance, Classic, then the card\'s own');
+    check(L.profileOrder(['Lever'], []).join('|') === '|Lever', 'an older machine: Classic first');
+    const st = L.readStatus(Object.assign({}, status, { brewSwitchOn: true, shotState: 'hold', maintenanceAsk: true }));
+    check(st.maintAsk && !st.scaleHold && L.weightLabel(st).text === 'PUMP WAITING', 'a shot in Maintenance: waiting, not zeroing the scale');
+    check(L.readStatus({ settings: {} }).valveRelay === true && L.readStatus({ settings: { valveRelay: false } }).valveRelay === false, 'the relay setting; an older machine counts as fitted');
+    [0, 1, 2, 3].forEach((i) => check(L.template(i).temperatureC === 90, 'template ' + i + ' is at 90 C'));
+    const files = fs.readdirSync(W + 'profiles').sort();
+    check(files.join('|') === 'Blooming Espresso.json|Spring Lever.json|Turbo Shot.json', 'the three starter profiles: ' + files.join(', '));
+    files.forEach((f) => { const p = JSON.parse(fs.readFileSync(W + 'profiles/' + f, 'utf8')); check(p.name + '.json' === f && p.temperatureC === 90 && L.profileFromJson(p).steps.length === p.steps.length, f + ': 90 C, named after its file'); });
+    const tpl = JSON.parse(fs.readFileSync(W + 'config.json', 'utf8')); check(tpl.profile === 'Maintenance' && tpl.valveRelay === false && tpl.brewTempC === 90 && tpl.wifiSsid === '', 'the card\'s settings template starts in Maintenance'); }
+  // ---- the new install test page (install_page.js, V2.4.0) ----
+  { const html = fs.readFileSync(W + 'install.html', 'utf8');
+    const ids = [...new Set([...fs.readFileSync(W + 'install_page.js', 'utf8').matchAll(/(?:\$|show)\('(\w+)'/g)].map((m) => m[1]))];
+    ids.forEach((id) => check(html.includes('id="' + id + '"'), 'install.html has #' + id));
+    const nodes = {}, g2d = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+    const make = () => { const n = { textContent: '', className: '', width: 560, height: 260, kids: [], style: {}, hid: false, append(...c) { this.kids.push(...c); }, appendChild(c) { this.kids.push(c); }, getContext: () => g2d,
+      classList: { toggle(c, on) { if (c === 'hidden') n.hid = on; } }, addEventListener(t, f) { (this.l = this.l || {})[t] = f; } }; return n; };
+    ids.forEach((id) => { nodes[id] = make(); });
+    const base = { phase: 'idle', running: false, message: '', warning: '', valveRelay: false, brewSwitchOn: false, pressureBar: 0, temperatureC: 25, pumpPower: 0, step: 0, pressure: '', valve: '', heater: '', topBar: 0,
+      bars: [3, 4, 5, 6, 7, 8, 9, 10], temps: [40, 60, 80, 90].map((c) => ({ c, seconds: 0, overC: 0, skipped: false })), graph: 'pressure', rowCount: 0, rows: [] };
+    let now = base, tick = null; const sent = [], froms = [];
+    const answer = (o) => ({ ok: true, status: 200, text: async () => JSON.stringify(o), json: async () => o });
+    const ctx = { console, Date, setInterval: (f) => { tick = f; return 0; }, setTimeout, encodeURIComponent, location: { href: '' }, getComputedStyle: () => ({ getPropertyValue: () => '' }),
+      fetch: async (p, o = {}) => { if (o.method === 'POST') { sent.push([p, JSON.parse(o.body)]); return answer({ ok: true }); } froms.push(p); return answer(now); },
+      document: { getElementById: (id) => nodes[id], createElement: make, documentElement: {} } };
+    const wait = () => new Promise((r) => setTimeout(r, 15)), poll = async (o) => { now = Object.assign({}, base, o); tick(); await wait(); };
+    run(['api.js', 'install_page.js'], ctx); await wait();
+    check(nodes.checks.kids.length === 6, 'install: pressure, valve and four temperatures listed');
+    nodes.start.l.click(); await wait(); check(nodes.relayOv.hid === false && sent.length === 0, 'install: relay off: START asks first'); nodes.relayOn.l.click(); await wait();
+    check(sent.length === 2 && sent[0][1].command === 'valveRelayOn' && sent[1][0] === '/api/installtest' && sent[1][1].action === 'start', 'install: TURN ON switches the relay on, then starts');
+    await poll({ phase: 'climb', running: true, step: 2, message: 'Climbing to 5 bar', rowCount: 2, rows: [[0, 0, 150], [0.25, 0.4, 150]] }); check(nodes.status.textContent === 'Climbing to 5 bar', 'install: the machine\'s message');
+    await poll({ phase: 'climb', running: true, step: 2, message: 'x', rowCount: 3, rows: [[0.5, 0.8, 150]] }); check(froms[froms.length - 1].endsWith('from=2'), 'install: only new rows are asked for');
+    await poll({ phase: 'heat', running: true, graph: 'temperature', rowCount: 1, rows: [] }); await poll({ phase: 'heat', running: true, graph: 'temperature', rowCount: 1, rows: [[0, 25, 40]] }); check(froms[froms.length - 1].endsWith('from=0'), 'install: the temperature graph starts from its first row');
+    await poll({ phase: 'passed', pressure: 'warning', valve: 'ok', heater: 'ok', warning: '9 bar OPV', graph: 'temperature' }); check(nodes.passOv.hid === false && nodes.passTitle.textContent.includes('ONE THING') && nodes.passWarn.textContent === '9 bar OPV', 'install: finished with a warning says so');
+    sent.length = 0; nodes.toClassic.l.click(); await wait(); check(sent[0][0] === '/api/profiles/select' && sent[0][1].name === '' && ctx.location.href === '/', 'install: SWITCH TO CLASSIC');
+    await poll({ phase: 'failed', heater: 'failed', step: 1, message: 'Check your PID values. Ask on the Discord.', graph: 'temperature' }); check(nodes.note.textContent.includes('PID') && nodes.note.kids.length === 1, 'install: a failure shows why, with a link to the Discord'); }
   // ---- predicted weight calibration page (calibrate_page.js, 2026-12-20) ----
   { const html = fs.readFileSync(W + 'calibrate.html', 'utf8');
     const ids = [...fs.readFileSync(W + 'calibrate_page.js', 'utf8').matchAll(/\$\('(\w+)'\)/g)].map((m) => m[1]);

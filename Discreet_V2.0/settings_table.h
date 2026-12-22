@@ -51,6 +51,7 @@ enum class Id : uint8_t {
   kPredictOn,
   kLogShots,
   kPredictLearned,
+  kValveRelay,
   kCount
 };
 
@@ -82,6 +83,7 @@ constexpr Spec kSpecs[] = {
     /* kPredictOn      */ {"predictOn",      nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-20: predicted weight may stop a shot (off: Skorch)
     /* kLogShots       */ {"logShots",       nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-21: log every shot for calibration (stays on: Skorch)
     /* kPredictLearned */ {"predictLearned", nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-21: the first 5 learning shots are done (Skorch): learning may be switched off
+    /* kValveRelay     */ {"valveRelay",     nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW V2.4.0: the 3-way valve relay is fitted (off: Skorch, version 1 boards have none)
 };
 
 constexpr uint8_t kSpecCount = static_cast<uint8_t>(Id::kCount);

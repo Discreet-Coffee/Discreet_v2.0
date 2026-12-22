@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.3.12";
+constexpr const char* kFirmwareVersion = "V2.3.13";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -226,6 +226,11 @@ constexpr uint8_t  kAlertHistoryLength    = 8;      // NEW (2026-12-02)
 //  A profile file is refused if anything in it is outside these limits.
 // ---------------------------------------------------------------------------
 constexpr const char* kProfilesFolder     = "/profiles";
+// Maintenance (Skorch, V2.4.0): built in, like Classic, so it is there with no card and cannot be
+// deleted. New machines start in it. His own profile's numbers: 30 C, 11 bar, no stop weight.
+constexpr const char* kMaintenanceName    = "Maintenance";
+constexpr float    kMaintenanceTempC      = 30.0f;
+constexpr float    kMaintenanceBar        = 11.0f;
 constexpr uint8_t  kProfileMaxSteps       = 20;
 constexpr uint8_t  kProfileStepNameMaxLen = 23;
 constexpr float    kProfileMinBar         = 1.0f;   // a pumping step aims for at least this
@@ -323,6 +328,49 @@ constexpr double   kOpvFindDroppedBar     = 5.0;     // the reading must be unde
 constexpr uint32_t kOpvReactionMs         = 500;     // from water at the pipe to the tap reaching the machine
 constexpr uint32_t kOpvFindPastTopMs      = 6000;    // no WATER tap this long after the sensor tops out: stop (Skorch; the
                                                       // OPV caps the real pressure, as in the flush)
+
+// The new install test (install_test.h, Skorch V2.4.0). Pressure first, with cold water: a blind
+// basket, the pump at a low power, up through the steps. Then the heater, up through its steps.
+constexpr float    kInstallMaxStartC      = 45.0f;   // the boiler must be cooler than this to start
+constexpr uint32_t kInstallArmedMs        = 600000;  // START, then no brew switch for 10 min: forget it
+constexpr double   kInstallBars[]         = {3, 4, 5, 6, 7, 8, 9, 10};
+constexpr uint8_t  kInstallBarCount       = sizeof(kInstallBars) / sizeof(kInstallBars[0]);
+constexpr uint8_t  kInstallPower          = 150;     // the pump power it starts at (Skorch)
+constexpr uint8_t  kInstallPowerStep      = 5;       // a step not reached in kInstallStepMs: this much more...
+constexpr uint8_t  kInstallPowerMax       = 190;     // ...every kInstallBumpMs, up to this. TUNE
+constexpr uint32_t kInstallStepMs         = 10000;   // (Skorch: 10 s)
+constexpr uint32_t kInstallBumpMs         = 3000;    // TUNE
+constexpr uint32_t kInstallGiveUpMs       = 5000;    // at the most power for this long, and still not there: that is its limit
+constexpr uint32_t kInstallHoldMs         = 2000;    // pump off at each step (Skorch: a couple of seconds)
+constexpr double   kInstallLeakBar        = 1.5;     // losing more than this in that time is a leak. TUNE
+constexpr double   kInstallCutBar         = 11.5;    // never past this: the reading is not trusted above it
+constexpr uint32_t kInstallDryMs          = 15000;   // still under kInstallDryBar after this: no water, or no reading
+constexpr double   kInstallDryBar         = 1.0;
+constexpr double   kInstallOpvBar         = 8.0;     // stopped at this or more: most likely a 9 bar OPV
+// The valve relay: click, click, click. Pressure leaves the boiler when the valve opens again into
+// the emptied group, so the reading is taken then (the sensor is on the boiler side).
+constexpr uint32_t kInstallReleaseMs      = 1000;
+constexpr uint32_t kInstallReopenMs       = 1000;
+constexpr uint8_t  kInstallMinClicks      = 3;
+constexpr uint8_t  kInstallMaxClicks      = 6;
+constexpr double   kInstallEmptyBar       = 1.0;     // counts as empty
+// The heater
+constexpr float    kInstallTempsC[]       = {40, 60, 80, 90};
+constexpr uint8_t  kInstallTempCount      = sizeof(kInstallTempsC) / sizeof(kInstallTempsC[0]);
+constexpr uint8_t  kInstallStrictFrom     = 2;       // from this step (80) it must settle. Below, a boiler takes too long to
+                                                      // cool back after a small overshoot, so peaking and falling is enough
+constexpr float    kInstallBandC          = 2.0f;    // settled: within this...
+constexpr uint32_t kInstallSettleMs       = 30000;   // ...for this long
+constexpr float    kInstallMaxOverC       = 10.0f;   // the most overshoot the lower steps may have. TUNE
+constexpr float    kInstallRunawayC       = 20.0f;   // this far past the target: stop at once
+constexpr uint32_t kInstallTempMs         = 900000;  // 15 min for one step, then it cannot hold it. TUNE
+constexpr uint32_t kInstallUnwatchedMs    = 300000;  // no page or screen asking for 5 min while heating: stop
+constexpr uint32_t kInstallBarRowMs       = 250;     // the graph: pressure 4 times a second,
+constexpr uint32_t kInstallTempRowMs      = 10000;   // temperature every 10 s
+constexpr uint16_t kInstallRows           = 400;     // 100 s of pressure, or 66 min of temperature
+static_assert(kInstallBars[kInstallBarCount - 1] < kInstallCutBar, "the top step is under the cut");
+static_assert(static_cast<uint64_t>(kInstallTempMs) * kInstallTempCount / kInstallTempRowMs <= kInstallRows, "every temperature row fits");
+static_assert(kMaintenanceBar <= kProfileMaxBar, "Maintenance is a valid profile");
 
 constexpr uint32_t kShotLogEveryMs        = 200;     // test shots: one line of the log this often
 constexpr uint16_t kShotLogRows           = 460;     // 92 s at 200 ms (the 90 s limit, E8, ends a shot first)

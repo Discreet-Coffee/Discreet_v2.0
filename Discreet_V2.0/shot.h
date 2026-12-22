@@ -65,10 +65,18 @@ struct TestRunner {
   uint32_t (*maxMs)();
   bool (*finished)();
 };
-constexpr uint8_t kMaxTestRunners = 2;
+constexpr uint8_t kMaxTestRunners = 3;
 void addTestRunner(const TestRunner* runner);
 bool testRunning();
 bool otherTestWaiting(const TestRunner* mine);   // another test is armed (only one at a time, review 2026-12-20)
+
+// A shot in Maintenance (profile.h, Skorch V2.4.0): the water is only about 30 C, so the pump waits
+// (state HOLD) and the screen and web page ask. Continue starts the shot as normal. Cancel, or the
+// brew switch going off, ends it: the pump stays off until the switch goes off and on again. Flush
+// mode and the tests do not ask.
+bool maintenanceAsk();
+void continueInMaintenance();
+void cancelInMaintenance();
 
 // The cup question (learning, Skorch 2026-12-21): once the brew switch goes off after a logged
 // shot (LOG SHOTS on) with no scale to weigh it (at least 5 s of pumping), the screen and the web

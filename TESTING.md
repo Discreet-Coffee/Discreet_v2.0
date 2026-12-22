@@ -19,6 +19,7 @@ Run `tests/run_all.sh`. The tests use stand-ins for the Arduino libraries, so th
 | `scale` | Every load cell check and the Bluetooth behaviour, plus calibration |
 | `temperature`, `faults`, `buzzer`, `load_cell`, `control`, `web_files` | The rest of the modules |
 | `whole_firmware_scenario_1` to `_6` | The real `setup()` and `loop()` on fake hardware: normal boot, no card (E5), no Wi-Fi (E4), damaged settings (H5, H6), a whole load cell shot to the weight stop, and E3 |
+| `install_test` | The whole new install test on a simulated machine (added 2026-12-22): a pass with and without the relay, a relay that does nothing, a 9 bar OPV, a tired pump, a leak, a dry pump, every way of stopping, an overshooting boiler, a stuck and a dead heater, a lost thermocouple, bad PID values, nobody watching |
 | `memory_watch` | H7 sounds once when the lowest free memory drops under 20 KB or any task's spare stack under 0.5 KB, never while memory is healthy, and only once per power-on (added 2026-12-04) |
 | `web_page_scripts` | The real page scripts run against the real JSON the firmware produces |
 
@@ -47,8 +48,12 @@ Built with ESP32 core 2.0.17 and the prototype's libraries. V2.1.2: flash 1,208,
 | Audit branch V2.3.0 flashed, web files uploaded | 2026-12-18 | Pass | Over Wi-Fi (machine 192.168.1.22 after a router change). 13 files uploaded with `POST /api/files/upload`, all byte-identical when read back; `themes.html` and `themes_page.js` deleted |
 | Flow test (predicted weight), two sweeps | 2026-12-18 | Pass | 12 powers each, 10 s pumping, 10 s drips, load cell, no portafilter, 30 C. Repeat within a few %. Found: brew switch left on after All done gave E8 at 90 s (fixed in V2.3.1, not yet flashed) |
 
+| V2.3.13 and screen V1.4.14 flashed | 2026-12-22 | Pass | Over Wi-Fi, idle at 30 C. 7 web files byte-identical, relay setting saved, profiles in the new order, no alerts. Lowest free memory 31 KB |
+
 ## Not verified, and where to look first
 
+- **The new install test (V2.3.13) has never run on a real machine.** The pressure steps are close to logged OPV tests (150 power, 0 to 10 bar in about 10 s; pump off, about 0.5 bar lost in 10 s). The heater steps are not based on any log: watch how far it goes past 40 and 60 C and how long it takes to settle, then set `kInstallMaxOverC` and `kInstallTempMs` from `/installtest_temperature.csv`.
+- **The question in Maintenance (V2.3.13)** has only been tested on the PC.
 - **Compiling for the board.** The Bluetooth (NimBLE), update (ArduinoOTA), web server upload and streaming, mDNS and HX711 code was checked only against stand-ins. Expect to fix small compile differences.
 - **Memory.** Task stack sizes are unchanged from the prototype. Since V2.1.1 the status reports the free heap, the lowest it has been, and the spare stack of the main loop and both tasks (shown at the bottom of Defaults and Tuning). First reading, idle with no Bluetooth scale: 71 KB free, lowest 42 KB; spare stack loop 4.8 KB, scale 5.0 KB, load cell 3.2 KB. Still to read after real shots with the Bluetooth scale connected.
 - **Loop speed.** The brew-off debounce counts loop passes. Check the serial line `Loop: N passes/s` (every 10 s) against the prototype. If the new loop is much faster, raise `kBrewSwitchOffPasses`.

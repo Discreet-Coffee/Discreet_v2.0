@@ -65,6 +65,8 @@ bool s_testShot = false;                 // this brew-switch-on is a test run
 uint32_t s_shotNumber = 0;               // counts brew-switch-ons, so a cup weight finds its own shot (flow_lab)
 bool   s_tuneAsk = false;                // predicted weight tuning: ask what the cup weighed
 double s_tuneAskTargetG = 0;
+bool s_maintenanceAsk = false;           // the pump waits: a shot in Maintenance (shot.h)
+bool s_maintenanceGo = false;            // ...and the answer was to carry on (done in update(), with its clock)
 uint32_t s_testMaxMs = 0;                // its time limit (E8), fixed when it starts
 
 bool switchIsOn() { return digitalRead(pins::kDimmerSync) == LOW; }
@@ -100,6 +102,18 @@ void abortShot(FaultCode code, uint32_t nowMs) {
   }
 }
 
+// The scale is chosen and zeroed, or the pump starts.
+void beginPumping(uint32_t nowMs) {
+  scale::startShot(nowMs);
+  if (scale::holding()) {
+    s_state = ShotState::kHold;
+    pump::stop();                                   // pump stays off while the scale is zeroed
+  } else {
+    s_state = ShotState::kPreinfusion;
+    predict::startShot(nowMs);                      // the pump starts now
+  }
+}
+
 void startShot(uint32_t nowMs) {
   s_shotNumber++;
   s_brewOn = true;
@@ -123,6 +137,7 @@ void startShot(uint32_t nowMs) {
   s_profileTargetBar = 0;
   s_stepPumpStarted = false;
 
+  s_maintenanceAsk = s_maintenanceGo = false;
   s_tuneAsk = false;                              // a new shot: the last one is not asked about any more
   s_flushShot = s_flushMode;
   if (s_flushShot) {
@@ -145,16 +160,15 @@ void startShot(uint32_t nowMs) {
     return;
   }
 
-  scale::startShot(nowMs);
-  if (scale::holding()) {
+  if (s_useProfile && profile::isMaintenance(s_shotProfile.name)) {   // ask first (shot.h)
+    s_maintenanceAsk = true;
     s_state = ShotState::kHold;
-    pump::stop();                                   // pump stays off while the scale is zeroed
-  } else {
-    s_state = ShotState::kPreinfusion;
-    predict::startShot(nowMs);                      // the pump starts now
+    pump::stop();
+    faults::goodNews(GoodNews::kMaintenanceAsk);
+    return;
   }
+  beginPumping(nowMs);
 }
-
 
 void endShot() {
   // The cup question (shot.h): a logged shot (learning, LOG SHOTS on) with no scale to weigh it
@@ -190,6 +204,7 @@ void endShot() {
   s_profileTargetBar = 0;
   s_stepPumpStarted = false;
   s_flushShot = false;
+  s_maintenanceAsk = s_maintenanceGo = false;
 }
 
 // A flush: just the pump, until the brew switch goes off or flush mode is stopped.
@@ -370,6 +385,13 @@ void update(uint32_t nowMs) {
     if (!s_aborted) runFlush(nowMs);
   } else if (s_testShot) {
     if (!s_aborted) runTest(nowMs);
+  } else if (s_maintenanceAsk) {
+    // the pump stays off until the question is answered, or the switch goes off (below)
+    if (s_maintenanceGo) {
+      s_maintenanceAsk = s_maintenanceGo = false;
+      s_clockStartMs = nowMs;
+      beginPumping(nowMs);
+    }
   } else if (!s_weightReached && !s_aborted) {
     // The load cell hold has finished: the pump starts and the shot clock starts.
     if (s_state == ShotState::kHold && !scale::holding()) {
@@ -440,6 +462,15 @@ bool flushMode() { return s_flushMode; }
 bool   tuneAskPending() { return s_tuneAsk; }
 double tuneAskTargetG() { return s_tuneAskTargetG; }
 void   clearTuneAsk()   { s_tuneAsk = false; }
+
+bool maintenanceAsk() { return s_maintenanceAsk && !s_maintenanceGo; }
+void continueInMaintenance() { if (s_maintenanceAsk) s_maintenanceGo = true; }
+void cancelInMaintenance() {
+  if (!s_maintenanceAsk) return;
+  s_maintenanceAsk = s_maintenanceGo = false;
+  s_aborted = true;                               // nothing more until the brew switch goes off
+  stopPumpAndEnd(ShotState::kAborted);
+}
 
 void addTestRunner(const TestRunner* runner) {
   if (runner && s_testRunnerCount < kMaxTestRunners) s_testRunners[s_testRunnerCount++] = runner;

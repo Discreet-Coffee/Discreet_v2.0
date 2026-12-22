@@ -28,6 +28,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <strings.h>
 
 #include "config.h"
 #include "types.h"
@@ -65,6 +66,11 @@ size_t toJson(const Profile& p, char* out, size_t outSize);
 // underscores, up to kProfileNameMaxLen characters.
 bool isValidName(const char* name);
 
+// Maintenance (V2.4.0) is built into the firmware, not a file: 30 C, for working on the machine.
+// It cannot be saved over or deleted, and a file of that name on the card is ignored. A shot in it
+// asks first (shot.h). Upper and lower case are the same, as on the card.
+inline bool isMaintenance(const char* name) { return name != nullptr && strcasecmp(name, config::kMaintenanceName) == 0; }
+
 // ---- on the card (main loop only, like all storage) ----
 // Makes the /profiles folder if needed and loads the selected profile. If it is
 // missing or no longer valid, the machine uses Classic (and says why on Serial).
@@ -90,7 +96,7 @@ const char* save(const char* json, size_t length, char* nameOut);
 // Deletes a profile. If it was selected, Classic is selected. False if it did not exist.
 bool remove(const char* name);
 
-// Calls the function once for every profile on the card, with its name (no ".json").
+// Calls the function once for every profile on the card, with its name (no ".json"). Not Maintenance.
 typedef void (*NameCallback)(const char* name, size_t sizeBytes, void* context);
 void forEach(NameCallback callback, void* context);
 

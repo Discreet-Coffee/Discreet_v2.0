@@ -205,5 +205,24 @@ int main() {
     g_switchOn = false; run(200); }
   fakeProfile(nullptr);
 
+  printf("A shot in Maintenance asks first (V2.4.0):\n");
+  { static profile::Profile m; m = profile::Profile(); strcpy(m.name, "Maintenance"); m.temperatureC = 30; m.stepCount = 1; m.steps[0].pressureBar = 9; m.steps[0].seconds = 90;
+    auto begin = [&]() { freshShot(); settings::fakeActive().weightOn = false; fakeProfile(&m); g_switchOn = true; run(100); };
+    begin(); CHECK(shot::maintenanceAsk() && shot::state() == ShotState::kHold && DimHistory::last() == 0, "brew switch on: it asks, with the pump off");
+    run(120000); CHECK(shot::maintenanceAsk() && DimHistory::last() == 0 && !faults::isActive(FaultCode::kMaxShotTime) && !faults::isActive(FaultCode::kNoPressure), "it waits as long as it takes: no pump, no E1, no E8");
+    shot::continueInMaintenance(); run(100); CHECK(!shot::maintenanceAsk() && DimHistory::last() > 0 && shot::shotSeconds() == 0 && shot::usingProfile(), "continue: the pump starts, the shot clock from 0");
+    run(3000); CHECK(shot::shotSeconds() == 3 && !faults::isActive(FaultCode::kMaxShotTime), "and the shot runs as normal"); g_switchOn = false; run(200);
+    begin(); shot::cancelInMaintenance(); run(5000); CHECK(!shot::maintenanceAsk() && DimHistory::last() == 0 && shot::brewSwitchOn(), "cancel: the pump stays off with the brew switch on");
+    shot::continueInMaintenance(); run(100); CHECK(DimHistory::last() == 0, "too late to continue"); g_switchOn = false; run(200); CHECK(shot::state() == ShotState::kIdle, "switch off: idle");
+    g_switchOn = true; run(100); CHECK(shot::maintenanceAsk(), "the next shot asks again"); g_switchOn = false; run(200); CHECK(!shot::maintenanceAsk() && DimHistory::last() == 0, "the brew switch off answers it too");
+    freshShot(); fakeLoadCellValid(false); fakeProfile(&m); shot::setFlushMode(true); g_switchOn = true; run(100); CHECK(!shot::maintenanceAsk() && DimHistory::last() > 0, "flush mode does not ask"); g_switchOn = false; run(200); shot::setFlushMode(false);
+    freshShot(); fakeProfile(&m); g_switchOn = true; run(100); shot::continueInMaintenance(); run(20);
+    CHECK(shot::state() == ShotState::kHold && scale::holding() && DimHistory::last() == 0, "with a scale, continue zeroes it first"); run(2500); CHECK(shot::state() != ShotState::kHold && DimHistory::last() > 0, "then the pump starts"); g_switchOn = false; run(200);
+    strcpy(m.name, "maintenance 2"); begin(); CHECK(!shot::maintenanceAsk() && DimHistory::last() > 0, "another name does not ask"); g_switchOn = false; run(200); fakeProfile(nullptr); fakeLoadCellValid(true); }
+
+  printf("No valve relay fitted (V2.4.0): it is never driven, and the pressure is not blanked:\n");
+  { freshShot(); fakeLoadCellValid(false); valve::setFitted(false); valve::release(); CHECK(!valve::isReleased(), "release does nothing");
+    valve::setFitted(true); valve::release(); CHECK(valve::isReleased(), "fitted: it releases"); valve::setFitted(false); CHECK(!valve::isReleased(), "switched off while released: back to normal"); valve::setFitted(true); fakeLoadCellValid(true); }
+
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All shot checks passed\n", failures); return failures ? 1 : 0;
 }

@@ -1,0 +1,188 @@
+// The new install test (install_test.h, V2.4.0): pressure with cold water, the valve, then the heater.
+#include <Arduino.h>
+#include <ArduinoJson.h>
+#include <PID_v1.h>
+#include <dimmable_light.h>
+#include <max6675.h>
+#include <WebServer.h>
+#include <sys/stat.h>
+#include <math.h>
+#include <string>
+#include <vector>
+#include "config.h"
+#include "faults.h"
+#include "install_test.h"
+#include "pins.h"
+#include "pressure.h"
+#include "profile.h"
+#include "pump.h"
+#include "scale.h"
+#include "settings.h"
+#include "shot.h"
+#include "storage.h"
+#include "temperature.h"
+#include "valve.h"
+void fakeLoadCellSample(float); void fakeLoadCellValid(bool); void fakeLoadCellReset(); void fakeBle(bool, float);
+static int failures = 0;
+#define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s  (line %d)\n", msg, __LINE__); failures++; } } while (0)
+
+// The machine. Pressure is on the boiler side: it climbs while the pump runs against the blind basket, up to
+// the OPV (and up to what that power can push), and leaves only when the valve opens into an emptied group.
+static double g_bar = 0, g_opv = 12, g_leakPerS = 0, g_capPerPower = 0;      // cap: bar per unit of pump power (0 = none)
+static bool g_relayWorks = true, g_groupEmpty = false, g_dry = false;
+// The boiler: the element has some lag, so it overshoots, and it cools slowly.
+static double g_c = 25, g_element = 0, g_heatPerS = 1.0, g_lagS = 4;
+static bool g_ssrStuck = false, g_heaterDead = false, g_noThermo = false;
+static uint32_t g_dt = 1;
+
+static void tick(bool brewOn) {
+  fakeNow() += g_dt; const uint32_t now = fakeNow(); const double dt = g_dt / 1000.0;
+  pinInputs()[pins::kDimmerSync] = brewOn ? ((now % 10 != 9) ? 0 : 1) : 1;
+  const int lv = brewOn ? DimHistory::last() : 0;
+  const bool valveOpen = brewOn && !(valve::isReleased() && g_relayWorks);
+  if (!valveOpen) g_groupEmpty = true;
+  else {
+    if (g_groupEmpty) { g_bar *= 0.25; g_groupEmpty = false; }
+    if (lv > 0 && !g_dry) {
+      double cap = g_opv; if (g_capPerPower > 0 && lv * g_capPerPower < cap) cap = lv * g_capPerPower;
+      if (g_bar < cap) g_bar += (lv - 100) / 50.0 * dt;
+    }
+    g_bar -= g_leakPerS * dt; if (g_bar < 0) g_bar = 0;
+  }
+  analogValues()[pins::kPressureSensor] = (int)((g_bar > 12 ? 12 : g_bar) / 12.0 * 4095);
+  const bool heat = g_ssrStuck || (pinLevels()[pins::kHeaterSsr] == HIGH && !g_heaterDead);
+  g_element += ((heat ? g_heatPerS : 0) - g_element) * dt / g_lagS;
+  g_c += g_element * dt - (g_c - 25) * dt / 2400.0;
+  ThermoFake::value() = g_noThermo ? NAN : g_c + 8;                          // the sensor reads 8 C over (tempOffsetC)
+  valve::setFitted(settings::active().valveRelay);                           // as loop() does
+  if (now % 100 == 0) fakeLoadCellSample(0);
+  scale::update(now); pressure::update(shot::pressureReadable(), now); temperature::update(now); shot::update(now); install_test::update(now);
+}
+static void run(long ms, bool brewOn) { for (long i = 0; i < ms; i += g_dt) tick(brewOn); }
+
+int main() {
+  char tmpl[] = "/tmp/installXXXXXX"; fakeState().root = mkdtemp(tmpl);
+  fakeState().mountOk = true; storage::begin();
+  settings::load(); profile::begin(); valve::begin(); temperature::begin(); pump::begin(); pressure::begin(); shot::begin(); faults::begin();
+  fakeLoadCellReset(); fakeLoadCellValid(false); fakeBle(false, 0); fakeNow() = 500000;
+  PidFake::gain() = 100;            // heater on until about 1.3 C under the target (the stand-in PID has no I or D)
+  WebServer server; install_test::begin(server);
+  auto post = [&](const char* a) { return server.request(HTTP_POST, "/api/installtest", {}, std::string("{\"action\":\"") + a + "\"}").code; };
+  auto get = [&]() { JsonDocument d; deserializeJson(d, server.request(HTTP_GET, "/api/installtest").body); return d; };
+  auto phase = [&]() { return std::string(get()["phase"].as<const char*>()); };
+  auto file = [&](const char* n) { std::string f; FILE* fp = fopen((fakeState().root + n).c_str(), "r"); static char b[65536];
+                                   size_t k = fp ? fread(b, 1, sizeof(b), fp) : 0; if (fp) fclose(fp); f.assign(b, k); return f; };
+  auto cool = [&]() { g_c = 25; g_element = 0; g_bar = 0; g_opv = 12; g_leakPerS = 0; g_capPerPower = 0; g_relayWorks = true; g_dry = false; g_groupEmpty = false;
+                      g_ssrStuck = g_heaterDead = g_noThermo = false; g_dt = 1; faults::begin(); run(1500, false); post("reset"); };
+  auto relay = [&](bool on) { settings::setValveRelay(on); };
+  // The brew switch on until the pump part is over (or ms).
+  struct Trace { std::vector<double> holds; int clicks = 0; int maxPower = 0; double maxBar = 0; bool e2 = false; bool heated = false; };
+  auto pumpPart = [&](long ms) {
+    Trace t; bool wasReleased = false; std::string last;
+    for (long i = 0; i < ms; i++) {
+      tick(true);
+      if (valve::isReleased() && !wasReleased) t.clicks++;
+      wasReleased = valve::isReleased();
+      if (DimHistory::last() > t.maxPower) t.maxPower = DimHistory::last();
+      if (g_bar > t.maxBar) t.maxBar = g_bar;
+      if (faults::isActive(FaultCode::kPressureSensor)) t.e2 = true;
+      if (temperature::targetDisplayC() > 31) t.heated = true;
+      if (i % 20 == 0) { const std::string p = phase(); if (p == "hold" && last != "hold") t.holds.push_back(pressure::bar());
+        last = p; if (p == "switchOff" || p == "failed" || p == "stopped") break; }
+    }
+    return t;
+  };
+  // The brew switch off, and the heater part to its end (watched), in 5 ms steps.
+  auto heatPart = [&](long maxMs) { g_dt = 5; for (long i = 0; i < maxMs; i += 5) { tick(false); if (i % 2000 == 0 && phase() != "heat" && i > 200) break; } g_dt = 1; };
+
+  printf("A new machine starts in Maintenance:\n");
+  CHECK(std::string(profile::activeName()) == "Maintenance" && fabs(temperature::targetDisplayC() - 30) < 0.01, "no settings file: Maintenance, 30 C");
+  CHECK(settings::active().brewTempC == 90 && !settings::active().valveRelay, "Classic is still 90 C, and the relay starts as not fitted");
+
+  printf("Refused:\n");
+  run(300, true); CHECK(post("start") == 409, "not with the brew switch on"); run(300, false);
+  g_c = 60; run(500, false); CHECK(post("start") == 409 && phase() == "idle", "not with a hot boiler"); g_c = 25; g_element = 0; run(500, false);
+  g_noThermo = true; run(2000, false); CHECK(post("start") == 409, "not with no temperature reading"); cool(); run(6000, false);
+  CHECK(post("jump") == 400, "an unknown action");
+
+  printf("Everything right, relay fitted:\n");
+  { cool(); relay(true); profile::select(""); temperature::useBrewDefault();
+    g_c = 25; CHECK(post("start") == 200 && phase() == "armed" && std::string(profile::activeName()) == "Maintenance" && fabs(temperature::targetDisplayC() - 30) < 0.01,
+          "START selects Maintenance, so the boiler is at 30 C from the first moment");
+    CHECK(post("start") == 409, "not twice");
+    run(3000, false); CHECK(DimHistory::last() == 0 && phase() == "armed", "nothing moves before the brew switch");
+    Trace t = pumpPart(200000);
+    CHECK(t.holds.size() == 8, "it holds at 3, 4, 5, 6, 7, 8, 9 and 10 bar");
+    bool near = t.holds.size() == 8; for (size_t i = 0; near && i < 8; i++) near = t.holds[i] >= 3.0 + i - 0.05 && t.holds[i] <= 3.4 + i;
+    CHECK(near, "each hold is at its pressure");
+    CHECK(t.maxPower == 150, "150 was enough, so the power never went up");
+    CHECK(t.maxBar < 11 && !t.e2, "never far past 10 bar, and no E2");
+    CHECK(t.clicks == 3, "three clicks of the valve");
+    CHECK(!t.heated, "the heater stays at 30 C through the whole pressure part");
+    auto d = get(); CHECK(d["pressure"] == "ok" && d["valve"] == "ok" && phase() == "switchOff" && std::string(d["message"].as<const char*>()).find("brew switch off") != std::string::npos,
+          "pressure and valve passed; it asks for the brew switch off");
+    run(5000, true); CHECK(phase() == "switchOff" && DimHistory::last() == 0 && !valve::isReleased(), "it waits, pump off, valve normal");
+    CHECK(temperature::targetDisplayC() < 31, "no heating while the brew switch is on");
+    heatPart(3600000); d = get();
+    CHECK(d["phase"] == "passed" && d["heater"] == "ok" && std::string(d["message"].as<const char*>()) == "All tests passed", "all tests passed");
+    bool all = true; for (int i = 0; i < 4; i++) all = all && d["temps"][i]["seconds"].as<int>() > 0 && !d["temps"][i]["skipped"].as<bool>(); CHECK(all, "all four temperatures were done");
+    CHECK(fabs(temperature::targetDisplayC() - 30) < 0.01 && std::string(profile::activeName()) == "Maintenance", "afterwards back to 30 C, still in Maintenance");
+    CHECK(d["graph"] == "temperature" && d["rowCount"].as<int>() > 10 && d["rows"].size() <= 40, "the temperature graph has rows, 40 at a time at most");
+    const std::string p = file("/installtest_pressure.csv"), h = file("/installtest_temperature.csv");
+    CHECK(p.find("seconds,pressureBar,pumpPower") != std::string::npos && h.find("# 90 C:") != std::string::npos && h.find("passed") != std::string::npos, "both files are on the card");
+    CHECK(post("reset") == 200 && phase() == "idle" && get()["rowCount"] == 0, "reset clears it"); }
+
+  printf("No relay:\n");
+  { cool(); relay(false); CHECK(post("start") == 200, "it can still run");
+    Trace t = pumpPart(200000); auto d = get();
+    CHECK(t.clicks == 0 && d["valve"] == "skipped" && d["pressure"] == "ok" && phase() == "switchOff", "no clicks: the valve is skipped, the rest is the same");
+    run(300, false); CHECK(phase() == "heat", "the brew switch off starts the heater part"); post("stop");
+    CHECK(phase() == "stopped" && fabs(temperature::targetDisplayC() - 30) < 0.01, "STOP while heating: back to 30 C"); }
+
+  printf("A relay that does nothing:\n");
+  { cool(); relay(true); g_relayWorks = false; post("start"); Trace t = pumpPart(200000); auto d = get();
+    CHECK(t.clicks == 6 && d["valve"] == "failed" && phase() == "failed" && !valve::isReleased(), "six clicks, then it fails and says the pressure would not go");
+    run(3000, true); CHECK(DimHistory::last() == 0, "the pump stays off with the brew switch still on"); run(500, false);
+    CHECK(phase() == "failed" && temperature::targetDisplayC() < 31, "and the heater part never starts"); }
+
+  printf("A 9 bar OPV:\n");
+  { cool(); relay(true); g_opv = 9.3; post("start"); Trace t = pumpPart(300000); auto d = get();
+    CHECK(d["pressure"] == "warning" && std::string(d["warning"].as<const char*>()).find("9 bar OPV") != std::string::npos, "it says you probably have a 9 bar OPV");
+    CHECK(t.maxPower == 190 && t.holds.size() == 7, "after trying up to 190 power");
+    CHECK(d["valve"] == "ok" && phase() == "switchOff", "and carries on to the valve");
+    heatPart(3600000); d = get(); CHECK(d["phase"] == "passed" && std::string(d["message"].as<const char*>()).find("something to check") != std::string::npos, "the end says there is something to check"); }
+
+  printf("A tired pump: more power, a little at a time:\n");
+  { cool(); relay(true); g_capPerPower = 0.0605; post("start"); Trace t = pumpPart(300000);      // 150 pushes 9.1 bar, 165 pushes 10
+    CHECK(get()["pressure"] == "ok" && t.maxPower >= 165 && t.maxPower <= 175, "10 bar reached with the power raised in steps of 5"); post("stop"); run(500, false); }
+
+  printf("Not enough pressure:\n");
+  { cool(); relay(true); g_opv = 6.4; post("start"); pumpPart(300000); auto d = get();
+    CHECK(phase() == "failed" && d["pressure"] == "failed" && std::string(d["message"].as<const char*>()).find("6.4 bar") != std::string::npos, "stuck at 6.4 bar: it fails and says so"); run(500, false); }
+  { cool(); g_dry = true; post("start"); pumpPart(100000); CHECK(phase() == "failed" && std::string(get()["message"].as<const char*>()).find("No pressure") != std::string::npos, "a dry pump: No pressure, inside 15 s or so"); run(500, false); }
+  { cool(); g_leakPerS = 0.8; post("start"); pumpPart(200000); CHECK(phase() == "failed" && std::string(get()["message"].as<const char*>()).find("leaking") != std::string::npos, "a leak is found at the first hold"); run(500, false); }
+
+  printf("Stopping the pump part:\n");
+  { cool(); relay(true); post("start"); run(2000, true); CHECK(DimHistory::last() == 150, "climbing"); run(400, false);
+    CHECK(phase() == "stopped" && DimHistory::last() == 0, "the brew switch off too soon stops it, with no heating"); run(3000, false); CHECK(temperature::targetDisplayC() < 31 && phase() == "stopped", "still 30 C"); }
+  { cool(); post("start"); run(4000, true); post("stop"); CHECK(phase() == "stopped" && DimHistory::last() == 0, "STOP: the pump is off at once"); run(3000, true); CHECK(DimHistory::last() == 0, "and stays off"); run(400, false); }
+  { cool(); post("start"); g_dt = 5; run(601000, false); g_dt = 1; CHECK(phase() == "stopped", "no brew switch for 10 minutes: forgotten"); }
+
+  printf("The heater:\n");
+  auto toHeat = [&]() { cool(); relay(false); post("start"); pumpPart(200000); run(300, false); };
+  { toHeat(); CHECK(phase() == "heat" && fabs(temperature::targetDisplayC() - 40) < 0.01, "it starts at 40 C");
+    settings::saveFromJson("{\"brewTempC\":95}", 16); temperature::steam(true); temperature::adjustBrewTarget(5); run(1000, false);
+    CHECK(fabs(temperature::targetDisplayC() - 40) < 0.01 && !temperature::steamMode(), "a save, Steam and the +/- buttons do not move the test's target");
+    profile::select(""); temperature::useBrewDefault(); run(500, false); CHECK(fabs(temperature::targetDisplayC() - 40) < 0.01, "nor does choosing a profile");
+    run(3000, true); CHECK(DimHistory::last() == 0 && phase() == "heat", "the brew switch does nothing while it heats"); run(400, false);
+    post("stop"); CHECK(fabs(temperature::targetDisplayC() - 30) < 0.01 && std::string(profile::activeName()) == "Maintenance", "and after STOP it is 30 C, not Classic's 95"); settings::saveFromJson("{\"brewTempC\":90}", 16); }
+  { toHeat(); g_heatPerS = 1.5; g_lagS = 6; heatPart(3600000); auto d = get(); CHECK(d["phase"] == "passed" && d["temps"][0]["overC"].as<double>() > 2, "a boiler that overshoots 40 C but falls back still passes"); g_heatPerS = 1.0; g_lagS = 4; }
+  { toHeat(); g_ssrStuck = true; heatPart(3600000); CHECK(phase() == "failed" && std::string(get()["message"].as<const char*>()).find("stuck on") != std::string::npos && g_c < 70, "a stuck heater relay is caught 20 C past the target"); }
+  { toHeat(); g_heaterDead = true; heatPart(3600000); CHECK(phase() == "failed" && std::string(get()["message"].as<const char*>()).find("E7") != std::string::npos, "a dead heater: E7"); }
+  { toHeat(); run(3000, false); g_noThermo = true; run(2000, false); CHECK(phase() == "failed" && std::string(get()["message"].as<const char*>()).find("E3") != std::string::npos, "the thermocouple comes off: E3"); }
+  { toHeat(); PidFake::gain() = 6; heatPart(3600000); CHECK(phase() == "failed" && std::string(get()["message"].as<const char*>()).find("PID") != std::string::npos,      // too weak to get there
+          "bad PID values: it says it will not settle and to check them"); PidFake::gain() = 100; }
+  { toHeat(); g_dt = 5; for (long i = 0; i < 301000; i += 5) tick(false); g_dt = 1; CHECK(phase() == "stopped" && temperature::targetDisplayC() < 31, "nobody watching for 5 minutes: stopped, 30 C"); }
+
+  printf(failures ? "%d CHECK(S) FAILED\n" : "All new install test checks passed\n", failures); return failures ? 1 : 0;
+}

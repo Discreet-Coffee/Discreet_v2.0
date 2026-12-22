@@ -120,7 +120,7 @@ int main() {
     CHECK(near(saved().pidKp, before.pidKp) && near(saved().brewTempC, before.brewTempC) && saved().pidOnly == before.pidOnly && std::string(saved().wifiSsid) == before.wifiSsid && near(saved().loadCellFactor, before.loadCellFactor), "round trip"); }
 
   printf("Predicted weight's first learning keeps LOG SHOTS on (Skorch, 2026-12-21):\n");
-  { wipe(); put("/config.json", "{\"pidKp\":50}"); load();
+  { wipe(); put("/config.json", "{\"pidKp\":50,\"valveRelay\":true}"); load();   // it needs the valve relay (V2.4.0)
     const char on[] = "{\"predictOn\":true}";
     saveFromJson(on, strlen(on));
     CHECK(active().predictOn && active().logShots && saved().logShots, "predicted weight on for the first time: learning comes on with it");
@@ -151,6 +151,18 @@ int main() {
     }
     CHECK(defaultsSeen == 0, "never fall back to defaults when a copy existed");
     printf("  cut at %d points, defaults never used, result always the old or the new setting\n", cuts); }
+
+  printf("The 3-way valve relay, and starting in Maintenance (V2.4.0):\n");
+  { wipe(); load(); CHECK(std::string(active().profile) == "Maintenance" && !active().valveRelay && near(active().brewTempC, 90), "no settings: Maintenance, relay not fitted, Classic still 90 C");
+    wipe(); put("/config.json", kLegacyFile); load(); CHECK(active().profile[0] == 0, "an old file with no profile in it: Classic, as before");
+    put("/config.json", "{\"pidKp\":75,\"profile\":\"Turbo Shot\"}"); load(); CHECK(std::string(active().profile) == "Turbo Shot", "a file with one keeps it");
+    wipe(); put("/config.json", "{\"predictOn\":true,\"predictLearned\":true}"); load(); CHECK(active().valveRelay && active().predictOn, "from before V2.4.0 with predicted weight on: the relay must be fitted");
+    wipe(); put("/config.json", "{\"predictOn\":true,\"valveRelay\":false}"); load(); CHECK(!active().valveRelay && !active().predictOn, "no relay: predicted weight stays off");
+    CHECK(setValveRelay(true) && active().valveRelay && !active().predictOn && contains(get("/config.json"), "\"valveRelay\":true"), "switched on: saved at once");
+    const char* j = "{\"predictOn\":true}"; saveFromJson(j, strlen(j)); CHECK(active().predictOn, "now predicted weight can go on");
+    CHECK(setValveRelay(false) && !active().predictOn && !saved().predictOn, "relay off takes predicted weight with it"); saveFromJson(j, strlen(j)); CHECK(!active().predictOn, "and it cannot be switched on without it");
+    std::string longest = "{\"wifiSsid\":\"" + std::string(32, '\"').replace(0, 32, std::string(32, 'W')) + "\",\"wifiPassword\":\"" + std::string(63, 'P') + "\",\"profile\":\"" + std::string(40, 'N') + "\",\"loadCellFactor\":-12345.678,\"pidKi\":123.4567}";
+    CHECK(saveFromJson(longest.c_str(), longest.size()) == SaveResult::kSaved, "the longest settings still fit the file"); }
 
   system(("rm -rf " + fakeState().root).c_str());
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "\nAll settings checks passed\n", failures);

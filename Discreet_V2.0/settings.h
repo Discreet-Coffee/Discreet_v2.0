@@ -97,6 +97,10 @@ bool setLogShots(bool on);
 // The first 5 learning shots are done (flow_lab), saved at once.
 bool setPredictLearned(bool done);
 
+// The 3-way valve relay is fitted, or not (V2.4.0, the switch on the Advanced page). Saved at once.
+// Off also switches predicted weight off: it needs the valve. False if the card could not be written.
+bool setValveRelay(bool fitted);
+
 // The saved settings as JSON text. legacyKeys = true uses the prototype's key
 // names (and leaves out settings the prototype did not have). Returns the
 // length written, or 0 if the buffer is too small.

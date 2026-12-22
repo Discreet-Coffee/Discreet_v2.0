@@ -8,6 +8,7 @@ namespace valve {
 
 namespace {
 bool s_released = false;
+bool s_fitted = true;
 int levelFor(bool released) {
   const bool high = pins::kValveRelayActiveLow ? !released : released;
   return high ? HIGH : LOW;
@@ -21,6 +22,7 @@ void begin() {
 }
 
 void release() {
+  if (!s_fitted) return;
   s_released = true;
   digitalWrite(pins::kValveRelay, levelFor(true));
 }
@@ -31,5 +33,11 @@ void close() {
 }
 
 bool isReleased() { return s_released; }
+
+void setFitted(bool fitted) {
+  if (!fitted && s_released) close();
+  s_fitted = fitted;
+}
+bool fitted() { return s_fitted; }
 
 }  // namespace valve

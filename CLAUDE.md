@@ -21,7 +21,7 @@ A separate **touchscreen** (Waveshare ESP32-S3 7B) talks to this machine over Wi
 
 The libraries are not in this repository, and are not shared as a zip (Skorch can't, 2026-12-10): builders install them manually (versions in README.md).
 
-Module map (details in HANDOVER.md, "Firmware files"): `loop_guard` (heater and pump off if the loop freezes, 2026-12-18), `own_network.h` (what the own network may not see); constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`, `predict` (predicted weight, V2.3.0), `flow_lab` (its calibration: the pump test, test shots, predict.json); `shot`, `profile`, `control`, `machine_status`; `network`, `wifi_mode` (its own Wi-Fi, V2.2.0), `web_server`, `web_api`, `web_files`, `web_reply.h` (the shared JSON reply helpers, 2026-12-22); `memory_watch` (H7).
+Module map (details in HANDOVER.md, "Firmware files"): `loop_guard` (heater and pump off if the loop freezes, 2026-12-18), `own_network.h` (what the own network may not see); constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`, `predict` (predicted weight, V2.3.0), `flow_lab` (its calibration: the pump test, test shots, predict.json); `opv_check`, `install_test` (the test for a new machine, V2.3.13); `shot`, `profile`, `control`, `machine_status`; `network`, `wifi_mode` (its own Wi-Fi, V2.2.0), `web_server`, `web_api`, `web_files`, `web_reply.h` (the shared JSON reply helpers, 2026-12-22); `memory_watch` (H7).
 
 ## Current status (be honest about this)
 
@@ -49,7 +49,7 @@ Needs Linux (or WSL), g++, node, and ArduinoJson 7.4.3, the firmware's own versi
 ARDUINOJSON=/path/to/ArduinoJson/src bash tests/run_all.sh
 ```
 
-Expect `27 suites passed, 0 failed` (`loop_guard` added 2026-12-18, `profiles` added 2026-12-03, `memory_watch` 2026-12-04, `wifi_mode` 2026-12-09, `predicted_weight` and `predict_calibration` (was flow_test_TEMPORARY) 2026-12-11, `opv_check` 2026-12-20). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
+Expect `28 suites passed, 0 failed` (`install_test` added 2026-12-22, `loop_guard` added 2026-12-18, `profiles` added 2026-12-03, `memory_watch` 2026-12-04, `wifi_mode` 2026-12-09, `predicted_weight` and `predict_calibration` (was flow_test_TEMPORARY) 2026-12-11, `opv_check` 2026-12-20). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
 
 ## Branches and commits (Skorch, 2026-12-21)
 
@@ -74,6 +74,9 @@ track a bug down.
 
 ## Quirks that are kept on purpose (do not "fix" without asking)
 
+- The pressure reads 0 whenever the brew switch is off or the valve is released (`shot::pressureReadable`), whatever
+  the boiler holds. The sensor is on the boiler side: pressure only leaves when the valve opens into an emptied
+  group. Never tell anyone a reading of 0 means it is safe to open.
 - (Changed 2026-12-03, Skorch's decisions: brew temperature buttons are ignored while
   steaming, the pump power shown is the real drive, and the screen's Pause button is gone.)
 - The brew switch off detection counts 100 loop passes (plus a 10 ms minimum).
@@ -84,4 +87,4 @@ track a bug down.
 
 Errors: two long beeps, then N short. E1 no pressure, E2 pressure sensor fault, E3 no temperature reading, E4 no Wi-Fi (unused since V2.2.0: own network and H8 instead), E5 no SD card, E6 over-temperature, E7 heater not heating, E8 maximum shot time, E9 update failed, E10 problem with the scale (pump waits; the screen offers Continue). Errors beep once (since 2026-12-03).
 Heads-ups: N short, then one long. H1 Bluetooth scale lost, H2 scale failed the zero check (unused since 2026-12-03), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (V2.1.2, `memory_watch`: once per power-on when the lowest free memory is under 20 KB or any task has under 0.5 KB spare stack; the machine carries on), H8 running its own Wi-Fi "Discreet Coffee" (V2.2.0: couldn't join your Wi-Fi at start-up or lost it for 10 s; no beep when no Wi-Fi is set at all).
-Good news: short beeps only. 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready.
+Good news: short beeps only. 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready, 5 Maintenance: the pump is waiting for an answer (V2.3.13).

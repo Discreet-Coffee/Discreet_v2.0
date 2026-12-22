@@ -785,7 +785,8 @@ void update(uint32_t nowMs) {
   }
   if (!s_logging) {
     // a real shot (not a flush or a flow run) whose pump has started
-    if (settings::active().logShots && brewOn && !shot::testRunning() && !shot::flushMode() && st != ShotState::kHold && st != ShotState::kIdle) {
+    if (settings::active().logShots && brewOn && !shot::testRunning() && !shot::flushMode() && st != ShotState::kHold && st != ShotState::kIdle &&
+        st != ShotState::kAborted) {              // (a shot cancelled in Maintenance never pumped)
       s_logging = true;
       s_logShotNo = shot::shotNumber();
       s_report = false;                            // a new shot: the last report is old

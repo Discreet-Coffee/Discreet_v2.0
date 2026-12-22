@@ -76,5 +76,12 @@ int main() {
   step(10, 100); CHECK(temperature::targetSensorC() == 97 && !temperature::steamMode(), "after a save: target = new brew temp + new offset, steam mode off");
   temperature::steam(true); CHECK(temperature::targetSensorC() == 149, "steam target follows the saved steam temp and offset");
 
+  printf("The new install test's own target (V2.4.0):\n");
+  { const double before = temperature::targetSensorC(); temperature::setTestTarget(40);
+    CHECK(temperature::targetDisplayC() == 40 && !temperature::steamMode(), "its target, and steam mode ends");
+    temperature::steam(true); temperature::adjustBrewTarget(3); temperature::useBrewDefault(); settings::fakeSave(settings::fakeActive()); step(300, 60);
+    CHECK(temperature::targetDisplayC() == 40 && !temperature::steamMode(), "nothing else moves it");
+    temperature::clearTestTarget(); CHECK(temperature::targetSensorC() != before && !temperature::steamMode() && temperature::targetDisplayC() == settings::active().brewTempC, "cleared: the brew target"); }
+
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All temperature checks passed\n", failures); return failures ? 1 : 0;
 }

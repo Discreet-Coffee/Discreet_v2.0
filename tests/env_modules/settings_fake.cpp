@@ -9,6 +9,7 @@ uint32_t revision() { return s_rev; } uint32_t saveCount() { return s_save; }
 SaveResult saveFromJson(const char*, size_t) { return SaveResult::kSaved; }
 bool setLoadCellFactor(float f) { s_a.loadCellFactor = f; s_rev++; return true; }
 bool setWeightOn(bool on) { s_a.weightOn = on; s_rev++; return true; }
+bool setValveRelay(bool on) { s_a.valveRelay = on; s_rev++; return true; }
 bool setPredictTrimG(float g) { s_a.predictTrimG = g; s_rev++; return true; }
 bool setLogShots(bool on) { s_a.logShots = on || (s_a.predictOn && !s_a.predictLearned); s_rev++; return true; }
 bool setPredictLearned(bool done) { s_a.predictLearned = done; s_rev++; return true; }
