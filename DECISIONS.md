@@ -54,10 +54,12 @@ from the version 1 prototype. Word for word from HANDOVER.md sections 4 and 5 (u
 | New install test (2026-12-22) | V2.3.13, flashed, not run yet | Skorch's design: a test for a new machine, with a graph. He agreed: pressure first with cold water, then 40, 60, 80, 90 C; the pump at 150, 5 more when a step takes 10 s; a warning for a 9 bar OPV; the valve clicked and the pressure checked. Claude's additions, told to him: within 2 C for 30 s (not 5), 40 and 60 C may overshoot and fall back, START under 45 C, 30 C again on any stop |
 | New install test: one valve click (2026-12-22) | V2.3.14 | Skorch, after a brownout: "maybe we can only click the valve once". One, and up to 3 only if pressure is left. His steps: fill the tank, blind basket, START then the brew switch; no flush step |
 | FLUSH just after the brew switch (2026-12-22) | V2.3.15 | Skorch agreed: the card waits for the machine, and flush mode arriving within 5 s of the switch turns that shot into a flush |
+| Start-up with the brew switch on (2026-12-22) | V2.3.17 | Skorch: the pump must not start again by itself after a restart. It waits until the switch has been off once; H9 says so |
 | Maintenance (2026-12-22) | Built in, the starting profile | Skorch: a new machine, or one with a dead card, should sit at 30 C. Built into the firmware, not a file, so it is there with no card. Not to edit or delete. His own profile's numbers |
 | A shot in Maintenance (2026-12-22) | The pump waits | Skorch: ask "are you aware the water is 30 C?", cancel or continue anyway. The pump stays off until answered |
 | 3-way valve relay setting (2026-12-22) | Off on new installs | Version 1 boards have no relay. In the load cell tile, now "3-WAY VALVE / LOAD CELL" (Skorch). Predicted weight and the OPV test need it |
 | Profiles (2026-12-22) | Order, starters, 90 C | Skorch: Maintenance, Classic, then the rest. New installs get Blooming Espresso, Spring Lever and Turbo Shot. Everything at 90 C: a solid middle ground, 93 for light roasts, 88 for dark |
+| The V2.4.0 release (2026-12-22) | Not waiting for learning shot 5 | Skorch: "it is close enough, release it and we can update a minor release as we make progress with everything". dev is merged into main in both repositories. The release notes list what has not been tried on a real machine |
 | Framework, not a kit (2026-12-22) | Website | No list of machines that work, no step-by-step build guide, the PCB files stay on the Discord |
 
 ## Where behaviour differs from the prototype

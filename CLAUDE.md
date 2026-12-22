@@ -26,7 +26,7 @@ Module map (details in HANDOVER.md, "Firmware files"): `loop_guard` (heater and 
 ## Current status (be honest about this)
 
 - Versions, what is flashed and what is tested: HANDOVER.md (status) and TESTING.md (test results). Together with TODO.md and DECISIONS.md they are the record; keep them current.
-- Builds for the ESP32 with core 2.0.17 and the prototype's library versions (README.md). Flash about 94% of the 1.2 MB app slot (V2.3.1).
+- Builds for the ESP32 with core 2.0.17 and the prototype's library versions (README.md). Flash 97% of the 1.2 MB app slot (V2.4.0, about 31 KB left).
 - Host-side tests run in WSL on this PC (last run: `tests/test_results.txt`). How to run them from Windows: `wsl bash -lc "cd /mnt/c/.../GIT/Discreet_V2.0 && ARDUINOJSON=/mnt/c/.../libraries/discreet_libraries/ArduinoJson/src bash tests/run_all.sh"` (ArduinoJson 7.4.3, the firmware's own copy, since 2026-12-16).
 - Do not say the firmware "works". Say what was tested and what was not.
 
@@ -86,5 +86,5 @@ track a bug down.
 ## Error code reference
 
 Errors: two long beeps, then N short. E1 no pressure, E2 pressure sensor fault, E3 no temperature reading, E4 no Wi-Fi (unused since V2.2.0: own network and H8 instead), E5 no SD card, E6 over-temperature, E7 heater not heating, E8 maximum shot time, E9 update failed, E10 problem with the scale (pump waits; the screen offers Continue). Errors beep once (since 2026-12-03).
-Heads-ups: N short, then one long. H1 Bluetooth scale lost, H2 scale failed the zero check (unused since 2026-12-03), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (V2.1.2, `memory_watch`: once per power-on when the lowest free memory is under 20 KB or any task has under 0.5 KB spare stack; the machine carries on), H8 running its own Wi-Fi "Discreet Coffee" (V2.2.0: couldn't join your Wi-Fi at start-up or lost it for 10 s; no beep when no Wi-Fi is set at all).
+Heads-ups: N short, then one long. H1 Bluetooth scale lost, H2 scale failed the zero check (unused since 2026-12-03), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (V2.1.2, `memory_watch`: once per power-on when the lowest free memory is under 20 KB or any task has under 0.5 KB spare stack; the machine carries on), H8 running its own Wi-Fi "Discreet Coffee" (V2.2.0: couldn't join your Wi-Fi at start-up or lost it for 10 s; no beep when no Wi-Fi is set at all), H9 brew switch on at start-up (V2.3.17: the pump waits until it has been off once).
 Good news: short beeps only. 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready, 5 Maintenance: the pump is waiting for an answer (V2.3.13).

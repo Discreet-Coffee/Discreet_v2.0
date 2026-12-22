@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.3.16";
+constexpr const char* kFirmwareVersion = "V2.4.0";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -46,6 +46,7 @@ constexpr uint8_t  kPumpTrimEveryNTicks   = 4;      // pump power is trimmed eve
 // faster loop can never make the count shorter than a mains half-cycle.
 constexpr uint32_t kBrewSwitchOffPasses   = 100;
 constexpr uint32_t kBrewSwitchOffMinMs    = 10;     // NEW. TUNE
+constexpr uint32_t kStartSwitchOnWarnMs   = 1000;   // brew switch still on this long after start-up: H9, the pump waits (V2.3.17)
 
 // How often the serial monitor shows how fast the main loop is running (passes per
 // second). Useful for comparing with the prototype. 0 = never.

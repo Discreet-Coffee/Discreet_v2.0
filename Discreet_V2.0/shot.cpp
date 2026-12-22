@@ -54,6 +54,10 @@ bool     s_stepPumpStarted = false;      // startAt() has run for this step
 // turned off. No scale, profile, weight stop, E1 or 90 s limit. The pump still
 // regulates to kFlushPressureBar with its overpressure cut, and E2 still stops it.
 // Not saved: a restart turns it off.
+bool     s_waitForOff = false;           // since start-up: the brew switch has not been seen off yet (shot.h)
+bool     s_waitSaid = false;             // H9 has been given
+uint32_t s_waitSinceMs = 0;              // (0 = the first pass has not come yet)
+
 bool s_flushMode = false;
 bool s_flushShot = false;                // this brew-switch-on is a flush
 bool s_flushAsked = false;               // flush mode has just come on (looked at in update(), with its clock)
@@ -113,6 +117,30 @@ void beginPumping(uint32_t nowMs) {
   } else {
     s_state = ShotState::kPreinfusion;
     predict::startShot(nowMs);                      // the pump starts now
+  }
+}
+
+// The brew switch going off: it must read off for a run of passes AND a minimum time.
+bool switchWentOff(uint32_t nowMs) {
+  if (digitalRead(pins::kDimmerSync) == HIGH) {
+    if (s_offPasses == 0) s_offSinceMs = nowMs;
+    s_offPasses++;
+  } else {
+    s_offPasses = 0;
+  }
+  return s_offPasses >= config::kBrewSwitchOffPasses && nowMs - s_offSinceMs >= config::kBrewSwitchOffMinMs;
+}
+
+// After a start-up the pump waits for the brew switch to be off once (Skorch, V2.3.17). With it off, as
+// normal, this is over in about 0.1 s. (PID only: there is no pump to wait for, so nothing is said.)
+void waitForOff(uint32_t nowMs) {
+  if (s_waitSinceMs == 0) s_waitSinceMs = nowMs ? nowMs : 1;
+  if (switchWentOff(nowMs)) {
+    s_waitForOff = false;
+    s_offPasses = 0;
+  } else if (!s_waitSaid && !settings::active().pidOnly && nowMs - s_waitSinceMs >= config::kStartSwitchOnWarnMs) {
+    s_waitSaid = true;
+    faults::headsUp(HeadsUpCode::kBrewSwitchOnAtStart);
   }
 }
 
@@ -394,9 +422,19 @@ void runProfile(uint32_t nowMs) {
 
 }  // namespace
 
-void begin() { pinMode(pins::kDimmerSync, INPUT); }
+void begin() {
+  pinMode(pins::kDimmerSync, INPUT);
+  s_waitForOff = true;
+  s_waitSaid = false;
+  s_waitSinceMs = 0;
+  s_offPasses = 0;
+}
 
 void update(uint32_t nowMs) {
+  if (s_waitForOff) {
+    waitForOff(nowMs);
+    return;
+  }
   // The brew switch has gone on.
   if (!s_brewOn && !settings::active().pidOnly && switchIsOn()) startShot(nowMs);
   const bool flushAsked = s_flushAsked;
@@ -463,16 +501,7 @@ void update(uint32_t nowMs) {
     valve::release();
   }
 
-  // The brew switch going off: it must read off for a run of passes AND a minimum time.
-  if (digitalRead(pins::kDimmerSync) == HIGH) {
-    if (s_offPasses == 0) s_offSinceMs = nowMs;
-    s_offPasses++;
-  } else {
-    s_offPasses = 0;
-  }
-  if (s_offPasses >= config::kBrewSwitchOffPasses && nowMs - s_offSinceMs >= config::kBrewSwitchOffMinMs) {
-    endShot();
-  }
+  if (switchWentOff(nowMs)) endShot();
 }
 
 void setFlushMode(bool on) {

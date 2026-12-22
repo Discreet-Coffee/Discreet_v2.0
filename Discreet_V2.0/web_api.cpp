@@ -75,9 +75,9 @@ const char* kindName(BeepKind kind) {
 // document only stores a pointer.
 const char* codeText(BeepKind kind, uint8_t number) {
   static const char* const kErrors[]   = {"", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E10"};
-  static const char* const kHeadsUps[] = {"", "H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8"};
+  static const char* const kHeadsUps[] = {"", "H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9"};
   constexpr uint8_t kHeadsUpCount = sizeof(kHeadsUps) / sizeof(kHeadsUps[0]);
-  static_assert(static_cast<uint8_t>(HeadsUpCode::kOwnWifi) < kHeadsUpCount, "a code for every heads-up (MN-20)");
+  static_assert(static_cast<uint8_t>(HeadsUpCode::kBrewSwitchOnAtStart) < kHeadsUpCount, "a code for every heads-up (MN-20)");
   if (kind == BeepKind::kError && number <= kHighestFaultCode) return kErrors[number];
   if (kind == BeepKind::kHeadsUp && number < kHeadsUpCount) return kHeadsUps[number];
   return "";

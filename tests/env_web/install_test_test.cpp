@@ -100,6 +100,7 @@ int main() {
   CHECK(std::string(profile::activeName()) == "Maintenance" && fabs(temperature::targetDisplayC() - 30) < 0.01, "no settings file: Maintenance, 30 C");
   CHECK(settings::active().brewTempC == 90 && !settings::active().valveRelay, "Classic is still 90 C, and the relay starts as not fitted");
 
+  run(200, false);                                       // started with the brew switch off (V2.3.17)
   printf("Refused:\n");
   run(300, true); CHECK(post("start") == 409, "not with the brew switch on"); run(300, false);
   g_c = 60; run(500, false); CHECK(post("start") == 409 && phase() == "idle", "not with a hot boiler"); g_c = 25; g_element = 0; run(500, false);

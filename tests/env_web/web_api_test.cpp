@@ -30,6 +30,7 @@ static int failures = 0;
 
 int main() {
   settings::load(); temperature::begin(); pump::begin(); pressure::begin(); shot::begin(); faults::begin();
+  pinInputs()[pins::kDimmerSync] = 1; for (int i = 0; i < 200; i++) { fakeNow()++; shot::update(fakeNow()); }   // started with the brew switch off (V2.3.17)
 
   WebServer server; web_api::registerRoutes(server);
   printf("Old (version 1) addresses are gone (removed 2026-12-02):\n");

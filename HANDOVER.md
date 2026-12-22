@@ -4,13 +4,17 @@
 
 ## Where things stand (22 Dec 2026)
 
+- **Being released: machine V2.4.0 and screen V1.5.0** (Skorch, 2026-12-22: "it is close enough, release it"). Both are built
+  and pass the tests on the PC. Before they go public they must be flashed to his machine and screen and seen to start,
+  because this exact firmware has never run. What is left is in TODO.md item 42.
 - **On Skorch's machine:** machine V2.3.16 and screen V1.4.16 (branch `dev`, tags v2.3.16 and v1.4.16).
   Everything on the bench checklist had been run on V2.3.12 (Skorch, 2026-12-21). The new install test's first run
   (2026-12-22) tested the pressures, then the machine browned out, most likely on the valve click (TODO.md item 40).
   **Not yet run on the machine:** the rest of that test.
 - **Public release (branch `main`):** machine V2.2.1, screen V1.3.3.
-- **Next:** Skorch runs the new install test standing at the machine, and pulls his last learning shot (4 of 5 done). Then release as machine V2.4.0 and
-  screen V1.5.0: merge `dev` into `main`, GitHub Releases, website download links (TODO.md items 39, 35 and 34).
+- **Next:** finish the release (item 42). After it, small releases as V2.4.x (Skorch), working through the review of
+  2026-12-22 with him one point at a time (item 41). His last learning shot (4 of 5 done), the heater part of the new
+  install test and a real flush are still to do; they no longer hold up the release.
 - **Tests:** 28 suites, run in WSL on Skorch's PC and on GitHub on every push to `main` or `dev`.
 - **Every flashed version:** a CHANGELOG.md entry, a "V2.x.y: ..." commit and a tag (CLAUDE.md).
 
@@ -82,7 +86,7 @@ DECISIONS.md, 7 and 8 TESTING.md, and 10 TODO.md. Nothing was dropped.
 
 Since 2026-12-03 every error beeps once when raised (no 10 s repeats).
 
-**Heads-ups** (N short, then one long): H1 Bluetooth scale lost, H2 scale failed the zero check (not used since 2026-12-03, replaced by E10), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (since V2.1.2: the machine carries on; send the developer a screenshot of the Defaults page footer), H8 running its own Wi-Fi (since V2.2.0: it could not join your Wi-Fi, or lost it, so it started "Discreet Coffee"; everything still works). **Good news** (short only): 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready (numbers changed by Skorch 2026-12-02).
+**Heads-ups** (N short, then one long): H1 Bluetooth scale lost, H2 scale failed the zero check (not used since 2026-12-03, replaced by E10), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (since V2.1.2: the machine carries on; send the developer a screenshot of the Defaults page footer), H8 running its own Wi-Fi (since V2.2.0: it could not join your Wi-Fi, or lost it, so it started "Discreet Coffee"; everything still works), H9 brew switch was on at start-up (since V2.3.17: the pump waits until it has been turned off once). **Good news** (short only): 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready (numbers changed by Skorch 2026-12-02).
 
 ## Interfaces
 

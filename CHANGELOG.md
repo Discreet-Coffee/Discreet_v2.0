@@ -14,6 +14,37 @@ need each other are named in both.
 
 ---
 
+## V2.4.0 (2026-12-22) - public release
+
+**Everything since the last public release, V2.2.1 (9 December).** Works with touchscreen V1.5.0. The detail is in the entries below.
+
+- **Safer than V2.2.1:**
+  - a thermocouple board whose data line fails (it reads 0.0 C) now switches the heater off; it used to run it flat out until E7, 5 minutes later;
+  - if the main loop freezes for 1 s, or a slow web page holds it up, the heater and pump go off until it carries on;
+  - the heater goes off while a file uploads;
+  - after a restart the pump waits until the brew switch has been off once (H9);
+  - on the machine's own network, the home Wi-Fi password and the settings files are hidden.
+- **New:** the new install test (pressure, valve, heater), Maintenance built in (30 C, where new machines start), the OPV check, predicted weight with learning (off until switched on), a switch that turns all weighing off, three starter profiles, "last restart" on the web page.
+- **Changed:** Defaults is now Tuning, with PID and Advanced pages. Themes are gone (light and dark stay).
+- **Upgrading from V2.2.1, please read:**
+  - **a 3-way valve relay fitted? Switch "3-way valve relay fitted" on (Tuning, Advanced)**, or shots no longer let the pressure go;
+  - update the touchscreen (V1.5.0) and the web files on the SD card at the same time. Do not copy config.json over your own.
+- The code is V2.3.17 (below) with the new version number and two small fixes: on a computer the web page's "Last restart" was cut off (it is now on the first of the two lines at the bottom of Tuning), and H7 names the Tuning page, not Defaults. V2.3.17 was never flashed on its own.
+- Skorch, 2026-12-22: "it is close enough, release it": not waiting for learning shot 5. Improvements follow as V2.4.x.
+- Tested: 28/28 suites, shot_vs_prototype 0 differences. ESP32 build 1,272,417 bytes (97%). The bootloader and partition table are byte for byte V2.2.1's.
+- **Not tested on a real machine:** the heater part of the new install test, a real flush since the V2.3.15 fix, a restart with the brew switch on (H9), the version 2 circuit board, 60 Hz mains.
+- Web files changed since V2.3.16: `app.js`. Since V2.2.1: nearly all of them.
+
+## V2.3.17 (2026-12-22) - never flashed on its own, went out in V2.4.0
+
+**The pump never starts by itself after a restart.** Works with screen V1.4.16. TODO item 40 (c).
+
+- Before: a machine that restarted with the brew switch on (a power dip, a power cut) started a new shot as soon as it was back, for up to 90 s.
+- Now the pump waits after every start-up until the brew switch has been off once. With the switch off, as normal, that is over in about 0.1 s. With it on, heads-up H9 (nine short beeps, then a long one) says "Brew switch was on at start-up" and what to do, after 1 s. Flush mode and the tests wait too. In PID only nothing is said.
+- Tested: 28/28 suites (new checks in the shot tests, and a whole-firmware restart with the switch on), shot_vs_prototype 0 differences. Five test files now start the pretend machine with the switch off first, as they turned it on at once. ESP32 build 1,272,417 bytes (97%).
+- **Not tested on the machine.**
+- Web files changed: none.
+
 ## V2.3.16 (2026-12-22) - flashed 2026-12-22
 
 **More free memory, and a test failure that had been hidden.** Works with screen V1.4.16. TODO item 40 (e).

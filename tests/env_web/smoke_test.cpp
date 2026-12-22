@@ -129,6 +129,10 @@ int main(int argc, char** argv) {
   }
   }
   idx++; if (only == 0 || only == idx) {
+  printf("A restart with the brew switch still on (V2.3.17), Classic selected:\n");
+  { wipe(); put("/config.json", legacy); bootScenario(); pinInputs()[pins::kDimmerSync] = 0; setup(); runLoop(15000);
+    CHECK(DimHistory::last() == 0 && !shot::brewSwitchOn(), "the pump does not start by itself"); CHECK(decode(0).find("sssssssssl") != String::npos, "heads-up H9: nine short then a long");
+    pinInputs()[pins::kDimmerSync] = 1; runLoop(500); pinInputs()[pins::kDimmerSync] = 0; runLoop(5000); CHECK(shot::brewSwitchOn(), "off, then on: a shot"); pinInputs()[pins::kDimmerSync] = 1; runLoop(500); }
   printf("Heater fault through the whole firmware:\n");
   { wipe(); put("/config.json", legacy); bootScenario(); setup(); runLoop(15000); size_t e0 = edges().size();
     runLoop(2500, NAN); CHECK(faults::isActive(FaultCode::kNoTemperature) && pinLevels()[pins::kHeaterSsr] == LOW, "no thermocouple reading: E3 and the heater is off");

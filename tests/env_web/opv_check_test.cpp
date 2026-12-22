@@ -71,6 +71,7 @@ int main() {
     return tr;
   };
 
+  run(200, false);                                       // started with the brew switch off (V2.3.17)
   printf("Starting:\n");
   CHECK(post("{\"action\":\"start\",\"opvBar\":20}") == 400, "an OPV over 12 bar is refused");
   CHECK(post("{\"action\":\"start\",\"opvBar\":12.5}") == 400, "12.5 bar is refused (12 is the highest fitted)");

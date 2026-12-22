@@ -75,6 +75,7 @@ enum class HeadsUpCode : uint8_t {        // short beeps (the number), then one 
   kSettingsReset        = 6,   // H6
   kMemoryLow            = 7,   // H7 (added 2026-12-04): the memory watch, once per power-on
   kOwnWifi              = 8,   // H8 (V2.2.0): couldn't join your Wi-Fi, so it runs its own network
+  kBrewSwitchOnAtStart  = 9,   // H9 (V2.3.17): the pump waits until the brew switch has been off once (shot.h)
 };
 
 enum class GoodNews : uint8_t {           // short beeps only. Numbers chosen by Skorch (2026-12-02)

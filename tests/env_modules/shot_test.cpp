@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <dimmable_light.h>
+#include <vector>
 #include "ble_scale.h"
 #include "config.h"
 #include "faults.h"
@@ -14,6 +15,7 @@
 namespace settings { Settings& fakeActive(); LiveSettings& fakeLive(); }
 void fakeLoadCellSample(float); void fakeLoadCellValid(bool); void fakeLoadCellReset(); void fakeBle(bool, float);
 void fakeProfile(const profile::Profile* p);
+std::vector<HeadsUpCode>& fakeHeadsUps();
 static int failures = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s  (line %d)\n", msg, __LINE__); failures++; } } while (0)
 namespace C = config;
@@ -30,6 +32,15 @@ static void run(long ms) { for (long i = 0; i < ms; i++) pass(); }
 static void freshShot() { g_switchOn = false; run(300); faults::begin(); settings::load(); fakeLoadCellReset(); fakeBle(false, 0); fakeLoadCellSample(0); g_weight = 0; setPressure(5.0); pump::begin(); pressure::begin(); valve::begin(); }
 int main() {
   settings::load(); shot::begin(); pump::begin(); pressure::begin(); valve::begin();
+
+  printf("Start-up with the brew switch on (V2.3.17):\n");
+  { auto h9 = []() { int n = 0; for (HeadsUpCode c : fakeHeadsUps()) if (c == HeadsUpCode::kBrewSwitchOnAtStart) n++; return n; };
+    fakeLoadCellValid(false); g_switchOn = true; fakeHeadsUps().clear(); run(500); CHECK(!shot::brewSwitchOn() && DimHistory::last() == 0 && h9() == 0, "nothing starts");
+    run(120000); CHECK(!shot::brewSwitchOn() && DimHistory::last() == 0 && h9() == 1, "however long: no pump, and H9 once");
+    shot::setFlushMode(true); run(500); CHECK(!shot::flushing() && DimHistory::last() == 0, "nor does FLUSH start it"); shot::setFlushMode(false);
+    g_switchOn = false; run(200); CHECK(!shot::brewSwitchOn(), "switch off"); g_switchOn = true; run(50); CHECK(shot::brewSwitchOn() && shot::state() == ShotState::kPreinfusion && DimHistory::last() > 0, "and on: a normal shot");
+    g_switchOn = false; run(200); shot::begin(); fakeHeadsUps().clear(); run(150); g_switchOn = true; run(50); CHECK(shot::brewSwitchOn() && h9() == 0, "started with it off: ready 0.15 s later, nothing said"); g_switchOn = false; run(200);
+    shot::begin(); settings::fakeActive().pidOnly = true; g_switchOn = true; run(3000); CHECK(h9() == 0 && !shot::brewSwitchOn(), "PID only: nothing said"); g_switchOn = false; run(200); fakeLoadCellValid(true); }
 
   printf("Load cell shot: hold, then pump, with the shot clock restarting:\n");
   { freshShot(); g_switchOn = true; run(50);

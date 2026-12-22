@@ -102,19 +102,20 @@ const discreet = (() => {
     return { text: d.source === 1 ? 'BLE SCALE' : d.source === 2 ? 'LOAD CELL' : d.source === 3 ? 'PREDICT' : 'SCALE', colour: 'green' };
   }
 
-  // the line at the bottom of Tuning, PID and Advanced: the machine's version, then its memory
-  // readings (lowest and spare are the worst since the machine started)
+  // the two lines at the bottom of Tuning, PID and Advanced (a third does not fit on a computer):
+  // the machine's version and why it last restarted, then its memory readings (lowest and spare are
+  // the worst since the machine started)
   function versionLine(d) {
     let t = 'Machine' + (d && d.firmware ? ' ' + d.firmware : '');
+    if (d && d.lastRestart) t += '  ·  Last restart: ' + d.lastRestart;
     const m = d && d.memory;
     if (m) {
       const kb = (b) => (b / 1024).toFixed(1);
       const spare = (b) => (b >= 0 ? kb(b) + ' KB' : 'off');
-      t += '  ·  Memory ' + Math.round(m.freeBytes / 1024) + ' KB free, lowest ' + Math.round(m.lowestFreeBytes / 1024) + ' KB' +
-           '\nSpare stack: loop ' + spare(m.loopStackSpareBytes) + ', scale ' + spare(m.scaleStackSpareBytes) +
+      t += '\nMemory ' + Math.round(m.freeBytes / 1024) + ' KB free, lowest ' + Math.round(m.lowestFreeBytes / 1024) + ' KB' +
+           '  ·  Spare stack: loop ' + spare(m.loopStackSpareBytes) + ', scale ' + spare(m.scaleStackSpareBytes) +
            ', load cell ' + spare(m.loadCellStackSpareBytes);
     }
-    if (d && d.lastRestart) t += '\nLast restart: ' + d.lastRestart;
     return t;
   }
 

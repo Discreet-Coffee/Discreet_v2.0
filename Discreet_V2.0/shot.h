@@ -29,7 +29,8 @@
 
 namespace shot {
 
-// Sets up the brew switch input. Call before pump::begin().
+// Sets up the brew switch input. Call before pump::begin(). From here the pump waits until the brew switch
+// has been seen off once, so a machine that restarts with the switch on never starts pumping by itself (V2.3.17).
 void begin();
 
 void update(uint32_t nowMs);          // every pass of the main loop, after scale::update()

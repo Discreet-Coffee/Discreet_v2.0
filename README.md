@@ -1,17 +1,16 @@
 # Discreet ☕
 
-> **Stable release: V2.1.2 (5 Dec 2026).** Tested over many shots on the developer's Gaggia Classic Pro: pressure profiles, the touchscreen (V1.1.1), the web page on a phone, laptop and tablet, and Wi-Fi updates. Edge cases may still turn up, so please try it and report anything odd on the [Discord](https://discreetcoffee.co.uk/discord). Download: [Releases](https://github.com/Discreet-Coffee/Discreet_v2.0/releases/tag/v2.1.2).
+> **Latest release: V2.4.0 (22 Dec 2026),** for touchscreen [V1.5.0](https://github.com/Discreet-Coffee/Screen_Discreet/releases/tag/v1.5.0). It is safer than V2.2.1, so please update. What has not been tried on a real machine yet is listed in the [release notes](https://github.com/Discreet-Coffee/Discreet_v2.0/releases/latest). Report anything odd on the [Discord](https://discreetcoffee.co.uk/discord).
 
 An open-source ESP32 espresso machine controller: PID temperature control, pressure
 profiling, pre-infusion and bloom, a weight stop with a Bluetooth scale or a load cell,
-and a web interface served from an SD card. Designed on the Gaggia Classic Pro, and
-suits most single boiler machines.
+and a web interface served from an SD card. Developed on a Gaggia Classic Pro. It is a
+framework, not a kit: fitting it to your own machine is your project.
 
 Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discord: [discreetcoffee.co.uk/discord](https://discreetcoffee.co.uk/discord)
 
 > **Version 2** is a full rewrite of the firmware into separate modules, with fault
-> detection and beep codes. It has run on the author's machine and is being bench tested
-> (see [the test checklist](docs/machine_test_checklist.html)). Version 1 is at
+> detection and beep codes. Version 1 is at
 > [Discreet-Coffee/Discreet](https://github.com/Discreet-Coffee/Discreet) (last release V1.6.1).
 
 ---
@@ -20,7 +19,7 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
 
 - **PID temperature control** with a solid state relay, brew and steam targets
 - **Pressure profiling**: closed-loop pump control through a dimmer
-- **Pre-infusion and bloom**, each with its own time and pressure
+- **Pre-infusion** (time and pressure) **and bloom** (a pause with the pump off)
 - **Pressure profiles**: JSON files in `profiles/` on the SD card, up to 20 steps, each
   a pressure (jumping or ramping to it) or pump off, for a time, with an optional
   early end on pressure or weight. Each profile has its own temperature and stop weight
@@ -28,10 +27,18 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
   pre-infusion, bloom and pressure settings as before
 - **Weight stop** with a Bluetooth scale or an HX711 load cell, and a relay that
   releases the pressure at the end of the shot
+- **Predicted weight** for machines with no scale: the weight in the cup worked out from the
+  pump. Off until you switch it on, and it learns your machine from your first 5 shots
+  ([how it works](https://discreetcoffee.co.uk/predicted-weight))
+- **Tests for a new build**: the new install test checks the pressure, the valve and the
+  heater, and the OPV check compares the pressure sensor with your OPV. A new machine starts
+  in Maintenance, at 30 °C
+- **Its own Wi-Fi** when it can't reach yours, so it always works
 - **Web interface** from the SD card at `http://discreet.local`: live graph, settings,
   light and dark mode, file manager, load cell calibration
 - **Safety**: heater locked off above 170 °C, heater-not-heating check, pump cut on
-  overpressure, 90 second shot limit, heater and pump off during updates
+  overpressure, 90 second shot limit, heater and pump off during updates and if the firmware
+  freezes, and the pump never starts by itself after a restart
 - **Beep codes** for errors, heads-ups and good news ([printable cheat sheet](docs/beep_cheat_sheet.html))
 - **Updates over Wi-Fi**, and a safe settings save that survives a power cut
 
@@ -83,25 +90,25 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
    wipe your Wi-Fi details and settings.
 3. **Start the machine.** With no Wi-Fi set, it runs its own network **Discreet Coffee**
    (password `discreetcoffee`). The touchscreen joins it by itself; set the machine's
-   Wi-Fi on the screen under **Defaults, WI-FI, MACHINE WI-FI** and both move to your
+   Wi-Fi on the screen under **Tuning, WI-FI, MACHINE WI-FI** and both move to your
    network. Or join Discreet Coffee on a phone, open `http://192.168.4.1` and use the
    Config page. On your Wi-Fi a normal start sounds 2 short beeps (Wi-Fi), then 1 short
    (SD card); open `http://discreet.local`, or the IP address shown on the serial
    monitor (115200 baud). If it can't join your Wi-Fi it starts Discreet Coffee and
    sounds heads-up H8, and keeps trying yours.
 
-**The web page** has the same pages as the touchscreen (Brew, Controls, Defaults and
+**The web page** has the same pages as the touchscreen (Brew, Controls, Tuning and
 Profiles). On a phone, or any narrow or upright window, it is laid out for a phone. On a
 computer, or a tablet held sideways, it switches by itself to the touchscreen's own layout,
 scaled to fit the window (never above twice the screen's size). Dark mode is a switch on the
-Defaults page and is kept by each browser. The Wi-Fi settings and the SD card files are under
-Defaults. Add it to your phone's home screen to use it like an app.
+Tuning page and is kept by each browser. The Wi-Fi settings and the SD card files are under
+Tuning. Add it to your phone's home screen to use it like an app.
 
 ### What it looks like
 
-The web page on a computer, near the end of a blooming shot (pre-infusion, bloom, a ramp to
-9 bar, a decline towards 6 bar, the weight stop at 36 g, then the pressure ramping down).
-The touchscreen looks the same.
+The web page on a computer, near the end of a Classic shot: 8 seconds of pre-infusion at 3 bar,
+then 9 bar until the weight stop at 36 g. The pressure and weight are from a real shot. The
+touchscreen has the same pages.
 
 ![Brew page](docs/images/brew.png)
 
@@ -109,16 +116,22 @@ The touchscreen looks the same.
 | --- | --- |
 | ![Brew page in dark mode](docs/images/brew_dark.png) | <img src="docs/images/phone_brew.png" alt="Brew page on a phone" width="260"> |
 
-| Controls | Defaults | Tuning |
+| Controls | Tuning | Advanced |
 | --- | --- | --- |
-| ![Controls](docs/images/controls.png) | ![Defaults](docs/images/defaults.png) | ![Tuning](docs/images/tuning.png) |
+| ![Controls](docs/images/controls.png) | ![Tuning](docs/images/tuning.png) | ![Advanced](docs/images/advanced.png) |
 
 | Profiles | Building a profile | Editing a step |
 | --- | --- | --- |
 | ![Profiles](docs/images/profiles.png) | ![Profile editor](docs/images/editor.png) | ![Step panel](docs/images/step.png) |
 
-Later updates can go over Wi-Fi with `builds/Discreet_V2_app.bin`: hostname `Discreet`,
-password `discreet`. The heater and pump switch off while an update runs.
+**Updating later.** The simplest way is by USB again, with the new full flash file, exactly as
+above. Your settings are on the SD card, so nothing is lost. Then copy the new web files onto the
+card, but not `config.json`. If you have the ESP32 developer tools, `builds/Discreet_V2_app.bin`
+also goes over Wi-Fi with `espota` (hostname `Discreet`, password `discreet`). The heater and pump
+switch off while an update runs.
+
+**A 3-way valve relay fitted?** Since V2.4.0, switch on **3-way valve relay fitted** (Tuning,
+Advanced), or shots don't let the pressure go at the end.
 
 ---
 
@@ -168,7 +181,8 @@ All changes use POST with a JSON body: `GET /api/status`, `POST /api/adjust`,
 `POST /api/command`, `GET`/`POST /api/config`, `GET /api/limits`, `POST /api/calibrate`,
 `GET /api/calibration`, `GET /api/alerts`, `GET /api/profiles`, `GET`/`POST`/`DELETE /api/profile?name=`,
 `POST /api/profiles/select`, `GET /api/files`, `DELETE /api/files?name=`, `POST /upload`
-(also `POST /api/files/upload`), `POST /api/predict`.
+(also `POST /api/files/upload`), `POST /api/predict`, and `GET`/`POST` on `/api/installtest`,
+`/api/opvcheck` and `/api/flowtest` (the pump test and learning).
 
 **Upgrading from version 1:** the version 1 addresses (`/getValues`, `/adjust?var=`,
 `/getConfig`, `/saveConfig`, ...) were removed. Update the touchscreen

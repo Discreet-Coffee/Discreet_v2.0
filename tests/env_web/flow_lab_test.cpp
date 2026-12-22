@@ -45,6 +45,7 @@ int main() {
   fakeLoadCellReset(); fakeBle(false, 0); fakeLoadCellSample(0); fakeNow() = 500000;
   WebServer server; flow_lab::begin(server);
 
+  run(200, false);                                       // started with the brew switch off (V2.3.17)
   printf("Arming:\n");
   CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"arm\",\"powers\":[300],\"seconds\":5}").code == 400, "a power over 255 is refused");
   CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"arm\",\"powers\":[150],\"seconds\":31}").code == 400, "over 30 s is refused");
