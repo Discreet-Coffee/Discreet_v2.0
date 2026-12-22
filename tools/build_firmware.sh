@@ -8,6 +8,8 @@
 #
 # Expects the workspace layout in BUILDING.md: this repo in <workspace>/GIT/Discreet_V2.0, the
 # toolchain in <workspace>/.arduino-cli and the libraries in <workspace>/libraries/discreet_libraries.
+# The chip's layout is "Minimal SPIFFS (1.9MB APP with OTA)" since V2.4.0: 1.9 MB for the program, not 1.25.
+# Only the full flash file can put it on a chip; the app file is the same either way.
 # Uses ESP32 core 2.0.17 (the dimmer library fails on newer cores), installed in
 # .arduino-cli/ so the Arduino IDE's own core is untouched. Core 2.0.x fails on long
 # Windows paths, so the build runs on drive X: (mapped to .arduino-cli) and the
@@ -34,7 +36,7 @@ mkdir -p "/x/s/$SKETCH" /x/b "$REPO/builds/sdcard_ready"
 rm -f "/x/s/$SKETCH"/*.ino "/x/s/$SKETCH"/*.cpp "/x/s/$SKETCH"/*.h
 cp -f "$REPO/$SKETCH"/*.ino "$REPO/$SKETCH"/*.cpp "$REPO/$SKETCH"/*.h "/x/s/$SKETCH/"
 
-"$CLI" --config-file X:/short.yaml compile --clean --fqbn esp32:esp32:esp32 \
+"$CLI" --config-file X:/short.yaml compile --clean --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs \
   --libraries Y:/ --build-path X:/b "X:/s/$SKETCH"
 
 cp "/x/b/$SKETCH.ino.bin" "$REPO/builds/Discreet_V2_app.bin"

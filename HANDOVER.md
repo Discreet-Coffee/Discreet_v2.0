@@ -65,7 +65,7 @@ DECISIONS.md, 7 and 8 TESTING.md, and 10 TODO.md. Nothing was dropped.
 
 1. Make a folder `Discreet` and put every file from the firmware list in it.
 2. Use the **same libraries as the prototype**: ArduinoJson 7.4.3 (README; version 7 is needed since 2026-12-18: the code uses its style of call, D-104), DimmableLight (`dimmable_light.h`), MAX6675 (`max6675.h`), PID\_v1, NimBLE-Arduino 2.x (the code uses `NimBLEScanCallbacks`), HX711 (Bogdan Necula). The Wi-Fi, WebServer, SD, SPI, ArduinoOTA and ESPmDNS libraries come with the ESP32 board package.
-3. Choose a partition scheme with **two app slots** (updates over Wi-Fi need it).
+3. Choose the partition scheme **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)** (since V2.4.0; before, Default 4MB with spiffs). It has two program slots, which updates over Wi-Fi need. Only an upload by USB changes a chip's layout.
 4. Copy the contents of `sdcard/` to the card, **keeping your own** `chart.js`, `gauge.min.js`, `wall.png`. Delete any old `Theme-*.css`, `themes.html` and `themes_page.js` (themes were removed in V2.3.0). Your old `config.json` is read as it is (old key names accepted) and is rewritten with the new names on the first save.
 5. Version 1 web pages and the version 1 touchscreen firmware do not work with V2: the old addresses were removed on 2026-12-02. Use the pages in `sdcard/` and the updated touchscreen.
 

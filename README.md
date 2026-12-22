@@ -143,7 +143,7 @@ folder and the `.ino` share a name, so it opens straight from a GitHub download)
 | Item | Version |
 |---|---|
 | ESP32 board package (Espressif) | **2.0.17**. The dimmer library does not work with 3.x |
-| Partition scheme | Default 4MB with spiffs (1.2MB APP / 1.5MB SPIFFS) |
+| Partition scheme | **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)**, since V2.4.0. Upload by USB once to change it |
 | ArduinoJson | 7.4.3 (version 7 needed: version 6 no longer compiles it, since 2026-12-18) |
 | Dimmable Light for Arduino | 1.6.0 |
 | MAX6675 library (Adafruit) | 1.1.2 |

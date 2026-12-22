@@ -26,12 +26,15 @@ need each other are named in both.
   - on the machine's own network, the home Wi-Fi password and the settings files are hidden.
 - **New:** the new install test (pressure, valve, heater), Maintenance built in (30 C, where new machines start), the OPV check, predicted weight with learning (off until switched on), a switch that turns all weighing off, three starter profiles, "last restart" on the web page.
 - **Changed:** Defaults is now Tuning, with PID and Advanced pages. Themes are gone (light and dark stay).
+- **More room for the program:** 1.9 MB of the chip instead of 1.25, taken from a file area that was never used (the files are on the SD card). The program was at 97%, now 64%. Skorch, 2026-12-22.
+  - Only a USB flash can change a chip's layout, so it comes with the full flash file ("Minimal SPIFFS (1.9MB APP with OTA)").
+  - A machine updated over Wi-Fi keeps the old layout and works the same, until a later version is bigger than 1.25 MB.
 - **Upgrading from V2.2.1, please read:**
   - **a 3-way valve relay fitted? Switch "3-way valve relay fitted" on (Tuning, Advanced)**, or shots no longer let the pressure go;
   - update the touchscreen (V1.5.0) and the web files on the SD card at the same time. Do not copy config.json over your own.
 - The code is V2.3.17 (below) with the new version number and two small fixes: on a computer the web page's "Last restart" was cut off (it is now on the first of the two lines at the bottom of Tuning), and H7 names the Tuning page, not Defaults. V2.3.17 was never flashed on its own.
 - Skorch, 2026-12-22: "it is close enough, release it": not waiting for learning shot 5. Improvements follow as V2.4.x.
-- Tested: 28/28 suites, shot_vs_prototype 0 differences. ESP32 build 1,272,417 bytes (97%). The bootloader and partition table are byte for byte V2.2.1's.
+- Tested: 28/28 suites, shot_vs_prototype 0 differences. ESP32 build 1,272,417 bytes (64% of the new layout). In the full flash file only the partition table differs from V2.2.1's start-up section.
 - **Not tested on a real machine:** the heater part of the new install test, a real flush since the V2.3.15 fix, a restart with the brew switch on (H9), the version 2 circuit board, 60 Hz mains.
 - Web files changed since V2.3.16: `app.js`. Since V2.2.1: nearly all of them.
 

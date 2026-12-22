@@ -26,7 +26,7 @@ Module map (details in HANDOVER.md, "Firmware files"): `loop_guard` (heater and 
 ## Current status (be honest about this)
 
 - Versions, what is flashed and what is tested: HANDOVER.md (status) and TESTING.md (test results). Together with TODO.md and DECISIONS.md they are the record; keep them current.
-- Builds for the ESP32 with core 2.0.17 and the prototype's library versions (README.md). Flash 97% of the 1.2 MB app slot (V2.4.0, about 31 KB left).
+- Builds for the ESP32 with core 2.0.17 and the prototype's library versions (README.md). Flash 64% of the 1.9 MB app slot (V2.4.0's layout, Minimal SPIFFS). **A machine only ever updated over Wi-Fi still has 1.25 MB slots:** once the app is over 1,310,720 bytes it refuses the update (E9), so say in the release notes that it needs one USB flash.
 - Host-side tests run in WSL on this PC (last run: `tests/test_results.txt`). How to run them from Windows: `wsl bash -lc "cd /mnt/c/.../GIT/Discreet_V2.0 && ARDUINOJSON=/mnt/c/.../libraries/discreet_libraries/ArduinoJson/src bash tests/run_all.sh"` (ArduinoJson 7.4.3, the firmware's own copy, since 2026-12-16).
 - Do not say the firmware "works". Say what was tested and what was not.
 

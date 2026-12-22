@@ -59,6 +59,8 @@ from the version 1 prototype. Word for word from HANDOVER.md sections 4 and 5 (u
 | A shot in Maintenance (2026-12-22) | The pump waits | Skorch: ask "are you aware the water is 30 C?", cancel or continue anyway. The pump stays off until answered |
 | 3-way valve relay setting (2026-12-22) | Off on new installs | Version 1 boards have no relay. In the load cell tile, now "3-WAY VALVE / LOAD CELL" (Skorch). Predicted weight and the OPV test need it |
 | Profiles (2026-12-22) | Order, starters, 90 C | Skorch: Maintenance, Classic, then the rest. New installs get Blooming Espresso, Spring Lever and Turbo Shot. Everything at 90 C: a solid middle ground, 93 for light roasts, 88 for dark |
+| More room for the program (2026-12-22) | V2.4.0 | Skorch: "roll it into 2.4". The full flash file uses Minimal SPIFFS: 1.9 MB per program slot instead of 1.25. The unused file area pays for it |
+| Two more shots into V2.4.0 (2026-12-22) | Built-in predicted weight numbers | Skorch pulls two shots on the morning of 2026-12-23 before the flash. The refitted numbers become the built-in ones in `config.h`. Then a clean install by USB, "a clean line in the sand from 2.4", and the release |
 | The V2.4.0 release (2026-12-22) | Not waiting for learning shot 5 | Skorch: "it is close enough, release it and we can update a minor release as we make progress with everything". dev is merged into main in both repositories. The release notes list what has not been tried on a real machine |
 | Framework, not a kit (2026-12-22) | Website | No list of machines that work, no step-by-step build guide, the PCB files stay on the Discord |
 
