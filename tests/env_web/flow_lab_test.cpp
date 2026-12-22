@@ -263,6 +263,8 @@ int main() {
     flow_lab::noteCupG(33.0f); shot::clearTuneAsk();
     d = status(server); s = d["log"]["shots"];
     CHECK(s.size() == 3 && fabs((float)s[2]["cupG"] - 33.0f) < 0.01 && (float)s[2]["scaleG"] < 0, "the answer is that shot's cup weight");
+    run(1500, true); shot::setFlushMode(true); run(20000, true); run(3500, false); shot::setFlushMode(false);
+    CHECK(status(server)["log"]["shots"].size() == 3 && !shot::tuneAskPending(), "a shot that became a flush is not logged, and no cup weight is asked");
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}");
     fakeLoadCellValid(true); fakeLoadCellSample(0); g_bar = 0.8; }
 

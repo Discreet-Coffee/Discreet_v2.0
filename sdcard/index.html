@@ -255,8 +255,9 @@
 
   <!-- flush mode -->
   <div class="flush hidden" id="flushOv">
-    <h1>FLUSH MODE ON</h1>
-    <p>Turn the brew switch on to flush the group head.<br>The pump runs until you turn it off.<br>No scale, no profile and no shot checks while this is on.</p>
+    <h1 id="flushTitle">FLUSH MODE ON</h1>
+    <p id="flushWait" class="hidden">Leave the brew switch off until this says FLUSH MODE ON.</p>
+    <p id="flushGo">Turn the brew switch on to flush the group head.<br>The pump runs until you turn it off.<br>No scale, no profile and no shot checks while this is on.</p>
     <div class="state" id="flushState"></div>
     <button class="btn red" id="flushStop" type="button">STOP FLUSH MODE</button>
   </div>

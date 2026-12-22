@@ -47,6 +47,7 @@ bool pressureReadable();
 // E1 or 90 s limit) until it is turned off. Not saved; a restart turns it off.
 void setFlushMode(bool on);
 bool flushMode();
+bool flushing();                  // this brew-switch-on is a flush. Flush mode coming on within kFlushLateMs of the switch makes it one (V2.3.15)
 
 // A test (the pump test, flow_lab.h; the OPV check, opv_check.h) can take over the
 // brew switch. Up to kMaxTestRunners can be added; the first whose wants() is true when the brew switch goes on, that brew-switch-on is

@@ -799,6 +799,7 @@ void update(uint32_t nowMs) {
     }
     return;
   }
+  if (shot::flushing()) { s_logging = false; return; }   // it has become a flush (shot.h): not a shot to learn from
   if (!brewOn) {
     s_logging = false;
     s_finishing = true;

@@ -14,6 +14,18 @@ need each other are named in both.
 
 ---
 
+## V2.3.15 (2026-12-22) - flashed 2026-12-22
+
+**FLUSH works even if the brew switch gets there first.** Screen V1.4.16. TODO item 40 (d).
+
+- What happened: Skorch tapped FLUSH, the card said "Turn the brew switch on" at once, and he did, within about 2 seconds. The switch reached the machine before the command, and a shot only looked at flush mode when it started, so it ran a normal shot at 116 C.
+- The web page (and the screen) now say GETTING READY... and to leave the brew switch off until the machine confirms flush mode. No answer in 8 s: the card closes and says so.
+- The machine: flush mode coming on within 5 s of the brew switch (`kFlushLateMs`) turns the shot that has just started into a flush. Later than that the shot carries on. A cancelled shot, a finished one or a test is left alone.
+- A shot that became a flush is dropped from the learning log, and no cup weight is asked.
+- Tested: 28/28 suites (new checks for all of the above), shot_vs_prototype 0 differences. ESP32 build 1,273,273 bytes (97%). The page was looked at in a browser against a pretend machine. On the machine: flashed over Wi-Fi, 2 web files byte-identical, idle at 30 C, no alerts.
+- **Not tested: a real flush on the machine.**
+- Web files changed: `app.js`, `index.html`.
+
 ## V2.3.14 (2026-12-22) - flashed 2026-12-22
 
 **The new install test after its first real run: a restart is explained, one valve click, clearer steps.** Screen V1.4.15. TODO item 39.

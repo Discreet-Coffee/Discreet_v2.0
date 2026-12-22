@@ -56,6 +56,8 @@ bool     s_stepPumpStarted = false;      // startAt() has run for this step
 // Not saved: a restart turns it off.
 bool s_flushMode = false;
 bool s_flushShot = false;                // this brew-switch-on is a flush
+bool s_flushAsked = false;               // flush mode has just come on (looked at in update(), with its clock)
+uint32_t s_switchOnMs = 0;               // when the brew switch went on
 
 // The tests (the pump test, flow_lab.h; the OPV check, opv_check.h) that can take over the brew switch, if one is armed.
 const TestRunner* s_testRunners[kMaxTestRunners] = {};
@@ -114,9 +116,30 @@ void beginPumping(uint32_t nowMs) {
   }
 }
 
+void startFlush() {
+  s_flushShot = true;
+  s_useProfile = false;
+  s_state = ShotState::kExtraction;
+  pump::startAt(config::kFlushPressureBar);
+  Serial.println("[shot] flush started");
+}
+
+// FLUSH was tapped, but the brew switch got here first (V2.3.15): the shot that has just started becomes the flush.
+void turnIntoFlush(uint32_t nowMs) {
+  s_maintenanceAsk = s_maintenanceGo = false;
+  s_profileTargetBar = 0;
+  s_noPressureSinceMs = 0;
+  s_clockStartMs = nowMs;
+  s_elapsedMs = 0;
+  s_seconds = 0;
+  scale::endShot();                                // no waiting for the scale, no weight stop
+  startFlush();
+}
+
 void startShot(uint32_t nowMs) {
   s_shotNumber++;
   s_brewOn = true;
+  s_switchOnMs = nowMs;
   s_clockStartMs = nowMs;
   s_elapsedMs = 0;
   s_seconds = 0;
@@ -141,10 +164,7 @@ void startShot(uint32_t nowMs) {
   s_tuneAsk = false;                              // a new shot: the last one is not asked about any more
   s_flushShot = s_flushMode;
   if (s_flushShot) {
-    s_useProfile = false;
-    s_state = ShotState::kExtraction;
-    pump::startAt(config::kFlushPressureBar);
-    Serial.println("[shot] flush started");
+    startFlush();
     return;
   }
 
@@ -379,7 +399,10 @@ void begin() { pinMode(pins::kDimmerSync, INPUT); }
 void update(uint32_t nowMs) {
   // The brew switch has gone on.
   if (!s_brewOn && !settings::active().pidOnly && switchIsOn()) startShot(nowMs);
+  const bool flushAsked = s_flushAsked;
+  s_flushAsked = false;
   if (!s_brewOn) return;
+  if (flushAsked && !s_flushShot && !s_testShot && !s_aborted && !s_weightReached && nowMs - s_switchOnMs < config::kFlushLateMs) turnIntoFlush(nowMs);
 
   if (s_flushShot) {
     if (!s_aborted) runFlush(nowMs);
@@ -455,9 +478,11 @@ void update(uint32_t nowMs) {
 void setFlushMode(bool on) {
   if (on == s_flushMode) return;
   s_flushMode = on;
+  s_flushAsked = on;
   Serial.printf("[shot] flush mode %s\n", on ? "on" : "off");
 }
 bool flushMode() { return s_flushMode; }
+bool flushing() { return s_brewOn && s_flushShot; }
 
 bool   tuneAskPending() { return s_tuneAsk; }
 double tuneAskTargetG() { return s_tuneAskTargetG; }

@@ -494,19 +494,27 @@ const discreet = (() => {
   }
 
   // ---- flush mode: a full-screen card; the brew switch just runs the pump ----
-  let flushWanted = false, flushTapAt = 0;
+  // After a tap it waits for the machine to say so before asking for the brew switch (Skorch, V2.3.15).
+  let flushWanted = false, flushWaiting = false, flushTapAt = 0;
   function flushSet(on) {
-    flushWanted = on;
+    flushWanted = flushWaiting = on;
     flushTapAt = Date.now();
     command(on ? 'flushOn' : 'flushOff');
     flushShow();
   }
   function flushShow() {
     $('flushOv').classList.toggle('hidden', !flushWanted);
-    if (flushWanted) setText($('flushState'), online && d && d.brewOn ? 'Flushing  ' + d.seconds + ' s' : 'Brew switch off');
+    if (!flushWanted) return;
+    setText($('flushTitle'), flushWaiting ? 'GETTING READY...' : 'FLUSH MODE ON');
+    $('flushWait').classList.toggle('hidden', !flushWaiting);
+    $('flushGo').classList.toggle('hidden', flushWaiting);
+    setText($('flushState'), flushWaiting ? '' : online && d && d.brewOn ? 'Flushing  ' + d.seconds + ' s' : 'Brew switch off');
   }
   function flushTick() {           // follows the machine (a restart ends flush mode and closes the card)
-    if (online && Date.now() - flushTapAt > 2000) flushWanted = d.flushMode;
+    if (flushWaiting) {
+      if (online && d.flushMode) flushWaiting = false;
+      else if (Date.now() - flushTapAt > 8000) { flushWanted = flushWaiting = false; showToast('Flush mode did not start. Try again.'); }
+    } else if (online && Date.now() - flushTapAt > 2000) flushWanted = d.flushMode;
     flushShow();
   }
 

@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.3.14";
+constexpr const char* kFirmwareVersion = "V2.3.15";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -136,6 +136,7 @@ constexpr uint8_t  kHoldTries             = 2;      // then error E10 and the pu
 constexpr uint32_t kLockoutMs             = 5000;   // no weight cut-off before this. TUNE
 constexpr float    kPlausibleBaseG        = 3.0f;   // allowed weight = this + flow limit x seconds. TUNE
 constexpr float    kMaxFlowGPerS          = 8.0f;   // weight climbing faster than this is not believed. TUNE
+constexpr uint32_t kFlushLateMs           = 5000;   // FLUSH arriving this soon after the brew switch went on still makes it a flush (V2.3.15)
 constexpr double   kFlushPressureBar      = 9.0;    // flush mode: the pump aims for this (full power with no portafilter)
 constexpr float    kMaxDropBelowPeakG     = 5.0f;   // a fall bigger than this is not believable. TUNE
 constexpr uint8_t  kImplausibleSamples    = 3;      // in a row before the scale is ignored
