@@ -14,6 +14,15 @@ need each other are named in both.
 
 ---
 
+## V2.4.1 - draft on the branch `next-2.4.1`, not agreed or flashed yet
+
+Two fixes from the review of 2026-12-22 (TODO item 41), written overnight for Skorch to say yes or no to.
+
+- **A failed upload says so, and never leaves half a file** (review Code 5, audit MN-06). A file arrives as `/upload.tmp` and takes its own name only once all of it is on the card. The page shows the reason: card full, no card, a name that can't be used.
+- **Commands sent by other websites are refused** (review Code 6, audit MN-05). A page open in a browser at home could turn steam on, change settings or upload files. The machine now compares the browser's Origin header with its own address and answers 403. Its own pages, the touchscreen, curl and scripts are not affected. A builder's own web page on another address, open in a browser, would be refused too.
+- Tested: 28/28 suites; the new checks fail without the fixes. ESP32 build 1,274,193 bytes, 0 warnings. **Not tried on a real machine.**
+- Web files changed: `upload_page.js`.
+
 ## V2.4.0 (2026-12-22) - public release
 
 **Everything since the last public release, V2.2.1 (9 December).** Works with touchscreen V1.5.0. The detail is in the entries below.

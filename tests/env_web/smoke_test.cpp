@@ -38,6 +38,7 @@ int main(int argc, char** argv) {
   idx++; if (only == 0 || only == idx) {
   printf("Boot with a prototype config file, card and Wi-Fi fine:\n");
   { wipe(); put("/config.json", legacy); bootScenario(); setup(); runLoop(8000);
+    CHECK(WebServer::collected().size() == 1 && WebServer::collected()[0] == "Origin", "the web server is asked to keep the Origin header, or other websites could not be told apart (web_reply.h)");
     CHECK(pinLevels()[pins::kValveRelay] == HIGH, "valve relay is off after boot");
     CHECK(settings::active().pidKp == 80 && settings::active().tempOffsetC == 8 && std::string(settings::active().wifiSsid) == "MyNet", "settings read from the old config file");
     String beeps = decode(0); printf("  [debug] beeps='%s' fault=%d edges=%zu\n", beeps.c_str(), (int)faults::current(), edges().size()); CHECK(beeps == "ss s", "good news: Wi-Fi connected (2 short) then SD found (1 short), and nothing else");

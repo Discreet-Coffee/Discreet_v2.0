@@ -29,6 +29,12 @@ class WebServer {
   String arg(const String& n) { auto it = args_.find(n); return it == args_.end() ? String("") : it->second; }
   bool hasArg(const String& n) { return args_.count(n) > 0; }
   String uri() { return uri_; }
+  // Only headers asked for with collectHeaders() are kept, as on the ESP32. A test without web_server.cpp asks itself.
+  static std::vector<String>& collected() { static std::vector<String> c; return c; }
+  void collectHeaders(const char* keys[], size_t n) { collected().assign(keys, keys + n); }
+  String header(const String& n) { for (auto& k : collected()) if (k == n) { auto it = headers_.find(n); return it == headers_.end() ? String("") : it->second; } return String(""); }
+  String hostHeader() { auto it = headers_.find("Host"); return it == headers_.end() ? String("") : it->second; }
+  void testHeaders(const std::map<String, String>& h) { headers_ = h; }   // sent with every request until changed
   HTTPUpload& upload() { return upload_; }
   void send(int code, const char* type, const String& body) { resp_.code = code; resp_.type = type ? type : ""; resp_.body = body; }
   void send(int code, const char* type, const char* body) { send(code, type, String(body ? body : "")); }
@@ -54,5 +60,5 @@ class WebServer {
   bool hasRoute(const String& uri, HTTPMethod m) { for (auto& r : routes_) if (r.uri == uri && (r.method == HTTP_ANY || r.method == m)) return true; return false; }
  private:
   struct Route { String uri; HTTPMethod method; THandlerFunction handler; THandlerFunction upload; };
-  std::vector<Route> routes_; THandlerFunction notFound_; std::map<String, String> args_; String uri_; HTTPUpload upload_; FakeResponse resp_; FakeClient client_;
+  std::map<String, String> headers_; std::vector<Route> routes_; THandlerFunction notFound_; std::map<String, String> args_; String uri_; HTTPUpload upload_; FakeResponse resp_; FakeClient client_;
 };

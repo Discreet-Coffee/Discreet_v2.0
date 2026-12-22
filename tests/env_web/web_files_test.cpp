@@ -86,6 +86,22 @@ int main() {
     r = server.upload("/api/files/upload", "empty.js", ""); CHECK(r.code == 303 && has("/empty.js"), "an empty file is allowed"); }
 
 
+  // MN-05 (V2.4.1): a page of some other website, open in a browser at home, could upload and delete files
+  printf("Requests sent by other websites:\n");
+  { wipe(); put("/keep.js", "1"); const char* keep[] = {"Origin"}; server.collectHeaders(keep, 1);
+    server.testHeaders({{"Host", "discreet.local"}, {"Origin", "https://bad.example"}});
+    auto r = server.request(HTTP_DELETE, "/api/files", {{"name", "keep.js"}}); CHECK(r.code == 403 && has("/keep.js"), "another website can't delete a file");
+    r = server.upload("/api/files/upload", "app.js", "evil"); CHECK(r.dropped && !has("/app.js") && !has("/upload.tmp"), "or upload one");
+    CHECK(server.request(HTTP_GET, "/keep.js").code == 200, "reading is not affected");
+    server.testHeaders({{"Host", "discreet.local"}, {"Origin", "http://discreet.local"}});
+    r = server.upload("/api/files/upload", "app.js", "ours"); CHECK(r.code == 303 && get("/app.js") == "ours", "the machine's own page still uploads");
+    server.testHeaders({{"Host", "192.168.1.22"}, {"Origin", "http://192.168.1.22"}});
+    CHECK(server.request(HTTP_DELETE, "/api/files", {{"name", "app.js"}}).code == 200, "and deletes, opened by its address too");
+    server.testHeaders({{"Host", "192.168.1.22"}});
+    CHECK(server.upload("/api/files/upload", "tool.js", "x").code == 303, "a program that sends no Origin (the touchscreen, curl) carries on");
+    server.testHeaders({}); }
+
+
   // S3 (Skorch, 2026-12-18): on the machine's own network (anyone nearby can join it) the card's
   // settings files can't be listed, downloaded or deleted. On the home Wi-Fi nothing changes.
   printf("Settings files on the machine's own network:\n");

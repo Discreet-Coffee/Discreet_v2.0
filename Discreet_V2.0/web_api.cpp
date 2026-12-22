@@ -166,6 +166,7 @@ void handleGetConfig(WebServer& server) {
 
 // On the own network the password was sent blank, so a blank one saved from there keeps the old one.
 void handleSaveConfig(WebServer& server) {
+  if (web_reply::fromAnotherSite(server)) return;
   String body = server.arg("plain");
   if (requestFromOwnNetwork(server)) {
     JsonDocument doc;
@@ -293,6 +294,7 @@ bool shotRunning(WebServer& server) {
 }
 
 void handleProfileSave(WebServer& server) {
+  if (web_reply::fromAnotherSite(server)) return;
   if (shotRunning(server)) return;
   const String body = server.arg("plain");
   char name[kProfileNameMaxLen + 1] = {0};
@@ -306,6 +308,7 @@ void handleProfileSave(WebServer& server) {
 }
 
 void handleProfileDelete(WebServer& server) {
+  if (web_reply::fromAnotherSite(server)) return;
   if (shotRunning(server)) return;
   const String name = server.arg("name");
   if (profile::isMaintenance(name.c_str())) { sendError(server, 400, "Maintenance is built in and cannot be deleted"); return; }

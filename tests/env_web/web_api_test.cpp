@@ -203,5 +203,24 @@ int main() {
     CHECK(!shot::tuneAskPending(), "learning off: never asks");
     predict::overrideReadyForTests(false); fakeLoadCellValid(true); settings::fakeActive().predictTrimG = 0; }
 
+  // MN-05 (V2.4.1): any website open in a browser at home could press the machine's buttons
+  printf("Requests sent by other websites:\n");
+  { web_api::registerRoutes(server);                 // the handlers answer on the last server registered: this one again
+    const char* keep[] = {"Origin"}; server.collectHeaders(keep, 1);
+    const std::map<String, String> bad = {{"Host", "discreet.local"}, {"Origin", "https://bad.example"}};
+    const int bloom = settings::live().bloomS; temperature::steam(false);
+    server.testHeaders(bad);
+    auto r = server.request(HTTP_POST, "/api/command", {}, "{\"command\":\"steamOn\"}"); CHECK(r.code == 403 && !temperature::steamMode(), "another website can't turn steam on");
+    r = server.request(HTTP_POST, "/api/adjust", {}, "{\"parameter\":\"bloomS\",\"delta\":1}"); CHECK(r.code == 403 && settings::live().bloomS == bloom, "or change a setting");
+    CHECK(server.request(HTTP_POST, "/api/config", {}, "{\"brewTempC\":20}").code == 403 && server.request(HTTP_POST, "/api/wifi", {}, "{\"ssid\":\"x\"}").code == 403, "or save the settings or the Wi-Fi");
+    CHECK(server.request(HTTP_POST, "/api/profile", {}, "{}").code == 403 && server.request(HTTP_DELETE, "/api/profile", {{"name", "x"}}).code == 403 && server.request(HTTP_POST, "/api/profiles/select", {}, "{\"name\":\"\"}").code == 403, "or touch the profiles");
+    CHECK(server.request(HTTP_GET, "/api/status").code == 200, "reading is not affected");
+    server.testHeaders({{"Host", "discreet.local"}, {"Origin", "null"}}); CHECK(server.request(HTTP_POST, "/api/command", {}, "{\"command\":\"steamOn\"}").code == 403, "a page that hides where it came from is refused too");
+    server.testHeaders({{"Host", "discreet.local"}, {"Origin", "http://discreet.local.bad.example"}}); CHECK(server.request(HTTP_POST, "/api/command", {}, "{\"command\":\"steamOn\"}").code == 403, "a name that only starts the same is refused");
+    server.testHeaders({{"Host", "192.168.4.1"}, {"Origin", "http://192.168.4.1"}}); CHECK(server.request(HTTP_POST, "/api/command", {}, "{\"command\":\"steamOff\"}").code == 200, "the machine's own page works, on its own network too");
+    server.testHeaders({{"Host", "Discreet.local"}, {"Origin", "http://discreet.local"}}); CHECK(server.request(HTTP_POST, "/api/command", {}, "{\"command\":\"steamOff\"}").code == 200, "capital letters don't matter");
+    server.testHeaders({{"Host", "192.168.1.22"}}); CHECK(server.request(HTTP_POST, "/api/command", {}, "{\"command\":\"steamOff\"}").code == 200, "the touchscreen and curl send no Origin: as before");
+    server.testHeaders({}); }
+
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All web API checks passed\n", failures); return failures ? 1 : 0;
 }

@@ -7,6 +7,7 @@
 #include "config.h"
 #include "own_network.h"
 #include "storage.h"
+#include "web_reply.h"
 
 namespace web_files {
 
@@ -96,6 +97,7 @@ void handleList(WebServer& server) {
 
 // ---- deleting ----
 void handleDelete(WebServer& server) {
+  if (web_reply::fromAnotherSite(server)) return;
   if (!server.hasArg("name")) {
     server.send(400, "text/plain", "Missing 'name' argument");
     return;
@@ -151,6 +153,11 @@ void handleUploadData(WebServer& server) {
     if (s_uploadBlocker && s_uploadBlocker()) {
       Serial.println("Upload refused: a shot is running");
       server.client().stop();   // the server then gives up on the upload straight away
+      return;
+    }
+    if (web_reply::isFromAnotherSite(server)) {
+      Serial.println("Upload refused: sent by another website");
+      server.client().stop();
       return;
     }
     if (s_uploadStarting) s_uploadStarting();   // the loop stops while the file arrives: heater off (MN-04)
