@@ -115,16 +115,41 @@ void handleDelete(WebServer& server) {
 }
 
 // ---- uploading ----
-File s_uploadFile;
+// A file arrives under a temporary name and takes its own name only once all of it is on the card (V2.4.1,
+// audit MN-06). So a full card or a lost connection leaves the old file as it was, not half a page.
+constexpr const char* kUploadTempPath = "/upload.tmp";
+File        s_uploadFile;
+String      s_uploadPath;                 // where it goes once it is complete
+const char* s_uploadError = nullptr;      // why it failed, for the page (nullptr = all well)
 bool (*s_uploadBlocker)() = nullptr;
 void (*s_uploadStarting)() = nullptr;
 
+// Gives up on the file arriving now: the temporary copy goes, the old file stays.
+void dropUpload(const char* why) {
+  if (s_uploadFile) s_uploadFile.close();
+  s_uploadFile = File();
+  storage::remove(kUploadTempPath);
+  s_uploadError = why;
+  Serial.printf("Upload failed: %s\n", why);
+}
+
+// True if the temporary copy on the card is as long as what was sent. A full card can take the writes
+// into its buffer and only lose them when the file is closed, so counting the writes is not enough.
+bool wholeFileArrived(size_t sentBytes) {
+  File f = storage::openRead(kUploadTempPath);
+  const bool whole = f && f.size() == sentBytes;
+  if (f) f.close();
+  return whole;
+}
+
 void handleUploadData(WebServer& server) {
+  constexpr const char* kCardFull = "The SD card is full or can't be written";
   HTTPUpload& upload = server.upload();
   if (upload.status == UPLOAD_FILE_START) {
+    s_uploadError = nullptr;
+    s_uploadFile = File();
     if (s_uploadBlocker && s_uploadBlocker()) {
       Serial.println("Upload refused: a shot is running");
-      s_uploadFile = File();
       server.client().stop();   // the server then gives up on the upload straight away
       return;
     }
@@ -132,22 +157,31 @@ void handleUploadData(WebServer& server) {
     const String name = upload.filename;
     if (!storage::isSafeFileName(name.c_str())) {
       Serial.println("Upload refused: unsafe file name");
-      s_uploadFile = File();
+      s_uploadError = "That file name can't be used";
       return;
     }
-    s_uploadFile = storage::openWrite(("/" + name).c_str());
-    if (!s_uploadFile) Serial.println("Failed to open file for writing");
+    s_uploadPath = "/" + name;
+    s_uploadFile = storage::openWrite(kUploadTempPath);
+    if (!s_uploadFile) dropUpload("The SD card can't be written. Is it in?");
   } else if (upload.status == UPLOAD_FILE_WRITE) {
-    if (s_uploadFile) s_uploadFile.write(upload.buf, upload.currentSize);
+    if (s_uploadFile && s_uploadFile.write(upload.buf, upload.currentSize) != upload.currentSize) dropUpload(kCardFull);
   } else if (upload.status == UPLOAD_FILE_END) {
-    if (s_uploadFile) {
-      s_uploadFile.close();
-      Serial.println("Upload finished");
-    }
+    if (!s_uploadFile) return;                  // it has failed already
+    s_uploadFile.close();
+    s_uploadFile = File();
+    if (!wholeFileArrived(upload.totalSize)) dropUpload(kCardFull);
+    else if (!storage::rename(kUploadTempPath, s_uploadPath.c_str())) dropUpload("The new file could not be put in place");
+    else Serial.println("Upload finished");
+  } else if (s_uploadFile) {                    // the connection was lost part way
+    dropUpload("The connection was lost");
   }
 }
 
 void handleUploadDone(WebServer& server) {
+  if (s_uploadError != nullptr) {
+    server.send(500, "text/plain", s_uploadError);
+    return;
+  }
   server.sendHeader("Location", "/upload.html?success=1");
   server.send(303);
 }

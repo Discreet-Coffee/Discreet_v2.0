@@ -40,14 +40,15 @@ class WebServer {
     uri_ = uri; args_ = args; if (!body.empty()) args_["plain"] = body; resp_ = FakeResponse();
     for (auto& r : routes_) if (r.uri == uri && (r.method == HTTP_ANY || r.method == m)) { r.handler(); return resp_; }
     if (notFound_) notFound_(); else resp_.code = 404; return resp_; }
-  FakeResponse upload(const String& uri, const String& filename, const String& data) {
+  FakeResponse upload(const String& uri, const String& filename, const String& data, long cutOff = -1) {
     uri_ = uri; resp_ = FakeResponse();
     for (auto& r : routes_) if (r.uri == uri && r.method == HTTP_POST && r.upload) {
       client_ = FakeClient();
-      upload_.filename = filename; upload_.status = UPLOAD_FILE_START; r.upload();
+      upload_.filename = filename; upload_.totalSize = 0; upload_.currentSize = 0; upload_.status = UPLOAD_FILE_START; r.upload();
       // a dropped connection: the ESP32 server aborts the upload and calls no handler
       if (client_.stopped) { upload_.status = UPLOAD_FILE_ABORTED; r.upload(); resp_.dropped = true; return resp_; }
-      for (size_t i = 0; i < data.size(); i += 1000) { size_t n = std::min<size_t>(1000, data.size() - i); memcpy(upload_.buf, data.data() + i, n); upload_.currentSize = n; upload_.status = UPLOAD_FILE_WRITE; r.upload(); }
+      for (size_t i = 0; i < data.size(); i += 1000) { size_t n = std::min<size_t>(1000, data.size() - i); memcpy(upload_.buf, data.data() + i, n); upload_.currentSize = n; upload_.status = UPLOAD_FILE_WRITE; r.upload(); upload_.totalSize += n;
+        if (cutOff >= 0 && (long)upload_.totalSize >= cutOff) { upload_.status = UPLOAD_FILE_ABORTED; r.upload(); resp_.dropped = true; return resp_; } }   // the connection is lost: no handler
       upload_.status = UPLOAD_FILE_END; r.upload(); r.handler(); return resp_; }
     resp_.code = 404; return resp_; }
   bool hasRoute(const String& uri, HTTPMethod m) { for (auto& r : routes_) if (r.uri == uri && (r.method == HTTP_ANY || r.method == m)) return true; return false; }

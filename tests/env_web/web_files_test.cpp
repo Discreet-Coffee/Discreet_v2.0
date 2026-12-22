@@ -70,6 +70,21 @@ int main() {
     web_files::setUploadStarting(nullptr);
     web_files::setUploadBlocker(nullptr); }
 
+  // MN-06 (V2.4.1): a failed upload used to say "Uploaded", and one cut off part way left half a file in place
+  printf("Uploads that go wrong:\n");
+  { wipe(); const String old(3000, 'o'), fresh(4000, 'n'); put("/app.js", old);
+    auto r = server.upload("/api/files/upload", "app.js", fresh, 2000);
+    CHECK(r.dropped && get("/app.js") == old && !has("/upload.tmp"), "the connection lost part way: the old file is still whole, nothing left over");
+    fakeState().room = 2500; r = server.upload("/api/files/upload", "app.js", fresh); fakeState().room = -1;
+    CHECK(r.code == 500 && r.body.find("full") != String::npos && get("/app.js") == old && !has("/upload.tmp"), "the card is full: it says so, and the old file is still whole");
+    fakeState().room = 2500; fakeState().lateFull = true; r = server.upload("/api/files/upload", "app.js", fresh); fakeState().room = -1; fakeState().lateFull = false;
+    CHECK(r.code == 500 && get("/app.js") == old && !has("/upload.tmp"), "the card only loses the end when the file is closed: noticed too");
+    storage::end(); fakeState().mountOk = false; r = server.upload("/api/files/upload", "app.js", fresh); fakeState().mountOk = true; storage::begin();
+    CHECK(r.code == 500 && get("/app.js") == old, "no card: it says so");
+    r = server.upload("/api/files/upload", "../x.js", "x"); CHECK(r.code == 500 && r.body.find("name") != String::npos, "a name that can't be used: it says so");
+    r = server.upload("/api/files/upload", "app.js", fresh); CHECK(r.code == 303 && get("/app.js") == fresh && !has("/upload.tmp"), "then it works again, and the new file is in place");
+    r = server.upload("/api/files/upload", "empty.js", ""); CHECK(r.code == 303 && has("/empty.js"), "an empty file is allowed"); }
+
 
   // S3 (Skorch, 2026-12-18): on the machine's own network (anyone nearby can join it) the card's
   // settings files can't be listed, downloaded or deleted. On the home Wi-Fi nothing changes.

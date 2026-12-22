@@ -26,7 +26,7 @@ async function uploadOne(file) {
   const body = new FormData();
   body.append('upload', file, file.name);
   const response = await fetch('/api/files/upload', { method: 'POST', body });
-  if (!response.ok) throw new Error('the machine said ' + response.status);
+  if (!response.ok) throw new Error((await response.text()) || 'the machine said ' + response.status);
 }
 
 async function uploadAll() {
