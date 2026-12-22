@@ -24,7 +24,7 @@ static void pass() {   // one pass of the real main loop, 1 ms
   fakeNow() = ++T; uint32_t now = fakeNow();
   pinInputs()[pins::kDimmerSync] = (g_switchOn && T % 10 != 9) ? 0 : 1;
   if (T % 100 == 50) fakeLoadCellSample(g_weight);
-  scale::update(now); pressure::update(shot::pressureReadable(), now); shot::update(now); faults::update(now);
+  scale::update(now); pressure::update(shot::pressureReadable(), now); shot::update(now);
 }
 static void run(long ms) { for (long i = 0; i < ms; i++) pass(); }
 static void freshShot() { g_switchOn = false; run(300); faults::begin(); settings::load(); fakeLoadCellReset(); fakeBle(false, 0); fakeLoadCellSample(0); g_weight = 0; setPressure(5.0); pump::begin(); pressure::begin(); valve::begin(); }

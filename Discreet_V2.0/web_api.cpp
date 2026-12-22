@@ -16,6 +16,7 @@
 #include "shot.h"
 #include "temperature.h"
 #include "types.h"
+#include "web_reply.h"
 #include "wifi_mode.h"
 
 namespace web_api {
@@ -96,30 +97,10 @@ const char* adviceFor(BeepKind kind, uint8_t number) {
   return "";
 }
 
-// Sends a JSON document as the reply.
-void sendJson(WebServer& server, int code, const JsonDocument& doc) {
-  String out;
-  serializeJson(doc, out);
-  server.send(code, "application/json", out);
-}
-
-void sendError(WebServer& server, int code, const char* message) {
-  JsonDocument doc;
-  doc["error"] = message;
-  sendJson(server, code, doc);
-}
-
-void sendOk(WebServer& server) { server.send(200, "application/json", "{\"ok\":true}"); }
-
-// Reads the JSON body of a POST. False (and a 400 sent) if it is not a JSON object.
-bool readBody(WebServer& server, JsonDocument& doc) {
-  const String body = server.arg("plain");
-  if (deserializeJson(doc, body.c_str(), body.length()) || !doc.is<JsonObject>()) {
-    sendError(server, 400, "Body must be a JSON object");
-    return false;
-  }
-  return true;
-}
+using web_reply::readBody;
+using web_reply::sendError;
+using web_reply::sendJson;
+using web_reply::sendOk;
 
 void handleAdjust(WebServer& server) {
   JsonDocument doc;
@@ -220,8 +201,8 @@ void handleWifi(WebServer& server) {
   if (ns == 0 || ns > kWifiSsidMaxLen) { sendError(server, 400, "the Wi-Fi name must be 1 to 32 characters"); return; }
   if (np > kWifiPasswordMaxLen || (np > 0 && np < 8)) { sendError(server, 400, "the password must be 8 to 63 characters (or none)"); return; }
   JsonDocument save;
-  save["wifiSsid"] = ssid;
-  save["wifiPassword"] = password;
+  save[settings::kWifiSsidKey] = ssid;
+  save[settings::kWifiPasswordKey] = password;
   char text[200];
   const size_t n = serializeJson(save, text, sizeof(text));
   if (settings::saveFromJson(text, n) == SaveResult::kInvalidJson) { sendError(server, 400, "could not save"); return; }
@@ -322,8 +303,9 @@ void handleProfileSave(WebServer& server) {
 
 void handleProfileDelete(WebServer& server) {
   if (shotRunning(server)) return;
-  const bool wasActive = (server.arg("name") == profile::activeName());
-  if (!profile::remove(server.arg("name").c_str())) { sendError(server, 404, "no such profile on the card"); return; }
+  const String name = server.arg("name");
+  const bool wasActive = (name == profile::activeName());
+  if (!profile::remove(name.c_str())) { sendError(server, 404, "no such profile on the card"); return; }
   if (wasActive) temperature::useBrewDefault();     // back to Classic's temperature
   sendOk(server);
 }
@@ -548,23 +530,37 @@ String calibrationJson() {
 
 void setLastRestart(const char* why) { s_lastRestart = why ? why : ""; }
 
+namespace {
+WebServer* s_server = nullptr;   // the server the routes are on (set by registerRoutes)
+
+// Each route is a plain function, not a lambda, so all of them share one std::function
+// wrapper in the web server (less flash). route<h> calls a handler with the server;
+// sendText<build> sends what a JSON builder returns.
+template <void (*Handler)(WebServer&)>
+void route() { Handler(*s_server); }
+
+template <String (*Build)()>
+void sendText() { s_server->send(200, "application/json", Build()); }
+}  // namespace
+
 void registerRoutes(WebServer& server) {
-  server.on("/api/status", HTTP_GET, [&server]() { server.send(200, "application/json", statusJson()); });
-  server.on("/api/adjust", HTTP_POST, [&server]() { handleAdjust(server); });
-  server.on("/api/command", HTTP_POST, [&server]() { handleCommand(server); });
-  server.on("/api/config", HTTP_GET, [&server]() { handleGetConfig(server); });
-  server.on("/api/config", HTTP_POST, [&server]() { handleSaveConfig(server); });
-  server.on("/api/wifi", HTTP_POST, [&server]() { handleWifi(server); });
-  server.on("/api/predict", HTTP_POST, [&server]() { handlePredict(server); });
-  server.on("/api/calibrate", HTTP_POST, [&server]() { handleCalibrate(server); });
-  server.on("/api/calibration", HTTP_GET, [&server]() { server.send(200, "application/json", calibrationJson()); });
-  server.on("/api/limits", HTTP_GET, [&server]() { server.send(200, "application/json", limitsJson()); });
-  server.on("/api/alerts", HTTP_GET, [&server]() { server.send(200, "application/json", alertsJson()); });
-  server.on("/api/profiles", HTTP_GET, [&server]() { handleProfileList(server); });
-  server.on("/api/profiles/select", HTTP_POST, [&server]() { handleProfileSelect(server); });
-  server.on("/api/profile", HTTP_GET, [&server]() { handleProfileGet(server); });
-  server.on("/api/profile", HTTP_POST, [&server]() { handleProfileSave(server); });
-  server.on("/api/profile", HTTP_DELETE, [&server]() { handleProfileDelete(server); });
+  s_server = &server;
+  server.on("/api/status", HTTP_GET, sendText<statusJson>);
+  server.on("/api/adjust", HTTP_POST, route<handleAdjust>);
+  server.on("/api/command", HTTP_POST, route<handleCommand>);
+  server.on("/api/config", HTTP_GET, route<handleGetConfig>);
+  server.on("/api/config", HTTP_POST, route<handleSaveConfig>);
+  server.on("/api/wifi", HTTP_POST, route<handleWifi>);
+  server.on("/api/predict", HTTP_POST, route<handlePredict>);
+  server.on("/api/calibrate", HTTP_POST, route<handleCalibrate>);
+  server.on("/api/calibration", HTTP_GET, sendText<calibrationJson>);
+  server.on("/api/limits", HTTP_GET, sendText<limitsJson>);
+  server.on("/api/alerts", HTTP_GET, sendText<alertsJson>);
+  server.on("/api/profiles", HTTP_GET, route<handleProfileList>);
+  server.on("/api/profiles/select", HTTP_POST, route<handleProfileSelect>);
+  server.on("/api/profile", HTTP_GET, route<handleProfileGet>);
+  server.on("/api/profile", HTTP_POST, route<handleProfileSave>);
+  server.on("/api/profile", HTTP_DELETE, route<handleProfileDelete>);
 }
 
 }  // namespace web_api

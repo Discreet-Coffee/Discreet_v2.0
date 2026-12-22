@@ -60,6 +60,7 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     check(/^Machine V2\.\d+\.\d+  ·  Memory 146 KB free, lowest 117 KB\nSpare stack: loop 1\.5 KB, scale 2\.9 KB, load cell 2\.0 KB$/.test(L.versionLine(d)), 'footer: version and memory: ' + L.versionLine(d));
     check(L.versionLine(st({ memory: Object.assign({}, status.memory, { scaleStackSpareBytes: -1 }) })).includes('scale off'), 'a task that is not running shows off');
     check(L.versionLine(st({ firmware: undefined, memory: undefined })) === 'Machine', 'an older machine without the readings: just Machine');
+    check(L.versionLine(st({ lastRestart: 'switched on' })).endsWith('\nLast restart: switched on'), 'the footer shows why the machine last restarted');
     // the layout: the screen's on a computer or a tablet held sideways, the phone's otherwise
     const lay = (w, h) => L.layoutFor(w, h);
     check(lay(390, 844).wide === false && lay(390, 844).scale === 1, 'a phone held upright gets the phone layout');

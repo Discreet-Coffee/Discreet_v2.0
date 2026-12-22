@@ -3,8 +3,8 @@
 #   Discreet_V2_full_flash_at_0x0.bin  everything in one file, for a first install over USB
 #                                       (web flasher or esptool, written at address 0x0)
 #   Discreet_V2_app.bin                 the program only, for updates (Wi-Fi update, or USB at 0x10000)
-# It also copies the web pages from sdcard/ into builds/sdcard_ready/, so that folder
-# never falls behind.
+# It also copies the web pages from sdcard/ into builds/sdcard_ready/ (emptied first), so that
+# folder never falls behind and never keeps a removed file.
 #
 # Expects the workspace layout in BUILDING.md: this repo in <workspace>/GIT/Discreet_V2.0, the
 # toolchain in <workspace>/.arduino-cli and the libraries in <workspace>/libraries/discreet_libraries.
@@ -44,6 +44,7 @@ cp "/x/b/$SKETCH.ino.bin" "$REPO/builds/Discreet_V2_app.bin"
   0x8000 "/x/b/$SKETCH.ino.partitions.bin" \
   0xe000 "$T/hardware/esp32/2.0.17/tools/partitions/boot_app0.bin" \
   0x10000 "/x/b/$SKETCH.ino.bin"
+rm -f "$REPO/builds/sdcard_ready"/*          # emptied first, so a file removed from sdcard/ is not shipped
 cp -f "$REPO/sdcard"/* "$REPO/builds/sdcard_ready/"
 
 if grep -aq "Users" "$REPO/builds/Discreet_V2_full_flash_at_0x0.bin"; then

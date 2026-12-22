@@ -2,7 +2,6 @@
 
 #include <Arduino.h>
 #include <HX711.h>
-#include <math.h>
 
 #include "config.h"
 #include "pins.h"

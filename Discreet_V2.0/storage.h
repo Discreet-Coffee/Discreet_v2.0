@@ -16,6 +16,7 @@
 #include <FS.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 namespace storage {
 
@@ -85,6 +86,9 @@ bool readFirstValid(const char* const* paths, uint8_t pathCount, TextValidator i
 // ---------------------------------------------------------------------------
 File openRead(const char* path);
 File openWrite(const char* path);   // creates the file, or replaces it
+
+// Writes a piece of text (no end-of-line added) to a file opened with openWrite.
+inline void writeString(File& f, const char* text) { f.write(reinterpret_cast<const uint8_t*>(text), strlen(text)); }
 
 // Calls the function once for every file in the top folder (folders are
 // skipped). Used to list the files.

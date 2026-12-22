@@ -22,11 +22,17 @@ String nameFromPath(const String& path) {
   return (path.length() > 0 && path[0] == '/') ? String(path.c_str() + 1) : path;
 }
 
+// A name that may not be served or deleted: not a safe file name, or the settings file
+// asked for from the machine's own network (S3).
+bool refusedName(WebServer& server, const String& name) {
+  return !storage::isSafeFileName(name.c_str()) ||
+         (isSettingsFileName(name.c_str()) && requestFromOwnNetwork(server));
+}
+
 // ---- serving ----
 void streamFileOrError(WebServer& server, const String& path) {
   const String name = nameFromPath(path);
-  if (!storage::isSafeFileName(name.c_str()) ||
-      (isSettingsFileName(name.c_str()) && requestFromOwnNetwork(server))) {   // S3: not on the own network
+  if (refusedName(server, name)) {
     server.send(404, "text/plain", "File Not Found");
     return;
   }
@@ -95,8 +101,7 @@ void handleDelete(WebServer& server) {
     return;
   }
   const String name = nameFromPath(server.arg("name"));
-  if (!storage::isSafeFileName(name.c_str()) ||
-      (isSettingsFileName(name.c_str()) && requestFromOwnNetwork(server))) {   // S3: not on the own network
+  if (refusedName(server, name)) {
     server.send(400, "text/plain", "Invalid file name");
     return;
   }
@@ -169,15 +174,25 @@ void serveRequestedFile(WebServer& server) {
   streamFileOrError(server, path);
 }
 
+namespace {
+WebServer* s_server = nullptr;   // the server the routes are on (set by registerRoutes)
+
+// Each route is a plain function, not a lambda, so all of them share one std::function
+// wrapper in the web server (less flash). route<h> calls a handler with the server.
+template <void (*Handler)(WebServer&)>
+void route() { Handler(*s_server); }
+}  // namespace
+
 void registerRoutes(WebServer& server) {
-  server.on("/", HTTP_GET, [&server]() { handleIndex(server); });
+  s_server = &server;
+  server.on("/", HTTP_GET, route<handleIndex>);
 
   // upload: the data handler runs while the file arrives, then the first handler redirects
-  server.on("/upload", HTTP_POST, [&server]() { handleUploadDone(server); }, [&server]() { handleUploadData(server); });
-  server.on("/api/files/upload", HTTP_POST, [&server]() { handleUploadDone(server); }, [&server]() { handleUploadData(server); });
+  server.on("/upload", HTTP_POST, route<handleUploadDone>, route<handleUploadData>);
+  server.on("/api/files/upload", HTTP_POST, route<handleUploadDone>, route<handleUploadData>);
 
-  server.on("/api/files", HTTP_GET, [&server]() { handleList(server); });
-  server.on("/api/files", HTTP_DELETE, [&server]() { handleDelete(server); });
+  server.on("/api/files", HTTP_GET, route<handleList>);
+  server.on("/api/files", HTTP_DELETE, route<handleDelete>);
 
 }
 

@@ -22,7 +22,6 @@
   };
   const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
   const f2 = (v) => (Math.round(v * 100) / 100).toFixed(2);
-  const sign = (v) => (v > 0 ? '+' : '') + f1(v);
 
   function inUse(m) {
     return '<b>' + (m.ready ? 'Switched on' : 'Switched off') + '</b>. Learning: <b>' + (m.learning ? 'on' : 'off') + '</b>.<br>' +

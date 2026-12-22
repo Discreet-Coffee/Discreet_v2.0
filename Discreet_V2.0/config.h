@@ -216,7 +216,6 @@ constexpr uint32_t kBeepGapMs             = 200;    // between short beeps
 constexpr uint32_t kBeepHeadsUpPauseMs    = 400;    // before the long beep of a heads-up
 constexpr uint32_t kBeepErrorLongGapMs    = 250;    // between the two long beeps of an error
 constexpr uint32_t kBeepErrorPauseMs      = 800;    // before the short beeps of an error
-constexpr uint32_t kErrorRepeatMs         = 10000;  // not used: errors beep once since 2026-12-03
 constexpr uint8_t  kBeepQueueLength       = 4;
 
 // Alerts for the screen and web page (/api/alerts): how many recent events are kept.
@@ -267,6 +266,10 @@ constexpr double   kPredictHighBar        = 7.0;     // above this pressure...
 constexpr float    kPredictHighLossGPerS  = 2.05f;   // ...the pump counts this much too much each second
 constexpr const char* kPredictFile        = "/predict.json";   // a builder's own calibration (flow_lab.h)
 constexpr const char* kShotsFile          = "/shots.json";     // the logged shots, kept through restarts (flow_lab.h)
+constexpr const char* kPredictTempPath    = "/predict.tmp";    // the safe save of those two files (storage::writeAtomic)
+constexpr const char* kPredictBackupPath  = "/predict.bak";
+constexpr const char* kShotsTempPath      = "/shots.tmp";
+constexpr const char* kShotsBackupPath    = "/shots.bak";
 constexpr uint8_t  kPredictFitMinShots    = 1;       // learning refits from the first shot with a cup weight (2026-12-21)
 constexpr uint8_t  kPredictSlopeMinShots  = 4;       // the loss per second is fitted only from this many (fewer: the fixed amount only)
 constexpr uint8_t  kPredictLearnShots     = 5;       // first learning: shots with a cup weight before it may be switched off (Skorch)

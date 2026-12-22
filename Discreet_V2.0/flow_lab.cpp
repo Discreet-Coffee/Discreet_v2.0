@@ -17,6 +17,7 @@
 #include "shot.h"
 #include "storage.h"
 #include "types.h"
+#include "web_reply.h"
 
 namespace flow_lab {
 
@@ -265,8 +266,6 @@ int16_t tenths(float v) {
   return static_cast<int16_t>(x > 32767.0f ? 32767.0f : (x < -32767.0f ? -32767.0f : x));
 }
 
-void writeLine(File& f, const char* text) { f.write(reinterpret_cast<const uint8_t*>(text), strlen(text)); }
-
 // Writes the log to /shotlog_N.csv. Returns N, or 0 if it could not. N goes round 1 to 99,
 // and the file kMaxShots back is deleted, so the card keeps only the shots in the list.
 uint8_t writeLog() {
@@ -285,15 +284,15 @@ uint8_t writeLog() {
   snprintf(line, sizeof(line), "# Discreet %s test shot. Model: stall %.1f bar, retain %.1f g + %.2f g/s above %.1f bar%s\n",
            config::kFirmwareVersion, cal.stallBar, static_cast<double>(cal.retainG), static_cast<double>(cal.highLossGPerS),
            cal.highBar, predict::usingBuiltIn() ? " (built in)" : "");
-  writeLine(f, line);
-  writeLine(f, "seconds,pumpPower,pressureBar,scaleG,pumpedG,predictedG\n");
+  storage::writeString(f, line);
+  storage::writeString(f, "seconds,pumpPower,pressureBar,scaleG,pumpedG,predictedG\n");
   for (uint16_t i = 0; i < s_rowCount; i++) {
     const LogRow& r = s_rows[i];
     char scaleText[12] = "";
     if (r.scale10 != kNoScaleRow) snprintf(scaleText, sizeof(scaleText), "%.1f", r.scale10 / 10.0);
     snprintf(line, sizeof(line), "%.2f,%u,%.2f,%s,%.1f,%.1f\n", r.tCs / 100.0, r.power, r.bar20 / 20.0, scaleText,
              r.pumped10 / 10.0, r.predicted10 / 10.0);
-    writeLine(f, line);
+    storage::writeString(f, line);
   }
   f.close();
   s_fileNo = n;
@@ -320,7 +319,7 @@ bool saveShots() {
   }
   String text;
   serializeJson(doc, text);
-  return storage::writeAtomic(config::kShotsFile, "/shots.tmp", "/shots.bak", text.c_str(), text.length());
+  return storage::writeAtomic(config::kShotsFile, config::kShotsTempPath, config::kShotsBackupPath, text.c_str(), text.length());
 }
 
 bool isUsableShotsText(const char* text, size_t len) {
@@ -329,7 +328,7 @@ bool isUsableShotsText(const char* text, size_t len) {
 }
 
 void loadShots() {
-  static const char* const kPaths[] = {config::kShotsFile, "/shots.tmp", "/shots.bak"};
+  static const char* const kPaths[] = {config::kShotsFile, config::kShotsTempPath, config::kShotsBackupPath};
   static char text[4096];
   uint8_t used = 0;
   s_shotCount = 0;
@@ -348,7 +347,6 @@ void loadShots() {
       s.shotNo = 0;                                // not this power-on: a cup question can't be for it
       s.avgBar = r[6] | 0.0f;
       s.highS = r[7] | 0.0f;
-      if (s.number > s_fileNo) s_fileNo = s.number;
     }
   }
   if (s_shotCount) s_fileNo = s_shots[s_shotCount - 1].number;   // the newest file: the next one follows it
@@ -506,7 +504,7 @@ bool saveCalibration(const predict::Calibration& c) {
   char text[640];
   const size_t len = serializeJson(doc, text, sizeof(text));
   if (len == 0 || len >= sizeof(text)) return false;
-  return storage::writeAtomic(config::kPredictFile, "/predict.tmp", "/predict.bak", text, len);
+  return storage::writeAtomic(config::kPredictFile, config::kPredictTempPath, config::kPredictBackupPath, text, len);
 }
 
 // Reads a saved calibration. False if the text is not one, or its numbers fail predict::valid().
@@ -539,7 +537,7 @@ bool isUsableCalibrationText(const char* text, size_t len) {
 // predict.json, or (a save cut off part way, review 2026-12-20) the new copy still in
 // predict.tmp, or the old one in predict.bak, as the settings do.
 bool loadCalibration() {
-  static const char* const kPaths[] = {config::kPredictFile, "/predict.tmp", "/predict.bak"};
+  static const char* const kPaths[] = {config::kPredictFile, config::kPredictTempPath, config::kPredictBackupPath};
   char text[640];
   uint8_t used = 0;
   if (!storage::readFirstValid(kPaths, 3, isUsableCalibrationText, text, sizeof(text), &used)) return false;
@@ -575,17 +573,10 @@ void refit() {
 // ---------------------------------------------------------------- the page
 WebServer* s_server = nullptr;
 
-void sendJson(int code, JsonDocument& doc) {
-  String out;
-  serializeJson(doc, out);
-  s_server->send(code, "application/json", out);
-}
-
-void sendError(int code, const char* message) {
-  JsonDocument doc;
-  doc["error"] = message;
-  sendJson(code, doc);
-}
+using web_reply::readBody;
+using web_reply::sendError;
+using web_reply::sendJson;
+using web_reply::sendOk;
 
 void handleGet() {
   JsonDocument doc;
@@ -656,8 +647,9 @@ void handleGet() {
   }
   predict::Calibration pf;
   JsonObject fp = doc["flowFit"].to<JsonObject>();           // the pump test as a flow table
-  fp["ok"] = flowProposal(pf);
-  if (fp["ok"]) {
+  const bool flowOk = flowProposal(pf);
+  fp["ok"] = flowOk;
+  if (flowOk) {
     JsonArray rows = fp["table"].to<JsonArray>();
     for (uint8_t i = 0; i < pf.rowCount; i++) {
       JsonObject o = rows.add<JsonObject>();
@@ -678,18 +670,17 @@ void handleGet() {
   learn["shots"] = sf.shots;
   learn["need"] = config::kPredictLearnShots;
   learn["done"] = settings::active().predictLearned;
-  sendJson(200, doc);
+  sendJson(*s_server, 200, doc);
 }
 
 void handlePost() {
   JsonDocument doc;
-  const String body = s_server->arg("plain");
-  if (deserializeJson(doc, body.c_str(), body.length()) || !doc.is<JsonObject>()) { sendError(400, "Body must be a JSON object"); return; }
+  if (!readBody(*s_server, doc)) return;
   const char* action = doc["action"] | "";
 
   if (strcmp(action, "arm") == 0) {
-    if (shot::brewSwitchOn()) { sendError(409, "Turn the brew switch off first"); return; }
-    if (shot::otherTestWaiting(&kRunner)) { sendError(409, "The OPV check is waiting for the brew switch: stop it first"); return; }
+    if (shot::brewSwitchOn()) { sendError(*s_server, 409, "Turn the brew switch off first"); return; }
+    if (shot::otherTestWaiting(&kRunner)) { sendError(*s_server, 409, "The OPV check is waiting for the brew switch: stop it first"); return; }
     JsonArray list = doc["powers"].as<JsonArray>();
     if (list.isNull()) {                                     // START on the page: the built-in list
       list = doc["powers"].to<JsonArray>();
@@ -697,13 +688,13 @@ void handlePost() {
       if (!doc["seconds"].is<int>()) doc["seconds"] = config::kFlowTestDefaultSeconds;
     }
     const int seconds = doc["seconds"] | 0;
-    if (list.size() == 0 || list.size() > config::kFlowTestMaxSteps) { sendError(400, "powers: 1 to 16 numbers"); return; }
-    if (seconds < 1 || seconds > config::kFlowTestMaxSeconds) { sendError(400, "seconds: 1 to 30"); return; }
+    if (list.size() == 0 || list.size() > config::kFlowTestMaxSteps) { sendError(*s_server, 400, "powers: 1 to 16 numbers"); return; }
+    if (seconds < 1 || seconds > config::kFlowTestMaxSeconds) { sendError(*s_server, 400, "seconds: 1 to 30"); return; }
     uint8_t powers[config::kFlowTestMaxSteps];     // checked in full first: a refused list changes nothing (MS-09)
     uint8_t n = 0;
     for (JsonVariant v : list) {
       const int p = v | -1;
-      if (p < config::kFlowTestMinPower || p > config::kFlowTestMaxPower) { sendError(400, "each power must be 80 to 255"); return; }
+      if (p < config::kFlowTestMinPower || p > config::kFlowTestMaxPower) { sendError(*s_server, 400, "each power must be 80 to 255"); return; }
       powers[n++] = static_cast<uint8_t>(p);
     }
     memcpy(s_powers, powers, n);
@@ -728,7 +719,7 @@ void handlePost() {
   } else if (strcmp(action, "cup") == 0) {
     const int i = doc["shot"] | -1;
     const float g = doc["grams"] | -1.0f;
-    if (i < 0 || i >= s_shotCount || !(g >= 0 && g < 500)) { sendError(400, "shot or grams not valid"); return; }
+    if (i < 0 || i >= s_shotCount || !(g >= 0 && g < 500)) { sendError(*s_server, 400, "shot or grams not valid"); return; }
     s_shots[i].cupG = g;
     saveShots();
     refit();
@@ -736,26 +727,26 @@ void handlePost() {
     const bool on = doc["on"] | false;
     // the first learning stays on until 5 shots have a cup weight (Skorch, 2026-12-21)
     if (!on && settings::active().predictOn && !settings::active().predictLearned) {
-      sendError(409, "Learning stays on until 5 shots have a cup weight"); return;
+      sendError(*s_server, 409, "Learning stays on until 5 shots have a cup weight"); return;
     }
-    if (!settings::setLogShots(on)) { sendError(500, "Could not save the setting on the card"); return; }
+    if (!settings::setLogShots(on)) { sendError(*s_server, 500, "Could not save the setting on the card"); return; }
   } else if (strcmp(action, "saveFlow") == 0) {
     predict::Calibration c;
-    if (!flowProposal(c)) { sendError(409, "Run the pump test first (at least 4 powers)"); return; }
-    if (!predict::setCalibration(c) || !saveCalibration(c)) { sendError(500, "Could not save /predict.json on the card"); return; }
+    if (!flowProposal(c)) { sendError(*s_server, 409, "Run the pump test first (at least 4 powers)"); return; }
+    if (!predict::setCalibration(c) || !saveCalibration(c)) { sendError(*s_server, 500, "Could not save /predict.json on the card"); return; }
     Serial.println("[predict] pump test saved as the flow table");
   } else if (strcmp(action, "builtIn") == 0) {
     storage::remove(config::kPredictFile);
-    storage::remove("/predict.bak");
-    storage::remove("/predict.tmp");
+    storage::remove(config::kPredictBackupPath);
+    storage::remove(config::kPredictTempPath);
     predict::useBuiltIn();
     settings::setPredictTrimG(0);
     Serial.println("[predict] back to the built-in numbers");
   } else {
-    sendError(400, "Unknown action");
+    sendError(*s_server, 400, "Unknown action");
     return;
   }
-  s_server->send(200, "application/json", "{\"ok\":true}");
+  sendOk(*s_server);
 }
 
 }  // namespace
@@ -832,9 +823,6 @@ void update(uint32_t nowMs) {
   r.predicted10 = tenths(predict::weightG());
 }
 
-}  // namespace flow_lab
-
-namespace flow_lab {
 uint8_t learnShots() {
   uint8_t n = 0;
   for (uint8_t i = 0; i < s_shotCount; i++) if (cupOf(s_shots[i]) > 0) n++;

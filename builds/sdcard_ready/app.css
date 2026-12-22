@@ -82,7 +82,6 @@ main { max-width: 560px; margin: 0 auto; padding: var(--gap); }
 .btn.big-btn { min-height: 62px; font-size: 20px; }
 .btn.pm { font-size: 28px; font-weight: 600; min-height: 52px; }
 .btns2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.btns3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .btns4 { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 8px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 

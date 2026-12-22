@@ -45,6 +45,15 @@ static Action goOwn(OwnReason why, uint32_t nowMs) {
   return Action::kStartOwn;
 }
 
+// Back to the home Wi-Fi from its own network: the own network can be switched off.
+static Action goHome() {
+  s_mode = Mode::kHome;
+  s_reason = OwnReason::kNone;
+  s_homeBack = false;
+  s_lost = false;
+  return Action::kStopOwn;
+}
+
 Action finishStart(bool homeConnected, uint32_t nowMs) {
   if (s_mode != Mode::kStarting) return Action::kNone;
   if (!s_homeSet) return goOwn(OwnReason::kNotSet, nowMs);
@@ -81,11 +90,7 @@ Action update(bool homeConnected, uint32_t nowMs) {
   if (s_try == TryState::kJoined && s_mode == Mode::kOwn) {
     if (!homeConnected) { s_try = TryState::kFailed; return Action::kNone; }
     if (nowMs - s_joinedAtMs < config::kNewWifiHandoverMs) return Action::kNone;
-    s_mode = Mode::kHome;
-    s_reason = OwnReason::kNone;
-    s_homeBack = false;
-    s_lost = false;
-    return Action::kStopOwn;
+    return goHome();
   }
   switch (s_mode) {
     case Mode::kStarting:                       // normally ended by finishStart()
@@ -103,11 +108,7 @@ Action update(bool homeConnected, uint32_t nowMs) {
       if (homeConnected) {
         if (s_useHomeRequested) {
           s_useHomeRequested = false;
-          s_mode = Mode::kHome;
-          s_reason = OwnReason::kNone;
-          s_homeBack = false;
-          s_lost = false;
-          return Action::kStopOwn;
+          return goHome();
         }
         s_homeBack = !s_dismissed;
         return Action::kNone;
