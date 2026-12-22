@@ -48,6 +48,8 @@ Built with ESP32 core 2.0.17 and the prototype's libraries. V2.1.2: flash 1,208,
 | Audit branch V2.3.0 flashed, web files uploaded | 2026-12-18 | Pass | Over Wi-Fi (machine 192.168.1.22 after a router change). 13 files uploaded with `POST /api/files/upload`, all byte-identical when read back; `themes.html` and `themes_page.js` deleted |
 | Flow test (predicted weight), two sweeps | 2026-12-18 | Pass | 12 powers each, 10 s pumping, 10 s drips, load cell, no portafilter, 30 C. Repeat within a few %. Found: brew switch left on after All done gave E8 at 90 s (fixed in V2.3.1, not yet flashed) |
 
+| V2.3.14 and screen V1.4.15 flashed | 2026-12-22 | Pass | Over Wi-Fi, idle at 30 C. 2 web files byte-identical, no alerts. The test itself not run again yet |
+| New install test, first real run (V2.3.13) | 2026-12-22 | Restarted | The pressures were tested (Skorch), then a brownout restart and the Maintenance question. No results file saved. Fixed to explain itself in V2.3.14 (TODO.md item 40) |
 | V2.3.13 and screen V1.4.14 flashed | 2026-12-22 | Pass | Over Wi-Fi, idle at 30 C. 7 web files byte-identical, relay setting saved, profiles in the new order, no alerts. Lowest free memory 31 KB |
 
 ## Not verified, and where to look first

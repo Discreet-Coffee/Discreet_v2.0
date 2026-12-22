@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.3.13";
+constexpr const char* kFirmwareVersion = "V2.3.14";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -347,12 +347,14 @@ constexpr double   kInstallCutBar         = 11.5;    // never past this: the rea
 constexpr uint32_t kInstallDryMs          = 15000;   // still under kInstallDryBar after this: no water, or no reading
 constexpr double   kInstallDryBar         = 1.0;
 constexpr double   kInstallOpvBar         = 8.0;     // stopped at this or more: most likely a 9 bar OPV
-// The valve relay: click, click, click. Pressure leaves the boiler when the valve opens again into
-// the emptied group, so the reading is taken then (the sensor is on the boiler side).
+// The valve relay. Pressure leaves the boiler when the valve opens again into the emptied group, so the
+// reading is taken then (the sensor is on the boiler side). One click, and more only if pressure is left:
+// each one can dip a weak power supply enough to restart the machine (V2.3.14, was 3 to 6). One is
+// enough: 12 bar to 0 in half a second in opvtest_15 to 18.
 constexpr uint32_t kInstallReleaseMs      = 1000;
 constexpr uint32_t kInstallReopenMs       = 1000;
-constexpr uint8_t  kInstallMinClicks      = 3;
-constexpr uint8_t  kInstallMaxClicks      = 6;
+constexpr uint8_t  kInstallMinClicks      = 1;
+constexpr uint8_t  kInstallMaxClicks      = 3;
 constexpr double   kInstallEmptyBar       = 1.0;     // counts as empty
 // The heater
 constexpr float    kInstallTempsC[]       = {40, 60, 80, 90};

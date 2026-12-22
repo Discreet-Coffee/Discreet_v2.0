@@ -118,6 +118,9 @@ void setup() {
 
   network::startUpdates();
   web_server::begin();
+  const esp_reset_reason_t reason = esp_reset_reason();
+  install_test::afterRestart(reason == ESP_RST_POWERON ? install_test::Restart::kSwitchedOn
+                             : reason == ESP_RST_BROWNOUT ? install_test::Restart::kPowerDipped : install_test::Restart::kOther);
   web_files::setUploadBlocker(shot::brewSwitchOn);   // no uploads during a shot
   web_files::setUploadStarting(temperature::heaterOff);   // the loop stops while a file arrives: heater off, as for updates
 

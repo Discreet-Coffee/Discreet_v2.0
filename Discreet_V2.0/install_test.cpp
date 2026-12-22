@@ -31,6 +31,7 @@ enum class Phase : uint8_t {
   kArmed,        // waiting for the brew switch
   kClimb,        // the pump on, to the next pressure
   kHold,         // the pump off at that pressure
+  kSaved,        // the pressures are on the card: the valve is next
   kRelease,      // the valve relay lets go (the boiler shut, the group emptied)
   kReopen,       // the valve open again (the boiler empties into the group)
   kSwitchOff,    // done with the pump: waiting for the brew switch to go off
@@ -89,7 +90,15 @@ bool       s_reached = false;
 double     s_peakC = 0;
 TempResult s_temps[config::kInstallTempCount];
 
-bool pumping(Phase p) { return p == Phase::kClimb || p == Phase::kHold || p == Phase::kRelease || p == Phase::kReopen; }
+// Where the test is, kept on the card while it runs, so a restart in the middle can be explained (V2.3.14)
+enum class Stage : uint8_t { kPressure, kValve, kSwitchOff, kHeater };
+constexpr const char* kPlaceFile = "/installtest.run";
+bool     s_holdOff = false;           // restarted in the middle: the pump stays off until the brew switch goes off
+uint32_t s_holdSinceMs = 0;           // (0 = the first pass has not come yet)
+
+bool pumping(Phase p) {
+  return p == Phase::kClimb || p == Phase::kHold || p == Phase::kSaved || p == Phase::kRelease || p == Phase::kReopen;
+}
 bool running() { return s_phase == Phase::kArmed || pumping(s_phase) || s_phase == Phase::kSwitchOff || s_phase == Phase::kHeat; }
 
 void toPhase(Phase p) {
@@ -103,6 +112,7 @@ const char* phaseName(Phase p) {
     case Phase::kArmed:     return "armed";
     case Phase::kClimb:     return "climb";
     case Phase::kHold:      return "hold";
+    case Phase::kSaved:
     case Phase::kRelease:   return "release";
     case Phase::kReopen:    return "reopen";
     case Phase::kSwitchOff: return "switchOff";
@@ -175,6 +185,14 @@ void writeFile() {
   f.close();
 }
 
+// The stage, and how the parts before it went, as three digits.
+void savePlace(Stage stage) {
+  const char text[3] = {static_cast<char>('0' + static_cast<int>(stage)), static_cast<char>('0' + static_cast<int>(s_pressure)),
+                        static_cast<char>('0' + static_cast<int>(s_valve))};
+  storage::writeText(kPlaceFile, text, sizeof(text));
+}
+void forgetPlace() { if (storage::exists(kPlaceFile)) storage::remove(kPlaceFile); }
+
 // ---------------------------------------------------------------- ending it
 // The pump off, the valve back to normal, the boiler back to Maintenance's 30 C. The message is set first.
 void finish(Phase how) {
@@ -191,6 +209,7 @@ void finish(Phase how) {
   temperature::clearTestTarget();
   toPhase(how);
   writeFile();
+  forgetPlace();
   if (how == Phase::kPassed) buzzer::play({BeepKind::kGoodNews, 2});
   Serial.printf("[install test] %s: %s\n", phaseName(how), s_message);
 }
@@ -211,6 +230,7 @@ void pumpDone() {
   pump::stop();
   valve::close();
   toPhase(Phase::kSwitchOff);
+  savePlace(Stage::kSwitchOff);
   buzzer::play({BeepKind::kGoodNews, 2});
   say("Pressure done. Now turn the brew switch off");
 }
@@ -218,7 +238,7 @@ void pumpDone() {
 void click() {
   valve::release();
   toPhase(Phase::kRelease);
-  say("Letting the pressure out: listen for the clicks");
+  say("Letting the pressure out: listen for the click");
 }
 
 // The steps are over (or it went as high as it can): the valve next, if its relay is fitted.
@@ -227,7 +247,9 @@ void pressureDone(Outcome how) {
   s_pressure = how;
   if (valve::fitted()) {
     s_clicks = 0;
-    click();
+    writeFile();                                      // before the click: a weak power supply can restart the machine on it
+    savePlace(Stage::kValve);
+    toPhase(Phase::kSaved);
   } else {
     s_valve = Outcome::kSkipped;
     pumpDone();
@@ -298,6 +320,7 @@ void runHold(double bar) {
 }
 
 void runValve(double bar) {
+  if (s_phase == Phase::kSaved) { click(); return; }  // a new pass, so the save does not shorten the first click
   if (s_phase == Phase::kRelease) {
     if (s_nowMs - s_phaseMs < config::kInstallReleaseMs) return;
     valve::close();                                   // open to the group again: the boiler empties
@@ -353,6 +376,7 @@ void nextTemp(uint8_t from) {
 
 void startHeating() {
   writeFile();                                        // the pressure part, before its rows go
+  savePlace(Stage::kHeater);
   startRows(true);
   s_lastAskMs = s_nowMs;
   nextTemp(0);
@@ -414,12 +438,14 @@ void runHeat() {
 }
 
 // ---------------------------------------------------------------- the shot module's hooks
-// Also taken while heating, so a brew switch turned on then does nothing (the pump is held off).
-bool wants() { return s_phase == Phase::kArmed || s_phase == Phase::kHeat; }
+// Also taken while heating, so a brew switch turned on then does nothing (the pump is held off), and after a
+// restart in the middle, when the brew switch is most likely still on.
+bool wants() { return s_phase == Phase::kArmed || s_phase == Phase::kHeat || s_holdOff; }
 
 void start(uint32_t nowMs) {
   s_nowMs = nowMs;
   if (s_phase != Phase::kArmed) return;
+  savePlace(Stage::kPressure);
   pressure::setStuckCheck(false);                     // the test has its own cut (kInstallCutBar)
   valve::close();
   startRows(false);
@@ -447,6 +473,7 @@ void run(uint32_t nowMs) {
 
 void end() {
   pressure::setStuckCheck(true);
+  s_holdOff = false;
   if (pumping(s_phase)) {
     say("Stopped: the brew switch went off too soon");
     finish(Phase::kStopped);
@@ -543,7 +570,7 @@ void startTest() {
   profile::select(config::kMaintenanceName);          // 30 C from here on, even after a power cut
   temperature::useBrewDefault();
   toPhase(Phase::kArmed);
-  say("Blind basket in and locked, then turn the brew switch on and leave it on");
+  say("Test started. Now turn the brew switch on, and leave it on");
   sendOk(*s_server);
 }
 
@@ -577,8 +604,44 @@ void begin(WebServer& server) {
   shot::addTestRunner(&kRunner);
 }
 
+void afterRestart(Restart why) {
+  char place[8] = "";
+  size_t length = 0;
+  if (!storage::exists(kPlaceFile)) return;
+  const bool read = storage::readText(kPlaceFile, place, sizeof(place), &length) && length == 3;
+  forgetPlace();
+  if (!read || place[0] < '0' || place[0] > '3' || place[1] < '0' || place[1] > '4' || place[2] < '0' || place[2] > '4') return;
+  const Stage stage = static_cast<Stage>(place[0] - '0');
+  s_pressure = static_cast<Outcome>(place[1] - '0');
+  s_valve = static_cast<Outcome>(place[2] - '0');
+  s_holdOff = true;
+  if (why == Restart::kSwitchedOn) {
+    say("Stopped: the machine was switched off during the test");
+    toPhase(Phase::kStopped);
+    return;
+  }
+  if (stage == Stage::kPressure)    s_pressure = Outcome::kFailed;
+  else if (stage == Stage::kValve)  s_valve = Outcome::kFailed;
+  else if (stage == Stage::kHeater) s_heater = Outcome::kFailed;
+  const char* part = stage == Stage::kPressure ? "pressure test" : stage == Stage::kHeater ? "heater test" : "valve test";
+  if (why == Restart::kPowerDipped && stage == Stage::kValve) {
+    say("The machine restarted when the 3-way valve clicked, because its power dipped. Check the power supply and its wiring, "
+        "and the wiring to the relay and the valve.");
+  } else if (why == Restart::kPowerDipped) {
+    snprintf(s_message, sizeof(s_message), "The machine restarted during the %s, because its power dipped. Check the power supply and its wiring.", part);
+  } else {
+    snprintf(s_message, sizeof(s_message), "The machine restarted during the %s. Run the test again. If it happens again, ask on the Discord.", part);
+  }
+  toPhase(Phase::kFailed);
+  Serial.printf("[install test] %s\n", s_message);
+}
+
 void update(uint32_t nowMs) {
   s_nowMs = nowMs;
+  if (s_holdOff) {                                    // the brew switch was not on after all: nothing to hold
+    if (s_holdSinceMs == 0) s_holdSinceMs = nowMs ? nowMs : 1;
+    else if (!shot::brewSwitchOn() && nowMs - s_holdSinceMs >= 1000) s_holdOff = false;
+  }
   if (s_phase == Phase::kHeat) {
     runHeat();
   } else if (s_phase == Phase::kArmed && nowMs - s_phaseMs >= config::kInstallArmedMs) {

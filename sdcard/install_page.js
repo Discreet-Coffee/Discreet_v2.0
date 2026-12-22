@@ -60,6 +60,7 @@
     last = j;
     if (j.running) endShown = false;
     $('status').textContent = Date.now() < noteUntil ? noteText : ['failed', 'idle'].includes(j.phase) ? '' : j.message;
+    $('status').className = 'status' + (j.phase === 'armed' && Date.now() >= noteUntil ? ' go' : '');
     const bad = j.phase === 'failed';
     const n = $('note');
     n.className = 'note' + (bad ? ' bad' : ' warn') + (bad || j.warning ? '' : ' hidden');
@@ -103,6 +104,7 @@
   async function begin() {
     show('relayOv', false);
     rows = [];
+    note('Starting...');
     if (await act('start')) { noteUntil = 0; endShown = false; }
   }
 

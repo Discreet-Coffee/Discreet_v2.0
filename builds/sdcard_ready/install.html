@@ -16,6 +16,7 @@
     body { padding-bottom: 24px; }
     #chart { width: 100%; height: auto; display: block; }
     .status { font-size: 17px; font-weight: 700; text-align: center; min-height: 1.3em; }
+    .status.go { color: var(--green); font-size: 19px; }
     .steps { margin: 0; padding-left: 22px; font-size: 15px; line-height: 1.45; }
     .steps li { margin: 4px 0; }
     .checks { list-style: none; margin: 0; padding: 0; font-size: 15px; }
@@ -36,16 +37,15 @@
     <div class="card stack">
       <div class="ctitle">NEW INSTALL TEST</div>
       <ol class="steps" id="steps">
-        <li>Fill the water tank. Take the portafilter out, tap FLUSH on the Brew page and run water through until it comes out steadily.</li>
-        <li>Brew switch off. Put the <b>blind basket</b> in and lock it in firmly.</li>
-        <li>Stay with the machine, and keep this page open and your phone awake.</li>
-        <li>Tap START, then turn the brew switch on and leave it on until you're told.</li>
+        <li>Fill the water tank.</li>
+        <li>Put the <b>blind basket</b> in and lock it in firmly.</li>
+        <li>Tap START, then turn the brew switch on.</li>
       </ol>
-      <div class="status" id="status"></div>
       <div class="btns2">
         <button class="btn green big-btn" id="start" type="button">START</button>
         <button class="btn outline-red big-btn" id="stop" type="button">STOP</button>
       </div>
+      <div class="status" id="status"></div>
       <div class="note hidden" id="note"></div>
     </div>
 
@@ -59,7 +59,8 @@
     </div>
 
     <div class="sub small">The pressure is tested first, with cold water: 3 to 10 bar, one bar at a time. Then the
-      3-way valve, then the heater: 40, 60, 80 and 90 &deg;C. The heater part takes a while. If anything looks,
+      3-way valve, then the heater: 40, 60, 80 and 90 &deg;C. The heater part takes a while. Stay with the
+      machine, and keep this page open. If anything looks,
       sounds or smells wrong, switch off at the wall.</div>
   </main>
 

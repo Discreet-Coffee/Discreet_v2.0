@@ -29,6 +29,7 @@ static int failures = 0;
 // The machine. Pressure is on the boiler side: it climbs while the pump runs against the blind basket, up to
 // the OPV (and up to what that power can push), and leaves only when the valve opens into an emptied group.
 static double g_bar = 0, g_opv = 12, g_leakPerS = 0, g_capPerPower = 0;      // cap: bar per unit of pump power (0 = none)
+static double g_leftAfterClick = 0.02;                                        // of the pressure (12 bar to 0 on Skorch's machine)
 static bool g_relayWorks = true, g_groupEmpty = false, g_dry = false;
 // The boiler: the element has some lag, so it overshoots, and it cools slowly.
 static double g_c = 25, g_element = 0, g_heatPerS = 1.0, g_lagS = 4;
@@ -42,7 +43,7 @@ static void tick(bool brewOn) {
   const bool valveOpen = brewOn && !(valve::isReleased() && g_relayWorks);
   if (!valveOpen) g_groupEmpty = true;
   else {
-    if (g_groupEmpty) { g_bar *= 0.25; g_groupEmpty = false; }
+    if (g_groupEmpty) { g_bar *= g_leftAfterClick; g_groupEmpty = false; }
     if (lv > 0 && !g_dry) {
       double cap = g_opv; if (g_capPerPower > 0 && lv * g_capPerPower < cap) cap = lv * g_capPerPower;
       if (g_bar < cap) g_bar += (lv - 100) / 50.0 * dt;
@@ -72,7 +73,7 @@ int main() {
   auto phase = [&]() { return std::string(get()["phase"].as<const char*>()); };
   auto file = [&](const char* n) { std::string f; FILE* fp = fopen((fakeState().root + n).c_str(), "r"); static char b[65536];
                                    size_t k = fp ? fread(b, 1, sizeof(b), fp) : 0; if (fp) fclose(fp); f.assign(b, k); return f; };
-  auto cool = [&]() { g_c = 25; g_element = 0; g_bar = 0; g_opv = 12; g_leakPerS = 0; g_capPerPower = 0; g_relayWorks = true; g_dry = false; g_groupEmpty = false;
+  auto cool = [&]() { g_c = 25; g_element = 0; g_bar = 0; g_opv = 12; g_leakPerS = 0; g_capPerPower = 0; g_relayWorks = true; g_leftAfterClick = 0.02; g_dry = false; g_groupEmpty = false;
                       g_ssrStuck = g_heaterDead = g_noThermo = false; g_dt = 1; faults::begin(); run(1500, false); post("reset"); };
   auto relay = [&](bool on) { settings::setValveRelay(on); };
   // The brew switch on until the pump part is over (or ms).
@@ -117,7 +118,7 @@ int main() {
     CHECK(near, "each hold is at its pressure");
     CHECK(t.maxPower == 150, "150 was enough, so the power never went up");
     CHECK(t.maxBar < 11 && !t.e2, "never far past 10 bar, and no E2");
-    CHECK(t.clicks == 3, "three clicks of the valve");
+    CHECK(t.clicks == 1, "one click of the valve is enough");
     CHECK(!t.heated, "the heater stays at 30 C through the whole pressure part");
     auto d = get(); CHECK(d["pressure"] == "ok" && d["valve"] == "ok" && phase() == "switchOff" && std::string(d["message"].as<const char*>()).find("brew switch off") != std::string::npos,
           "pressure and valve passed; it asks for the brew switch off");
@@ -141,9 +142,13 @@ int main() {
 
   printf("A relay that does nothing:\n");
   { cool(); relay(true); g_relayWorks = false; post("start"); Trace t = pumpPart(200000); auto d = get();
-    CHECK(t.clicks == 6 && d["valve"] == "failed" && phase() == "failed" && !valve::isReleased(), "six clicks, then it fails and says the pressure would not go");
+    CHECK(t.clicks == 3 && d["valve"] == "failed" && phase() == "failed" && !valve::isReleased(), "three clicks, then it fails and says the pressure would not go");
     run(3000, true); CHECK(DimHistory::last() == 0, "the pump stays off with the brew switch still on"); run(500, false);
     CHECK(phase() == "failed" && temperature::targetDisplayC() < 31, "and the heater part never starts"); }
+
+  printf("A valve that lets the pressure go slowly:\n");
+  { cool(); relay(true); g_leftAfterClick = 0.25; post("start"); Trace t = pumpPart(200000);
+    CHECK(t.clicks == 2 && get()["valve"] == "ok", "a second click only because pressure was left"); post("stop"); run(500, false); }
 
   printf("A 9 bar OPV:\n");
   { cool(); relay(true); g_opv = 9.3; post("start"); Trace t = pumpPart(300000); auto d = get();
@@ -167,6 +172,34 @@ int main() {
     CHECK(phase() == "stopped" && DimHistory::last() == 0, "the brew switch off too soon stops it, with no heating"); run(3000, false); CHECK(temperature::targetDisplayC() < 31 && phase() == "stopped", "still 30 C"); }
   { cool(); post("start"); run(4000, true); post("stop"); CHECK(phase() == "stopped" && DimHistory::last() == 0, "STOP: the pump is off at once"); run(3000, true); CHECK(DimHistory::last() == 0, "and stays off"); run(400, false); }
   { cool(); post("start"); g_dt = 5; run(601000, false); g_dt = 1; CHECK(phase() == "stopped", "no brew switch for 10 minutes: forgotten"); }
+
+  printf("The machine restarts in the middle (V2.3.14):\n");
+  // As a restart leaves it: what the card holds, the test's memory gone, and the brew switch still on.
+  auto msg = [&]() { return std::string(get()["message"].as<const char*>()); };
+  auto restart = [&](const std::string& place, install_test::Restart why, bool brewOn) {
+    post("stop"); run(500, false); post("reset"); g_bar = 0;
+    FILE* f = fopen((fakeState().root + "/installtest.run").c_str(), "w"); fputs(place.c_str(), f); fclose(f);
+    install_test::afterRestart(why); run(3000, brewOn); };
+  { cool(); relay(true); post("start"); CHECK(msg().find("Test started") == 0, "START says so, and what to do next");
+    CHECK(file("/installtest.run").empty(), "nothing kept before the brew switch goes on");
+    run(1000, true); CHECK(file("/installtest.run") == "000", "its place is on the card while the pressure is tested");
+    ::remove((fakeState().root + "/installtest_pressure.csv").c_str());
+    for (long i = 0; i < 200000 && !valve::isReleased(); i++) tick(true);
+    CHECK(file("/installtest.run") == "110" && file("/installtest_pressure.csv").find("seconds,pressureBar") != std::string::npos, "both the place and the pressures are saved before the first click");
+    const std::string atClick = file("/installtest.run");
+    pumpPart(60000); CHECK(file("/installtest.run") == "211", "then waiting for the brew switch");
+    run(300, false); CHECK(file("/installtest.run") == "311", "then the heater"); post("stop"); CHECK(file("/installtest.run").empty(), "gone once the test is over");
+    restart(atClick, install_test::Restart::kPowerDipped, true); auto d = get();
+    CHECK(d["phase"] == "failed" && d["pressure"] == "ok" && d["valve"] == "failed" && msg().find("valve clicked") != std::string::npos, "a power dip on a click: it says so, and the pressures still count");
+    CHECK(!shot::maintenanceAsk() && DimHistory::last() == 0 && shot::brewSwitchOn(), "the brew switch still on: no Maintenance question, and no pump");
+    CHECK(file("/installtest.run").empty() && temperature::targetDisplayC() < 31, "said once, at 30 C");
+    run(500, false); run(500, true); CHECK(shot::maintenanceAsk(), "the next brew switch on is a normal one"); run(500, false);
+    CHECK(post("start") == 200, "and the test can be run again"); }
+  { restart("311", install_test::Restart::kPowerDipped, false); auto d = get(); CHECK(d["heater"] == "failed" && d["valve"] == "ok" && msg().find("heater test") != std::string::npos, "a dip while heating");
+    run(300, true); CHECK(shot::maintenanceAsk(), "the brew switch was off, so nothing is held back"); run(500, false); }
+  { restart("000", install_test::Restart::kOther, true); CHECK(phase() == "failed" && msg().find("Discord") != std::string::npos, "any other restart"); run(500, false); }
+  { restart("110", install_test::Restart::kSwitchedOn, true); CHECK(phase() == "stopped" && !shot::maintenanceAsk() && DimHistory::last() == 0, "switched off at the wall: stopped, not failed, and no pump"); run(500, false); }
+  { restart("9x", install_test::Restart::kPowerDipped, false); CHECK(phase() == "idle", "a damaged file is ignored"); }
 
   printf("The heater:\n");
   auto toHeat = [&]() { cool(); relay(false); post("start"); pumpPart(200000); run(300, false); };

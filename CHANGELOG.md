@@ -14,6 +14,20 @@ need each other are named in both.
 
 ---
 
+## V2.3.14 (2026-12-22) - flashed 2026-12-22
+
+**The new install test after its first real run: a restart is explained, one valve click, clearer steps.** Screen V1.4.15. TODO item 39.
+
+- What happened: on Skorch's machine the pressures were tested, then the Maintenance question appeared. The machine had restarted (`lastRestart`: brownout, the power supply dipped), so the test was forgotten with the brew switch still on. No results file had been saved, so exactly when is not proven; the first valve click comes right after the pressures. Someone on the Discord also reported a brownout on switching the valve.
+- The test keeps its place on the card while it runs (`/installtest.run`). After a restart in the middle it says which part it was in and why, the pump stays off until the brew switch has gone off, and the Maintenance question is not asked.
+- The pressures are saved to the card before the valve clicks.
+- One valve click (was 3 to 6), and up to 3 only if pressure is left (Skorch's idea: every click is a chance of a dip). In opvtest_15 to 18 one click took 12 bar to 0 in half a second.
+- The steps are now: fill the tank, blind basket in, START then the brew switch (Skorch). START answers at once, right under the button: "Test started. Now turn the brew switch on, and leave it on".
+- This does not cure the dip itself. The likely cause is the relay module being powered from the ESP32's 3.3 V pin (TODO item 40).
+- Tested: 28/28 suites (new checks: a restart in each part, the brew switch still on, a valve that empties slowly), shot_vs_prototype 0 differences. ESP32 build 1,273,017 bytes (97%). On the machine: flashed, 2 web files byte-identical, idle at 30 C, no alerts. The page was looked at in a browser with made-up states.
+- **Not tested: the rest of the new install test on a real machine** (the valve click, then the heater).
+- Web files changed: `install.html`, `install_page.js`.
+
 ## V2.3.13 (2026-12-22) - flashed 2026-12-22
 
 **The new install test, Maintenance built in, and a setting for the 3-way valve relay.** Screen V1.4.14. TODO item 39.
