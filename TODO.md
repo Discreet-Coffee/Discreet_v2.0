@@ -19,6 +19,12 @@ until 2026-12-21.
     - (f) ~~Small tidy-ups~~: DONE 2026-12-21: both REVIEW_REPORT.md files moved into docs/, and the website README has a "How to..." section (site 687d022).
     - (g) Website: 3 medium Dependabot alerts in css-what, held by Astro, build-time only; clears with an Astro update.
 
+38. **Website: what is left after the 2026-12-22 rebuild.** Done and live: Why Discreet (framework, not a kit; mission statement), user guide, bench test and first start checklists, first boot guide, troubleshooting, developer/API page, privacy page, menus regrouped, themes and "suits most single boiler machines" removed. Skorch's decisions: no compatibility table, no step-by-step build guide (the YouTube videos are it), PCB files stay on the Discord. Still to do:
+    - (a) **Skorch: send real photos of a finished machine** (the home page only has screenshots).
+    - (b) The load cell and drip tray mount is still being tested; it goes in a future build video, and the print files go on the Discord when finished.
+    - (c) At the next release: take the "Next release" tags off the site and update the 2.2.1 layout note in the user guide (see the site's CLAUDE.md).
+    - (d) Skorch: try the first boot test on the machine (blind basket, Classic: 3 bar for 8 s, then 9 bar). Item 3 says a blind basket gave E2 straight away on his machine, so the guide explains E2 there. Say what really happens and the page can be made exact.
+
 ## New build to-do (when Skorch rebuilds the machine and gets the new screen)
 
 *Moved here 2026-12-21 (Skorch: do these at the rebuild, with the wiring open):*
