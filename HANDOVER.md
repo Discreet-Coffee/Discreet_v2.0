@@ -4,7 +4,7 @@
 
 ## Where things stand (22 Dec 2026)
 
-- **On Skorch's machine:** machine V2.3.15 and screen V1.4.16 (branch `dev`, tags v2.3.15 and v1.4.16).
+- **On Skorch's machine:** machine V2.3.16 and screen V1.4.16 (branch `dev`, tags v2.3.16 and v1.4.16).
   Everything on the bench checklist had been run on V2.3.12 (Skorch, 2026-12-21). The new install test's first run
   (2026-12-22) tested the pressures, then the machine browned out, most likely on the valve click (TODO.md item 40).
   **Not yet run on the machine:** the rest of that test.

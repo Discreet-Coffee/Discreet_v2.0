@@ -7,7 +7,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; D="$HERE/../Discreet_V2.0"; M="$HERE/env_
 AJ="${ARDUINOJSON:?set ARDUINOJSON to the ArduinoJson src folder}"; OUT="${TMPDIR:-/tmp}/discreet_tests"; mkdir -p "$OUT"; export ASAN_OPTIONS=detect_leaks=0
 CXX="g++ -std=gnu++11 -g -O1 -Wno-misleading-indentation -Wno-unused-variable -Wno-unused-but-set-variable -fsanitize=address,undefined"
 pass=0; fail=0
-suite() { name="$1"; shift; if "$@" > "$OUT/$name.log" 2>&1; then pass=$((pass+1)); echo "PASS  $name: $(tail -n1 "$OUT/$name.log")"; else fail=$((fail+1)); echo "FAIL  $name"; tail -n5 "$OUT/$name.log"; fi; }
+# a suite passes only if it says so AND printed no FAIL line (one was hidden from V2.3.13 to V2.3.15)
+suite() { name="$1"; shift; if "$@" > "$OUT/$name.log" 2>&1 && ! grep -q "FAIL" "$OUT/$name.log"; then pass=$((pass+1)); echo "PASS  $name: $(tail -n1 "$OUT/$name.log")"; else fail=$((fail+1)); echo "FAIL  $name"; grep "FAIL" "$OUT/$name.log" | head -5; tail -n5 "$OUT/$name.log"; fi; }
 b() { out="$1"; shift; $CXX "$@" -o "$OUT/$out" 2>"$OUT/$out.build" || { fail=$((fail+1)); echo "BUILD FAILED $out"; head -5 "$OUT/$out.build"; return 1; }; }
 echo "== building and running =="
 b buzzer -I$M -I$D $M/buzzer_test.cpp $D/buzzer.cpp && suite buzzer "$OUT/buzzer"

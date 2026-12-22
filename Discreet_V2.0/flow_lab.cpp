@@ -7,6 +7,8 @@
 #include <ArduinoJson.h>
 #include <math.h>
 #include <string.h>
+#include <memory>
+#include <new>
 
 #include "config.h"
 #include "predict.h"
@@ -329,12 +331,13 @@ bool isUsableShotsText(const char* text, size_t len) {
 
 void loadShots() {
   static const char* const kPaths[] = {config::kShotsFile, config::kShotsTempPath, config::kShotsBackupPath};
-  static char text[4096];
+  constexpr size_t kTextBytes = 4096;
+  std::unique_ptr<char[]> text(new (std::nothrow) char[kTextBytes]);   // only needed here, at start-up: given back afterwards
   uint8_t used = 0;
   s_shotCount = 0;
-  if (storage::readFirstValid(kPaths, 3, isUsableShotsText, text, sizeof(text), &used)) {
+  if (text && storage::readFirstValid(kPaths, 3, isUsableShotsText, text.get(), kTextBytes, &used)) {
     JsonDocument doc;
-    deserializeJson(doc, text, strlen(text));
+    deserializeJson(doc, static_cast<const char*>(text.get()), strlen(text.get()));
     for (JsonArray r : doc["shots"].as<JsonArray>()) {
       if (s_shotCount == kMaxShots || r.size() < 8) break;
       ShotSummary& s = s_shots[s_shotCount++];

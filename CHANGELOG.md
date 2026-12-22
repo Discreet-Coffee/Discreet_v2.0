@@ -14,6 +14,17 @@ need each other are named in both.
 
 ---
 
+## V2.3.16 (2026-12-22) - flashed 2026-12-22
+
+**More free memory, and a test failure that had been hidden.** Works with screen V1.4.16. TODO item 40 (e).
+
+- Why: H7 (memory low) came up on V2.3.14. Opening the web page in a browser takes a lot of memory for a moment, and there was less to spare than in early December. Not a leak: it all comes back.
+- `flow_lab` borrows its 4 KB buffer for the shot list at start-up only, instead of keeping it. `/api/profile` uses the profile module's buffer (`profile::loadJson`) instead of a second one of 6 KB. Nothing the user sees changes.
+- Measured on the machine, idle: 47 KB free before, 60 KB now. The lowest during fresh page loads: 19.1 KB before (2 loads), 22.1 KB now (3 loads). The warning is at 20 KB, so **page loads are still close to it**; not measured with a Bluetooth scale connected.
+- **Tests:** `whole_firmware_scenario_5` had been failing since V2.3.13 and was counted as a pass, so "28/28" in the entries for V2.3.13 to V2.3.15 was really 27. Scenarios 1 to 5 never returned their result. The test was out of date, not the firmware: it expected the valve relay to click with "relay fitted" off. It now runs a whole shot both ways. `run_all.sh` fails any suite that prints FAIL.
+- Tested: 28/28 suites with the corrected runner, shot_vs_prototype 0 differences. ESP32 build 1,272,057 bytes (97%), globals 97.7 to 86.6 KB. On the machine: flashed, idle at 30 C, the shot list and profiles still there, no alerts.
+- Web files changed: none.
+
 ## V2.3.15 (2026-12-22) - flashed 2026-12-22
 
 **FLUSH works even if the brew switch gets there first.** Screen V1.4.16. TODO item 40 (d).

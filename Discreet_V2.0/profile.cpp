@@ -227,6 +227,14 @@ const char* load(const char* name, Profile& out) {
   return nullptr;
 }
 
+const char* loadJson(const char* name, const char** json) {
+  *json = nullptr;
+  const char* why = load(name, s_scratch);
+  if (why != nullptr) return why;
+  if (toJson(s_scratch, s_text, sizeof(s_text)) != 0) *json = s_text;
+  return nullptr;
+}
+
 const char* select(const char* name) {
   if (name == nullptr || name[0] == 0) {
     s_hasActive = false;

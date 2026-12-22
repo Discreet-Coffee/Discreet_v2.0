@@ -88,6 +88,10 @@ const char* select(const char* name);
 // Reads one profile from the card. nullptr on success, otherwise the reason.
 const char* load(const char* name, Profile& out);
 
+// The same, as JSON (what /api/profile sends). *json is nullptr if it is too large. It is this module's own
+// buffer: use it before the next call to load, loadJson, select or save.
+const char* loadJson(const char* name, const char** json);
+
 // Checks and saves a profile (its file name comes from its "name"). If it is the
 // selected profile, the new version is used from the next shot. nameOut (may be
 // null, at least kProfileNameMaxLen + 1) receives the name. nullptr = saved.

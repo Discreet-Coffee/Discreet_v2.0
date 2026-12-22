@@ -259,9 +259,6 @@ void handlePredict(WebServer& server) {
 }
 
 // ---- pressure profiles ----
-char s_profileText[config::kProfileJsonBytes];
-profile::Profile s_profileRead;
-
 void collectProfileName(const char* name, size_t, void* context) {
   static_cast<std::vector<String>*>(context)->push_back(String(name));   // copied: the name buffer is reused
 }
@@ -282,13 +279,11 @@ void handleProfileList(WebServer& server) {
 }
 
 void handleProfileGet(WebServer& server) {
-  const char* why = profile::load(server.arg("name").c_str(), s_profileRead);
+  const char* json = nullptr;
+  const char* why = profile::loadJson(server.arg("name").c_str(), &json);
   if (why != nullptr) { sendError(server, 404, why); return; }
-  if (profile::toJson(s_profileRead, s_profileText, sizeof(s_profileText)) == 0) {
-    sendError(server, 500, "the profile is too large");
-    return;
-  }
-  server.send(200, "application/json", s_profileText);
+  if (json == nullptr) { sendError(server, 500, "the profile is too large"); return; }
+  server.send(200, "application/json", json);
 }
 
 bool shotRunning(WebServer& server) {

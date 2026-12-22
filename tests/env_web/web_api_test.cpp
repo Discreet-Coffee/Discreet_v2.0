@@ -147,6 +147,9 @@ int main() {
     r = ps.request(HTTP_GET, "/api/profile", {{"name", "Bloom 10 to 7"}}); d.clear();
     CHECK(r.code == 200 && !deserializeJson(d, r.body) && d["steps"].size() == 3 && d["atWeight"] == "rampDown", "GET /api/profile?name= reads it back");
     CHECK(ps.request(HTTP_GET, "/api/profile", {{"name", "Nope"}}).code == 404, "a missing one: 404");
+    { const std::string was = profile::activeName(); const profile::Profile* a = profile::active(); const float wasC = a ? a->temperatureC : 0;       // they share one buffer (V2.3.16)
+      r = ps.request(HTTP_GET, "/api/profile", {{"name", "apple"}}); d.clear(); deserializeJson(d, r.body); CHECK(r.code == 200 && std::string(d["name"].as<const char*>()) == "apple" && d["steps"][0]["pressureBar"] == 6, "another profile can be read");
+      CHECK(was == profile::activeName() && (!profile::active() || profile::active()->temperatureC == wasC), "and the one in use is untouched"); }
     r = ps.request(HTTP_POST, "/api/profiles/select", {}, "{\"name\":\"Bloom 10 to 7\"}"); CHECK(r.code == 200 && std::string(profile::activeName()) == "Bloom 10 to 7", "selected");
     r = ps.request(HTTP_GET, "/api/status"); d.clear(); deserializeJson(d, r.body);
     CHECK(d["profile"]["name"] == "Bloom 10 to 7" && d["profile"]["step"] == 0 && d["targetTempC"] == 93, "the status shows it, and the brew target is its 93 C");

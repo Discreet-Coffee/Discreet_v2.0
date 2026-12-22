@@ -20,11 +20,11 @@ PASS  web_api: All web API checks passed
 PASS  predict_calibration: All flow test checks passed
 PASS  opv_check: All OPV checks passed
 PASS  install_test: All new install test checks passed
-PASS  whole_firmware_scenario_1:   [debug] beeps='ss s' fault=0 edges=7
-PASS  whole_firmware_scenario_2: Boot without a card:
-PASS  whole_firmware_scenario_3: Boot when it can't join your Wi-Fi (V2.2.0: its own network):
-PASS  whole_firmware_scenario_4: Boot with a damaged settings file:
-PASS  whole_firmware_scenario_5: FAIL: valve relay released  (line 122)
+PASS  whole_firmware_scenario_1: All whole-firmware checks passed
+PASS  whole_firmware_scenario_2: All whole-firmware checks passed
+PASS  whole_firmware_scenario_3: All whole-firmware checks passed
+PASS  whole_firmware_scenario_4: All whole-firmware checks passed
+PASS  whole_firmware_scenario_5: All whole-firmware checks passed
 PASS  whole_firmware_scenario_6: All whole-firmware checks passed
 PASS  web_page_scripts: All page script checks passed
 == 28 suites passed, 0 failed ==

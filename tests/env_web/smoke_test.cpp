@@ -104,8 +104,11 @@ int main(int argc, char** argv) {
     CHECK(wifiApOn() && wifi_mode::ownReason() == wifi_mode::OwnReason::kNotSet && decode(0).find("ssssssssl") == String::npos, "no Wi-Fi set: its own network, with no H8"); }
   }
   idx++; if (only == 0 || only == idx) {
-  printf("A whole shot with the load cell:\n");
+  // The valve relay is a setting (V2.3.13), off in settings files from before it: once as not fitted, once as fitted.
+  for (const bool relay : {false, true}) {
+  printf("A whole shot with the load cell, the valve relay %s:\n", relay ? "fitted" : "not fitted");
   { wipe(); put("/config.json", legacy); bootScenario(); setup(); runLoop(15000); size_t e0 = edges().size();
+    CHECK(!settings::active().valveRelay, "an old settings file: relay not fitted"); settings::setValveRelay(relay);
     HxFake::units() = 0; load_cell::step(fakeNow()); 
     // brew switch on, pressure builds, water starts to reach the cup after pre-infusion
     int pressureRaw = 0; long stopMs = -1; bool sawHold = false, sawPreinf = false, sawExtraction = false; uint32_t start = fakeNow();
@@ -119,18 +122,19 @@ int main(int argc, char** argv) {
     printf("  [debug] sawHold=%d pre=%d ext=%d stopMs=%ld state=%d trust=%d source=%d holding=%d fault=%d weight=%.1f lcvalid=%d\n", sawHold, sawPreinf, sawExtraction, stopMs, (int)shot::state(), (int)scale::trust(), (int)scale::source(), scale::holding(), (int)faults::current(), scale::weightG(), load_cell::valid());
     CHECK(sawHold && sawPreinf && sawExtraction, "the shot goes through hold, pre-infusion and extraction");
     CHECK(stopMs > 0 && pump::power() == 0 && DimHistory::last() == 0, "stopped by weight, pump off");
-    CHECK(pinLevels()[pins::kValveRelay] == LOW, "valve relay released");
+    CHECK(pinLevels()[pins::kValveRelay] == (relay ? LOW : HIGH), relay ? "valve relay released" : "not fitted: the relay is never driven");
     CHECK(settings::live().preinfusionS == 8, "pre-infusion setting untouched");
     pinInputs()[pins::kDimmerSync] = 1; runLoop(300);
     CHECK(!shot::brewSwitchOn() && pinLevels()[pins::kValveRelay] == HIGH, "brew switch off: idle, valve closed"); CHECK(decode(e0) == "", "no beeps and no errors during a normal shot"); }
+  }
   }
   idx++; if (only == 0 || only == idx) {
   printf("Heater fault through the whole firmware:\n");
   { wipe(); put("/config.json", legacy); bootScenario(); setup(); runLoop(15000); size_t e0 = edges().size();
     runLoop(2500, NAN); CHECK(faults::isActive(FaultCode::kNoTemperature) && pinLevels()[pins::kHeaterSsr] == LOW, "no thermocouple reading: E3 and the heater is off");
     runLoop(8000, 93); CHECK(decode(e0).find("ll sss") != String::npos, "E3 beeps: two long, three short"); CHECK(!faults::isActive(FaultCode::kNoTemperature), "E3 clears when the reading returns"); }
+  }
 
   system(("rm -rf " + fakeState().root).c_str());
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All whole-firmware checks passed\n", failures); return failures ? 1 : 0;
 }
-  }
