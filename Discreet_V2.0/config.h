@@ -281,7 +281,9 @@ constexpr const char* kShotsBackupPath    = "/shots.bak";
 constexpr uint8_t  kPredictFitMinShots    = 1;       // learning refits from the first shot with a cup weight (2026-12-21)
 constexpr uint8_t  kPredictSlopeMinShots  = 4;       // the loss per second is fitted only from this many (fewer: the fixed amount only)
 constexpr uint8_t  kPredictLearnShots     = 5;       // first learning: shots with a cup weight before it may be switched off (Skorch)
-constexpr uint32_t kPredictAskMinPumpMs   = 5000;    // a shot this short is not asked about (a flush by hand, a mistake)
+constexpr uint8_t  kPredictLearnFrom      = 10;      // ...from the newest this many, so new beans or a new grind soon count (30 are listed; 2026-12-23)
+constexpr uint32_t kPredictAskMinPumpMs   = 5000;    // a shot this short is not logged or asked about (a flush by hand, a mistake)
+constexpr float    kPredictMinCupG        = 5.0f;    // a scale that saw less than this in the cup: a backflush, not a shot to learn from (2026-12-23)
 constexpr uint32_t kPredictReadingMs      = 100;     // the weight stop looks at the prediction this often
 // The cup question: an answer this far from the prediction is refused.
 constexpr double   kPredictTuneMaxErrorG  = 30.0;    // an answer further off than this is refused (the wrong cup?)

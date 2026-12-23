@@ -81,7 +81,7 @@ void continueInMaintenance();
 void cancelInMaintenance();
 
 // The cup question (learning, Skorch 2026-12-21): once the brew switch goes off after a logged
-// shot (LOG SHOTS on) with no scale to weigh it (at least 5 s of pumping), the screen and the web
+// shot (LOG SHOTS on) with no scale to weigh it (at least 5 s of pumping, no error), the screen and the web
 // page ask what the cup weighed. While learning, predicted weight does not stop the shot. Pending until answered or skipped, or the next shot starts.
 bool   tuneAskPending();
 double tuneAskTargetG();      // the weight predicted for that shot (what the cup is compared with)

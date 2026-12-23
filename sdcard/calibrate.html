@@ -30,6 +30,8 @@
     .row-switch .switch { margin: 0; flex: none; }
     .in-use { font-size: 15px; line-height: 1.5; }
     .btn:disabled { opacity: .4; }
+    tr.unused td { color: var(--dim); text-decoration: line-through; }
+    @media (max-width: 480px) { table.cal th, table.cal td { padding: 4px 3px; } table.cal input { width: 56px; } }
   </style>
 </head>
 <body>
@@ -76,7 +78,7 @@
         <li>Switching on Use predicted weight (Tuning &gt; Advanced) the first time switches LEARNING on. Every shot is logged; the last 30 are kept through restarts and updates.</li>
         <li>Pull shots as normal. While learning, predicted weight does not stop the shot: stop it with the brew switch.</li>
         <li>A Bluetooth scale or the load cell weighs each shot itself. With kitchen scales, answer the pop-up after each shot (what is in the cup), or type it in below.</li>
-        <li>The numbers are updated after every shot. After the first 5, LEARNING can be switched off; aim for within 3 g. Learn again now and then: new beans or a new grind can move it.</li>
+        <li>The numbers are updated after every shot, from the newest 10. After the first 5, LEARNING can be switched off; aim for within 3 g. Learn again now and then: new beans or a new grind can move it.</li>
       </ol>
       <div class="row-switch">
         <b>LEARNING</b>
@@ -85,12 +87,14 @@
       <div class="status" id="logStatus"></div>
       <table class="cal hidden" id="shotTable"><thead><tr><th>Shot</th><th>Time s</th><th>Above 7 bar s</th><th>Pumped g</th><th>Predicted g</th><th>Cup g</th></tr></thead><tbody></tbody></table>
       <div class="fit" id="fit"></div>
+      <div class="sub small hidden" id="unusedNote">Crossed out: not learnt from. The shot ended in an error, the scale saw under 5 g in the cup, or you typed 0.</div>
+      <div class="sub small">A shot went wrong? Type 0 as its cup weight to leave it out. A flush by hand (under 5 seconds) is never counted.</div>
     </div>
 
     <!-- 3. going back to the built-in numbers -->
     <div class="card stack">
       <div class="ctitle">3&nbsp;&nbsp;START AGAIN</div>
-      <div class="sub">Your numbers are kept in predict.json on the card. This deletes them and goes back to the built-in ones.</div>
+      <div class="sub">Your numbers are kept in predict.json on the card. This deletes them, goes back to the built-in ones, and starts the learning again.</div>
       <button class="btn plain" id="builtIn" type="button">BACK TO THE BUILT-IN NUMBERS</button>
     </div>
   </main>

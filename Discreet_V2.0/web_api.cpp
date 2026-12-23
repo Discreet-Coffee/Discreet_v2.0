@@ -245,7 +245,7 @@ void handlePredict(WebServer& server) {
   const double cupG = doc["cupG"].as<double>();
   const double errorG = cupG - shot::tuneAskTargetG();
   if (!(cupG > 0 && cupG <= config::kProfileMaxWeightG * 2) || fabs(errorG) > config::kPredictTuneMaxErrorG) {
-    sendError(server, 400, "That is more than 30 g from the prediction: was it the right cup? Not used");
+    sendError(server, 400, "Over 30 g from the prediction. If that is right, type it in on the web page (CALIBRATE)");
     return;
   }
   flow_lab::noteCupG(static_cast<float>(cupG));            // kept with the logged shot, which refits the numbers

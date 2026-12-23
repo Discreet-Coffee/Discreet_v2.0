@@ -60,13 +60,14 @@
     if (!typing) {
       $('shotTable').tBodies[0].innerHTML = shots.map((s, i) => {
         const cup = s.cupG >= 0 ? s.cupG : s.scaleG >= 0 ? s.scaleG : null;
-        return '<tr><td>' + (i + 1) + '</td><td>' + f1(s.seconds) + '</td><td>' + f1(s.highS || 0) + '</td><td>' + f1(s.pumpedG) +
+        return '<tr' + (s.used === false ? ' class="unused"' : '') + '><td>' + (i + 1) + '</td><td>' + f1(s.seconds) + '</td><td>' + f1(s.highS || 0) + '</td><td>' + f1(s.pumpedG) +
           '</td><td>' + f1(s.predictedG) + '</td><td><input type="number" step="0.1" min="0" data-shot="' + i + '" value="' +
           (cup === null ? '' : f1(cup)) + '" placeholder="g"></td></tr>';
       }).join('');
     }
-    // the numbers are refitted after every shot with a cup weight, so the fit is what is in use
-    $('fit').innerHTML = sf.shots ? 'With the numbers in use, these ' + sf.shots + ' shot' + (sf.shots > 1 ? 's are' : ' is') +
+    $('unusedNote').classList.toggle('hidden', !shots.some((s) => s.used === false && (s.cupG >= 0 || s.scaleG >= 0)));
+    // the numbers are refitted after every shot that counts (the newest 10), so the fit is what is in use
+    $('fit').innerHTML = sf.shots ? 'With the numbers in use, the last ' + (sf.shots > 1 ? sf.shots + ' shots are' : 'shot is') +
       ' off by about <b class="ok">' + f1(sf.rmsNowG) + ' g</b>.' : '';
   }
 
@@ -96,22 +97,27 @@
     act({ action: 'arm' }, 'Ready: portafilter out, jug on the scale, then brew switch on');
   });
   $('flowStop').addEventListener('click', () => act({ action: 'stop' }, 'Stopped'));
-  $('flowSave').addEventListener('click', () => act({ action: 'saveFlow' }, 'Saved: the pump test is now the flow table'));
+  $('flowSave').addEventListener('click', () => {
+    // the shots so far were counted with the old pump numbers: the machine forgets them and learns again
+    const learnt = last && last.shotFit.shots > 0;
+    if (learnt && !confirm('Use this pump test? The learning starts again: the shots so far were counted with the old pump numbers.')) return;
+    act({ action: 'saveFlow' }, learnt ? 'Saved: the pump test is in use. Learning starts again' : 'Saved: the pump test is now the flow table');
+  });
   $('flowClear').addEventListener('click', () => {
     if (confirm('Clear the pump test results and the logged shots from this list? (The files on the card stay.)')) act({ action: 'clear' }, 'Cleared');
   });
   $('logSwitch').addEventListener('change', (e) => act({ action: 'log', on: e.target.checked }));
   $('builtIn').addEventListener('click', () => {
-    if (confirm('Go back to the built-in numbers? Your saved pump test and learnt numbers are deleted.')) act({ action: 'builtIn' }, 'Back to the built-in numbers');
+    if (confirm('Go back to the built-in numbers? Your saved pump test and learnt numbers are deleted, and the learning starts again.')) act({ action: 'builtIn' }, 'Back to the built-in numbers');
   });
-  // a typed cup weight is sent when the box is left (or Enter)
+  // a typed cup weight is sent when the box is left (or Enter), if it was changed. 0 leaves the shot out
   const table = $('shotTable');
   table.addEventListener('focusin', () => { typing = true; });
   table.addEventListener('focusout', (e) => {
     typing = false;
     const i = e.target.dataset && e.target.dataset.shot;
     const g = parseFloat(e.target.value);
-    if (i !== undefined && g > 0) act({ action: 'cup', shot: Number(i), grams: g });
+    if (i !== undefined && g >= 0 && e.target.value !== e.target.defaultValue) act({ action: 'cup', shot: Number(i), grams: g });
   });
   table.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 

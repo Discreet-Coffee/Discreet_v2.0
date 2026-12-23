@@ -223,7 +223,7 @@ void endShot() {
   // (Skorch, 2026-12-21): the answer is its cup weight. A scale's shots are weighed by the scale.
   const ScaleSource src = scale::source();
   const bool noScale = src == ScaleSource::kPredict || (src == ScaleSource::kNone && !scale::anyScaleAnswering());
-  if (!s_testShot && !s_flushShot && s_state != ShotState::kHold && s_state != ShotState::kIdle &&
+  if (!s_testShot && !s_flushShot && !s_aborted && s_state != ShotState::kHold && s_state != ShotState::kIdle &&
       s_elapsedMs >= config::kPredictAskMinPumpMs && noScale && settings::active().logShots) {
     s_tuneAsk = true;
     s_tuneAskTargetG = scale::predictedWeightG();   // the shot's prediction (with the scale's last weight, after a hand-over)

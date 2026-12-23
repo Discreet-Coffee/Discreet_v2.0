@@ -31,7 +31,7 @@ static void tick(bool brewOn) {
   fakeNow() += 1; const uint32_t now = fakeNow();
   pinInputs()[pins::kDimmerSync] = brewOn ? ((now % 10 != 9) ? 0 : 1) : 1;
   setBar(g_bar);
-  if (DimHistory::last() > 0) g_cupG += 0.004f;            // 4 g/s while the pump runs
+  if (brewOn && DimHistory::last() > 0) g_cupG += 0.004f;  // 4 g/s while the pump runs (it has no mains with the brew switch off)
   if (now % 100 == 0) fakeLoadCellSample(g_cupG);
   scale::update(now); pressure::update(shot::pressureReadable(), now); shot::update(now); flow_lab::update(now);
 }
@@ -268,6 +268,68 @@ int main() {
     CHECK(status(server)["log"]["shots"].size() == 3 && !shot::tuneAskPending(), "a shot that became a flush is not logged, and no cup weight is asked");
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}");
     fakeLoadCellValid(true); fakeLoadCellSample(0); g_bar = 0.8; }
+
+  printf("Only real shots teach (2026-12-23):\n");
+  { auto post = [&](const char* body) { return server.request(HTTP_POST, "/api/flowtest", {}, body).code; };
+    auto cup = [&](int i, float g) { char body[80]; snprintf(body, sizeof(body), "{\"action\":\"cup\",\"shot\":%d,\"grams\":%.2f}", i, g); return post(body); };
+    // typed cups as if retain + loss x (s above 7 bar) had been held back, for the shot at place i
+    auto teach = [&](int i, float retain, float loss) { auto d = status(server); JsonObject s = d["log"]["shots"][i];
+      return cup(i, (float)s["pumpedG"] - retain - loss * (float)s["highS"]); };
+    auto count = [&]() { auto d = status(server); return (int)d["log"]["shots"].size(); };
+    auto used = [&](int i) { auto d = status(server); return d["log"]["shots"][i]["used"] | true; };
+    auto learnt = [&]() { auto d = status(server); return (int)d["learn"]["shots"]; };
+    auto same = [](const predict::Calibration& a, const predict::Calibration& b) { return a.retainG == b.retainG && a.highLossGPerS == b.highLossGPerS; };
+    post("{\"action\":\"builtIn\"}"); post("{\"action\":\"clear\"}");
+    settings::fakeActive().targetWeightG = 100; settings::fakeActive().predictOn = false; settings::fakeActive().predictLearned = false;
+    fakeLoadCellValid(true); fakeLoadCellSample(0); post("{\"action\":\"log\",\"on\":true}");
+    g_bar = 9.0; g_cupG = 0; run(24000, true); run(3500, false); flow_lab::clearReport();
+    CHECK(count() == 1 && used(0) && learnt() == 1, "a normal shot on the load cell teaches");
+    const predict::Calibration after1 = predict::calibration();
+    g_bar = 0.8; g_cupG = 0; run(3000, true); run(4000, false);
+    CHECK(count() == 1 && same(after1, predict::calibration()) && !flow_lab::reportPending(), "a 3 s flush by hand is not a shot: not in the list, nothing learnt, no report");
+    g_bar = 9.0; g_cupG = 0;
+    for (int i = 0; i < 12000; i++) { tick(true); g_cupG = 0.1f; } run(4000, false);     // a blind basket: pressure, nothing in the cup
+    CHECK(count() == 2 && !used(1) && learnt() == 1 && same(after1, predict::calibration()) && !flow_lab::reportPending(), "a backflush by hand (under 5 g in the cup): in the list, not learnt from");
+    g_cupG = 0; for (long i = 0; i < 95000; i++) { tick(true); if (g_cupG > 20) g_cupG = 20; }   // a choked puck: 20 g and no more
+    CHECK(faults::isActive(FaultCode::kMaxShotTime), "a shot that ran into the 90 s limit (E8)"); run(4000, false);
+    CHECK(count() == 3 && !used(2) && learnt() == 1 && same(after1, predict::calibration()), "a shot that ended in an error is not learnt from");
+    { WebServer again; flow_lab::begin(again); } flow_lab::begin(server);
+    CHECK(count() == 3 && used(0) && !used(1) && !used(2) && learnt() == 1, "and that is still known after a restart");
+    CHECK(cup(0, 0) == 200 && !used(0) && learnt() == 0, "typing 0 leaves a shot out");
+
+    fakeLoadCellValid(false); scale::forgetLoadCell(); post("{\"action\":\"clear\"}");      // no scale from here
+    g_cupG = 0; run(95000, true); run(4000, false);
+    CHECK(!shot::tuneAskPending(), "and what was in the cup is not asked after an error");
+    post("{\"action\":\"clear\"}");
+    run(20000, true); run(4000, false); const float whole = [&]() { auto d = status(server); return (float)d["log"]["shots"][0]["pumpedG"]; }();
+    run(20000, true); run(500, false); run(8000, true); run(4000, false);
+    { auto d = status(server); CHECK(whole > 10 && fabs((float)d["log"]["shots"][1]["pumpedG"] - whole) < 1.0f && (float)d["log"]["shots"][1]["highS"] > 15,
+          "the brew switch on again within 3 s: the first shot keeps its own water"); }
+
+    printf("New beans: the newest 10 shots count (2026-12-23):\n");
+    post("{\"action\":\"clear\"}"); shot::clearTuneAsk();
+    const long lengths[] = {14000, 26000, 18000, 30000, 22000};
+    for (int i = 0; i < 12; i++) { run(lengths[i % 5], true); run(3500, false); teach(i, 5.0f, 0.5f); }
+    CHECK(fabs(predict::calibration().retainG - 5.0f) < 0.3f, "12 shots of one coffee: 5 g held back");
+    for (int i = 12; i < 17; i++) { run(lengths[i % 5], true); run(3500, false); teach(i, 9.0f, 0.5f); }
+    const float half = predict::calibration().retainG + predict::calibration().highLossGPerS * 20.0f;       // held back in a shot with 20 s above 7 bar
+    CHECK(half > 16.0f, "5 shots of another that holds 4 g more: at least a quarter of the way");
+    for (int i = 17; i < 22; i++) { run(lengths[i % 5], true); run(3500, false); teach(i, 9.0f, 0.5f); }
+    CHECK(fabs(predict::calibration().retainG - 9.0f) < 0.3f && fabs(predict::calibration().highLossGPerS - 0.5f) < 0.03f, "after 10: all the way (all 30 are still listed)");
+    CHECK(count() == 22 && learnt() == 10, "22 in the list, the newest 10 in the numbers");
+
+    printf("Starting again, and a new pump test, start the learning again (2026-12-23):\n");
+    settings::fakeActive().predictOn = true; settings::fakeActive().predictLearned = true; settings::fakeActive().logShots = false;
+    CHECK(post("{\"action\":\"builtIn\"}") == 200 && predict::usingBuiltIn() && count() == 0, "BUILT-IN forgets the shots too, so the next one can't bring the old numbers back");
+    CHECK(!settings::active().predictLearned && settings::active().logShots, "and the first learning starts over");
+    g_bar = 6.5; run(20000, true); run(3500, false); teach(0, 7.0f, 0); g_bar = 9.0;      // never above 7 bar: only the fixed amount counts
+    CHECK(fabs(predict::calibration().retainG - 7.0f) < 0.3f && learnt() == 1, "the next shot teaches from scratch");
+    shot::clearTuneAsk(); fakeLoadCellValid(true); fakeLoadCellSample(0); settings::fakeActive().predictLearned = true;
+    g_bar = 0.8; g_cupG = 0; post("{\"action\":\"arm\",\"powers\":[150,180,200,255],\"seconds\":3}"); run(60000, true); run(300, false);
+    CHECK(post("{\"action\":\"saveFlow\"}") == 200 && predict::calibration().rowCount == 4 && count() == 0 && !settings::active().predictLearned && settings::active().logShots,
+          "SAVE PUMP TEST: the shots counted with the old pump numbers are forgotten, and it learns again");
+    settings::fakeActive().predictOn = false; settings::fakeActive().predictLearned = false; settings::fakeActive().targetWeightG = 36;
+    post("{\"action\":\"clear\"}"); post("{\"action\":\"log\",\"on\":false}"); flow_lab::clearReport(); g_bar = 0.8; }
 
   printf("BUILT-IN: back to Skorch's numbers:\n");
   { CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"builtIn\"}").code == 200 && predict::usingBuiltIn(), "built-in numbers");

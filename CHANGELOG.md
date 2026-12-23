@@ -16,12 +16,26 @@ need each other are named in both.
 
 ## V2.4.1 - draft on the branch `next-2.4.1`, not agreed or flashed yet
 
-Two fixes from the review of 2026-12-22 (TODO item 41), written overnight for Skorch to say yes or no to.
+Drafts for Skorch to say yes or no to: fixes to what predicted weight learns from (found 2026-12-23), and two from the review of
+2026-12-22 (TODO item 41).
 
+- **Predicted weight learns only from real shots.** While learning, everything the brew switch did was counted. With Skorch's six
+  real shots loaded, one 3 second flush by hand into a cup on the scale moved the numbers from 17.4 g + 1.86 g/s to 6.4 g + 2.28 g/s,
+  up to 5 g out on those shots; five flushes, up to 7 g. Now under 5 s of pumping is not a shot (the rule the cup question already had): not logged, no
+  report. A shot that ended in an error (E1, E2, E8), or left under 5 g on a scale (a backflush), is listed but not learnt from.
+  Typing 0 as a cup weight leaves a shot out. The page crosses those out.
+- **BACK TO THE BUILT-IN NUMBERS starts again.** The old shots stayed in the list, so the next shot brought the old numbers back.
+  They are now forgotten (the files stay on the card) and the 5 learning shots start over. **The same after SAVE PUMP TEST:** the
+  shots so far were counted with the old pump numbers. The web page asks first.
+- **The newest 10 shots make the numbers,** not all 30 in the list, so new beans or a new grind soon count.
+- **The brew switch on again within 3 s of a shot** wiped that shot's water before it was logged. Kept now.
+- An answer over 30 g from the prediction is still refused, but the message now says where to type it in if it is right.
+- The learning sum itself is unchanged: tried on every combination of the 13 real shots, the only other one that also suited a
+  different machine was half a gram better at most.
 - **A failed upload says so, and never leaves half a file** (review Code 5, audit MN-06). A file arrives as `/upload.tmp` and takes its own name only once all of it is on the card. The page shows the reason: card full, no card, a name that can't be used.
 - **Commands sent by other websites are refused** (review Code 6, audit MN-05). A page open in a browser at home could turn steam on, change settings or upload files. The machine now compares the browser's Origin header with its own address and answers 403. Its own pages, the touchscreen, curl and scripts are not affected. A builder's own web page on another address, open in a browser, would be refused too.
-- Tested: 28/28 suites; the new checks fail without the fixes. ESP32 build 1,274,193 bytes, 0 warnings. **Not tried on a real machine.**
-- Web files changed: `upload_page.js`.
+- Tested: 28/28 suites; the new checks fail without the fixes. ESP32 build 1,274,633 bytes, 0 warnings. **Not tried on a real machine.**
+- Web files changed: `upload_page.js`, `calibrate.html`, `calibrate_page.js`. No touchscreen change needed.
 
 ## V2.4.0 (2026-12-22) - public release
 
