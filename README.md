@@ -2,7 +2,7 @@
 
 > **Latest release: V2.4.0 (22 Dec 2026),** for touchscreen [V1.5.0](https://github.com/Discreet-Coffee/Screen_Discreet/releases/tag/v1.5.0). It is safer than V2.2.1, so please update. What has not been tried on a real machine yet is listed in the [release notes](https://github.com/Discreet-Coffee/Discreet_v2.0/releases/latest). Report anything odd on the [Discord](https://discreetcoffee.co.uk/discord).
 
-An open-source ESP32 espresso machine controller: PID temperature control, pressure
+A free ESP32 espresso machine controller: PID temperature control, pressure
 profiling, pre-infusion and bloom, a weight stop with a Bluetooth scale or a load cell,
 and a web interface served from an SD card. Developed on a Gaggia Classic Pro. It is a
 framework, not a kit: fitting it to your own machine is your project.
@@ -150,7 +150,7 @@ folder and the `.ino` share a name, so it opens straight from a GitHub download)
 | ArduinoJson | 7.4.3 (version 7 needed: version 6 no longer compiles it, since 2026-12-18) |
 | Dimmable Light for Arduino | 1.6.0 |
 | MAX6675 library (Adafruit) | 1.1.2 |
-| PID (Brett Beauregard) | 1.2.0 |
+| PID (Brett Beauregard) | 1.2.1 |
 | NimBLE-Arduino | 2.6.0 |
 | HX711 Arduino Library (Bogdan Necula) | 0.7.5 |
 
@@ -207,5 +207,13 @@ A version 1 `config.json` is still read as it is.
 
 ## License
 
-[GNU General Public License v3.0](LICENSE). You are free to use, modify and share this
-project, but any derivative work must also be released under GPL v3.
+**Free for your own machine. Not for making money.** From V2.4.0 the code is under the
+[PolyForm Noncommercial License 1.0.0](LICENSE). In short:
+
+- **You can** use it, change it, build it and share it, for your own machine, for fun, for study, or for a charity or school.
+- **You can't** sell it, sell machines or kits with it, or use it in a business, without asking first. Have something in mind?
+  [Get in touch](https://discreetcoffee.co.uk/contact).
+- If you share it, pass on the licence and the "Required Notice" line at the top of it.
+
+Versions before V2.4.0 were published under GPL v3 and stay under it. The libraries inside the firmware have their own licences:
+[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
