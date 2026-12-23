@@ -26,7 +26,7 @@
   function inUse(m) {
     return '<b>' + (m.ready ? 'Switched on' : 'Switched off') + '</b>. Learning: <b>' + (m.learning ? 'on' : 'off') + '</b>.<br>' +
       'Numbers: <b>' + (m.builtIn ? 'built in (Skorch\'s machine)' : 'your own (predict.json)') + '</b>. ' +
-      'Held back: ' + f1(m.retainG) + ' g + ' + f2(m.highLossGPerS) + ' g/s above ' + f1(m.highBar) + ' bar.';
+      f1(m.retainG) + ' g of the water never reaches the cup: the coffee and the space above it keep it.';
   }
 
   function showFlow(j) {
@@ -60,7 +60,7 @@
     if (!typing) {
       $('shotTable').tBodies[0].innerHTML = shots.map((s, i) => {
         const cup = s.cupG >= 0 ? s.cupG : s.scaleG >= 0 ? s.scaleG : null;
-        return '<tr' + (s.used === false ? ' class="unused"' : '') + '><td>' + (i + 1) + '</td><td>' + f1(s.seconds) + '</td><td>' + f1(s.highS || 0) + '</td><td>' + f1(s.pumpedG) +
+        return '<tr' + (s.used === false ? ' class="unused"' : '') + '><td>' + (i + 1) + '</td><td>' + f1(s.seconds) + '</td><td>' + f1(s.pumpedG) +
           '</td><td>' + f1(s.predictedG) + '</td><td><input type="number" step="0.1" min="0" data-shot="' + i + '" value="' +
           (cup === null ? '' : f1(cup)) + '" placeholder="g"></td></tr>';
       }).join('');

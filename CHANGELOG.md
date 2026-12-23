@@ -65,7 +65,7 @@ need each other are named in both.
   - update the touchscreen (V1.5.0) and the web files on the SD card at the same time. Do not copy config.json over your own.
 - Otherwise the code is V2.3.17 (below) with the new version number and two small fixes: on a computer the web page's "Last restart" was cut off (it is now on the first of the two lines at the bottom of Tuning), and H7 names the Tuning page, not Defaults. V2.3.17 was never flashed on its own.
 - Skorch, 2026-12-22: "it is close enough, release it". Improvements follow as V2.4.x.
-- Tested: 31/31 suites (new: the tank, a start-up with it nearly empty, and the 13 real shots), shot_vs_prototype 0 differences. New checks for the learning, the uploads, other websites, E2, TARE, PID only and forgotten tests. ESP32 build 1,281,097 bytes (65% of the new layout). In the full flash file only the partition table differs from V2.2.1's start-up section.
+- Tested: 31/31 suites (new: the tank, a start-up with it nearly empty, and the 13 real shots), shot_vs_prototype 0 differences. New checks for the learning, the uploads, other websites, E2, TARE, PID only and forgotten tests. ESP32 build 1,280,357 bytes (65% of the new layout). In the full flash file only the partition table differs from V2.2.1's start-up section.
 - **Not tested on a real machine:** the answers above, the water tank, the learning, upload and other-website fixes, the heater part of the new install test, a real flush since the V2.3.15 fix, a restart with the brew switch on (H9), the version 2 circuit board, 60 Hz mains.
 - Web files changed since V2.3.16: `index.html`, `app.js`, `api.js`, `app.css`, `upload_page.js`, `calibrate.html`, `calibrate_page.js`, `opv.html`, `opv_page.js`, `install.html`. Since V2.2.1: nearly all of them.
 
