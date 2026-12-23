@@ -35,6 +35,7 @@ Built with ESP32 core 2.0.17 and the prototype's libraries. V2.1.2: flash 1,208,
 
 | Test | Date | Result | Notes |
 | --- | --- | --- | --- |
+| V2.4.0 with the three beeps, and screen V1.5.0 | 2026-12-23 | Pass | Both over Wi-Fi in under 30 s, idle at 30 C. The 2 changed web files are byte-identical on the card. A normal start, no alerts. A command sent as if from another website was refused (403), and an upload answered as it should. All 31 suites passed on GitHub. The beeps, the full-screen message and the new pass rule have not been seen on the machine yet |
 | **New install test, the whole of it (V2.4.0)** | 2026-12-23 | **Pass** | Real machine, relay on, from the touchscreen. 3 to 10 bar in 24 s at power 150, highest 10.24, one valve click, 0.00 bar left, no restart. Heater 31 to 90 C in 310 s: 40 C 14 s (8.0 over), 60 C 19 s (6.5), 80 C 221 s (6.5, then swinging 78 to 86), 90 C 56 s (7.7). Lowest free memory 25.6 KB |
 | V1.5.0 on the real screen | 2026-12-23 | Pass | Every page, the profile editor and the keyboard, no freeze. V1.4.16 froze minutes before, on the same steps |
 | V2.4.0 by USB after a full wipe | 2026-12-23 | Pass | Verified, clean start with nothing connected and no "load cell found" (S10), new SD card files, 30 C in Maintenance, 19 web files the right size |

@@ -8,6 +8,10 @@ until 2026-12-21.
 
 ## At the machine, next (Skorch, 2026-12-23)
 
+**Before the release (Skorch, 23 December, evening): two real shots, then his go-ahead, then merge dev into main and publish.** Predicted weight
+stays as it is, off by default and marked as not tested in the release notes; he will try it now and then. The rest of this list is worth doing but does not hold
+the release.
+
 Everything that waits for Skorch to be there, in this order. **Approved: wiping the chip and putting V2.4.0 on it by USB, once it is
 plugged into the PC.** Claude's exact steps are in the workspace, `tools/release_V2.4.0/RELEASE_STEPS.md` (item 42).
 
