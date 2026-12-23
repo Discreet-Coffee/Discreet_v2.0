@@ -39,7 +39,7 @@
       '</td><td>' + (p in inTable ? f2(inTable[p]) : '') + '</td></tr>').join('');
     $('flowTable').classList.remove('hidden');
     const running = ['settle', 'zero', 'pump', 'drain'].includes(fl.phase);
-    let t = fl.armed && !j.live.brewSwitchOn ? 'Now turn the brew switch on, and leave it on' : fl.phase === 'idle' && !fl.armed ? '' : fl.message;
+    let t = fl.armed && !j.live.brewSwitchOn ? 'Now turn the brew switch on within 10 seconds, and leave it on' : fl.phase === 'idle' && !fl.armed && !fl.forgotten ? '' : fl.message;
     if (fl.phase === 'pump' || fl.phase === 'drain') t += ': ' + f1(fl.liveG) + ' g';
     if (!fl.scale && !running) t = t || 'No scale answering: connect the Bluetooth scale, or check the load cell';
     $('flowStatus').textContent = Date.now() < noteUntil ? noteText : t;
@@ -94,7 +94,7 @@
 
   $('flowStart').addEventListener('click', () => {
     if (last && last.live.brewSwitchOn) { note('Turn the brew switch off first'); return; }
-    act({ action: 'arm' }, 'Ready: portafilter out, jug on the scale, then brew switch on');
+    act({ action: 'arm' }, 'Ready: portafilter out, jug on the scale, then brew switch on within 10 seconds');
   });
   $('flowStop').addEventListener('click', () => act({ action: 'stop' }, 'Stopped'));
   $('flowSave').addEventListener('click', () => {

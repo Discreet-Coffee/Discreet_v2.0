@@ -32,6 +32,14 @@ need each other are named in both.
   - Below that it can be taught: if no water was added since TANK REFILLED, tap what is really left (1/3, 1/2, 2/3). That sets the level and how fast this machine empties its tank (kept until a new pump test, which changes the count). The same is under Tuning, Advanced, with EMPTY for a tank that ran dry with no warning.
   - CONFIGURE TANK SIZE is there too, in the OPV tile: 2.1 l to start with (Gaggia Classic Evo Pro). 0 = plumbed in, never asks. Not in PID only: the machine does not run the pump then.
   - New: `tank.h`, the setting `tankLitres`, `/tank.json` on the card, `POST /api/tank`, "tank" in `/api/status`.
+- **A new licence, non-commercial** (Skorch, 2026-12-23): PolyForm Noncommercial 1.0.0. Free to use, change and share for your own machine; selling it or using it in a business needs permission. Versions before V2.4.0 stay under GPL v3. The libraries' own licences are in THIRD_PARTY_LICENSES.md. The PID library goes to 1.2.1: the same code, with its licence line put right.
+- **Skorch's answers to the open safety questions** (2026-12-23):
+  - 12 bar is the highest pressure anywhere (Controls allowed 13);
+  - E2 watches only the start of a shot: about 12 bar within the first 3 s, held for 2 s, means a blind basket was left in, the solenoid did not open, or the sensor is faulty. Reached later it is not an error, so a 12 bar profile runs, with the OPV holding it. The pump cut at 0.3 bar over the target is unchanged. A sensor that fails part way through a shot is now caught at the start of the next one;
+  - TARE is ignored during a shot: it looked like a knocked cup and turned the weight stop off;
+  - START on the pump test, the OPV test or the new install test, and no brew switch within 10 s: it beeps twice, resets the test and says so. It used to wait for good (the install test for 10 minutes), so a later shot could run the test. A pump test stopped part way can still be carried on for 10 minutes;
+  - PID only: the pump gets full power, so the brew switch works it as on a standard machine. It was left at its last power, 0 after a restart;
+  - left as they are: no time limit on a flush, and the steam limits.
 - **Changed:** Defaults is now Tuning, with PID and Advanced pages. Themes are gone (light and dark stay).
 - **More room for the program:** 1.9 MB of the chip instead of 1.25, taken from a file area that was never used (the files are on the SD card). The program was at 97%, now 65%. Skorch, 2026-12-22.
   - Only a USB flash can change a chip's layout, so it comes with the full flash file ("Minimal SPIFFS (1.9MB APP with OTA)").
@@ -55,9 +63,9 @@ need each other are named in both.
   - update the touchscreen (V1.5.0) and the web files on the SD card at the same time. Do not copy config.json over your own.
 - Otherwise the code is V2.3.17 (below) with the new version number and two small fixes: on a computer the web page's "Last restart" was cut off (it is now on the first of the two lines at the bottom of Tuning), and H7 names the Tuning page, not Defaults. V2.3.17 was never flashed on its own.
 - Skorch, 2026-12-22: "it is close enough, release it". Improvements follow as V2.4.x.
-- Tested: 30/30 suites (new: the tank, and a start-up with it nearly empty), shot_vs_prototype 0 differences. New checks for the learning, the uploads and other websites, which fail without the fixes. ESP32 build 1,280,385 bytes (65% of the new layout). In the full flash file only the partition table differs from V2.2.1's start-up section.
-- **Not tested on a real machine:** the water tank, the learning, upload and other-website fixes, the heater part of the new install test, a real flush since the V2.3.15 fix, a restart with the brew switch on (H9), the version 2 circuit board, 60 Hz mains.
-- Web files changed since V2.3.16: `index.html`, `app.js`, `api.js`, `app.css`, `upload_page.js`, `calibrate.html`, `calibrate_page.js`. Since V2.2.1: nearly all of them.
+- Tested: 30/30 suites (new: the tank, and a start-up with it nearly empty), shot_vs_prototype 0 differences. New checks for the learning, the uploads, other websites, E2, TARE, PID only and forgotten tests. ESP32 build 1,281,041 bytes (65% of the new layout). In the full flash file only the partition table differs from V2.2.1's start-up section.
+- **Not tested on a real machine:** the answers above, the water tank, the learning, upload and other-website fixes, the heater part of the new install test, a real flush since the V2.3.15 fix, a restart with the brew switch on (H9), the version 2 circuit board, 60 Hz mains.
+- Web files changed since V2.3.16: `index.html`, `app.js`, `api.js`, `app.css`, `upload_page.js`, `calibrate.html`, `calibrate_page.js`, `opv.html`, `opv_page.js`, `install.html`. Since V2.2.1: nearly all of them.
 
 ## V2.3.17 (2026-12-22) - never flashed on its own, went out in V2.4.0
 

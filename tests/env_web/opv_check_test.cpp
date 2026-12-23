@@ -7,6 +7,7 @@
 #include <math.h>
 #include <string>
 #include <vector>
+#include "buzzer.h"
 #include "config.h"
 #include "faults.h"
 #include "opv_check.h"
@@ -18,6 +19,7 @@
 #include "shot.h"
 #include "storage.h"
 #include "valve.h"
+namespace settings { Settings& fakeActive(); }
 void fakeLoadCellSample(float); void fakeLoadCellValid(bool); void fakeLoadCellReset(); void fakeBle(bool, float);
 static int failures = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s  (line %d)\n", msg, __LINE__); failures++; } } while (0)
@@ -99,6 +101,12 @@ int main() {
     run(3000, true); CHECK(!shot::testRunning(), "one run per START: the next brew-switch-on is a normal shot"); run(300, false); }
 
   printf("Going 2 bar past (a second run after no water):\n");
+  // START, and the brew switch not turned on (Skorch, 2026-12-23)
+  { post("{\"action\":\"reset\"}"); CHECK(post("{\"action\":\"start\",\"opvBar\":12}") == 200, "START"); run(9500, false); CHECK(get()["armed"] == true && get()["forgotten"] == false, "9.5 s: still waiting"); buzzer::silence(); run(700, false);
+    auto d = get(); CHECK(d["armed"] == false && d["forgotten"] == true && std::string(d["message"] | "").find("Brew switch not turned on") == 0 && buzzer::isBusy(), "10 s: it beeps, forgets the test and says so");
+    run(1000, true); CHECK(!shot::testRunning(), "the next brew switch on is a normal shot"); run(300, false); buzzer::silence();
+    CHECK(post("{\"action\":\"start\",\"opvBar\":12}") == 200 && get()["forgotten"] == false, "START again clears it"); post("{\"action\":\"stop\"}");
+    settings::fakeActive().pidOnly = true; CHECK(post("{\"action\":\"start\",\"opvBar\":12}") == 409, "PID only: refused, it cannot control the pump"); settings::fakeActive().pidOnly = false; post("{\"action\":\"reset\"}"); }
   { CHECK(post("{\"action\":\"start\",\"opvBar\":12,\"aboveBar\":3}") == 400, "3 bar past is refused");
     CHECK(post("{\"action\":\"start\",\"opvBar\":15,\"aboveBar\":2}") == 400, "past 14 bar is refused");
     g_true = 0; g_opvTrue = 16.0; g_offset = 0;

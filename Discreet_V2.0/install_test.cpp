@@ -556,7 +556,7 @@ void startTest() {
   if (shot::otherTestWaiting(&kRunner)) { sendError(*s_server, 409, "Another test is waiting for the brew switch: stop it first"); return; }
   if (temperature::lockedOut()) { sendError(*s_server, 409, "The heater is locked off (E6 or E7). Switch the machine off and on, and see the beep codes"); return; }
   if (faults::isActive(FaultCode::kNoTemperature)) { sendError(*s_server, 409, "No temperature reading (E3). Check the thermocouple first"); return; }
-  if (settings::active().pidOnly) { sendError(*s_server, 409, "PID only is on, so the pump cannot run. Switch it off first (Tuning, PID)"); return; }
+  if (settings::active().pidOnly) { sendError(*s_server, 409, config::kTestNotInPidOnly); return; }
   const double c = temperature::displayC();
   if (c > config::kInstallMaxStartC) {
     char text[120];
@@ -570,7 +570,7 @@ void startTest() {
   profile::select(config::kMaintenanceName);          // 30 C from here on, even after a power cut
   temperature::useBrewDefault();
   toPhase(Phase::kArmed);
-  say("Test started. Now turn the brew switch on, and leave it on");
+  say("Test started. Now turn the brew switch on within 10 seconds, and leave it on");
   sendOk(*s_server);
 }
 
@@ -644,8 +644,9 @@ void update(uint32_t nowMs) {
   }
   if (s_phase == Phase::kHeat) {
     runHeat();
-  } else if (s_phase == Phase::kArmed && nowMs - s_phaseMs >= config::kInstallArmedMs) {
-    say("Stopped: the brew switch was not turned on");
+  } else if (s_phase == Phase::kArmed && nowMs - s_phaseMs >= config::kTestSwitchOnMs) {
+    say(config::kTestForgotten);
+    buzzer::play({BeepKind::kGoodNews, 2});
     finish(Phase::kStopped);
   }
 }

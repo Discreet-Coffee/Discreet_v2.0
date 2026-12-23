@@ -7,6 +7,7 @@
 #include <math.h>
 #include <string>
 #include <vector>
+#include "buzzer.h"
 #include "config.h"
 #include "faults.h"
 #include "flow_lab.h"
@@ -268,6 +269,15 @@ int main() {
     CHECK(status(server)["log"]["shots"].size() == 3 && !shot::tuneAskPending(), "a shot that became a flush is not logged, and no cup weight is asked");
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}");
     fakeLoadCellValid(true); fakeLoadCellSample(0); g_bar = 0.8; }
+
+  printf("START, and the brew switch not turned on (Skorch, 2026-12-23):\n");
+  { auto post = [&](const char* body) { return server.request(HTTP_POST, "/api/flowtest", {}, body).code; }; g_bar = 0.8; g_cupG = 0;
+    post("{\"action\":\"log\",\"on\":false}"); CHECK(post("{\"action\":\"arm\"}") == 200, "START"); run(9500, false); { auto d = status(server); CHECK(d["flow"]["armed"] == true && d["flow"]["forgotten"] == false, "9.5 s: still waiting"); }
+    buzzer::silence(); run(700, false); { auto d = status(server); CHECK(d["flow"]["armed"] == false && d["flow"]["forgotten"] == true && std::string(d["flow"]["message"] | "").find("Brew switch not turned on") == 0 && buzzer::isBusy(), "10 s: it beeps, forgets the test and says so"); }
+    run(2000, true); CHECK(!shot::testRunning() && shot::state() != ShotState::kIdle, "the next brew switch on is a normal shot"); run(4000, false);
+    CHECK(post("{\"action\":\"arm\",\"powers\":[150,200],\"seconds\":5}") == 200 && status(server)["flow"]["forgotten"] == false, "START again"); run(8000, false); run(11000, true); CHECK(shot::testRunning(), "switched on in time: it runs"); run(300, false);
+    run(60000, false); CHECK(status(server)["flow"]["armed"] == true, "stopped part way: a minute later it can still be carried on"); run(545000, false); CHECK(status(server)["flow"]["armed"] == false && status(server)["flow"]["forgotten"] == true, "but not after 10 minutes");
+    settings::fakeActive().pidOnly = true; CHECK(post("{\"action\":\"arm\"}") == 409, "PID only: refused, it cannot control the pump"); settings::fakeActive().pidOnly = false; post("{\"action\":\"stop\"}"); CHECK(status(server)["flow"]["forgotten"] == false, "STOP clears it"); }
 
   printf("Only real shots teach (2026-12-23):\n");
   { auto post = [&](const char* body) { return server.request(HTTP_POST, "/api/flowtest", {}, body).code; };

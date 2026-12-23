@@ -74,7 +74,7 @@ DECISIONS.md, 7 and 8 TESTING.md, and 10 TODO.md. Nothing was dropped.
 | Code | Name | Machine does | Clears |
 | --- | --- | --- | --- |
 | E1 | No pressure | Stops the shot | Brew switch off |
-| E2 | Pressure stuck high during a shot (sensor or solenoid) | Stops the shot | Brew switch off |
+| E2 | Pressure at about 12 bar from the start of a shot (blind basket left in, solenoid or sensor) | Stops the shot | Brew switch off |
 | E3 | No temperature reading | Heater off | Valid for 5 s |
 | E4 | No Wi-Fi (not used since V2.2.0: the machine starts its own network instead, H8) | - | - |
 | E5 | No SD card | Defaults, sounds once | Next start |

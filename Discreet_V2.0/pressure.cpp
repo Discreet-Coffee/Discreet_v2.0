@@ -14,20 +14,31 @@ namespace {
 double   s_bar = 0;
 int      s_raw = 0;
 uint32_t s_lastReadMs = 0;       // when the shown pressure was last read (only counts while a shot is running)
+bool     s_watching = false;      // this shot's pressure is being read...
+uint32_t s_watchSinceMs = 0;      // ...since then
+bool     s_fromStart = false;     // the reading got to the top near the start of the shot
 uint32_t s_stuckSinceMs = 0;      // 0 = not stuck
 uint32_t s_okSinceMs = 0;         // 0 = not counting
 bool     s_stuck = false;
 bool     s_stuckCheck = true;      // false only during the OPV test (setStuckCheck)
 
-// E2: during a shot, the reading pinned at the top of the scale for too long.
-// The brew solenoid dumps the boiler pressure to almost 0 when a shot starts, so
-// a reading still at the top means the sensor is stuck or the solenoid did not open.
+// E2: the reading at the top of the scale from the start of a shot, for too long. The brew solenoid dumps the
+// boiler pressure to almost 0 when a shot starts, and coffee never gets to 12 bar in its first seconds, so a blind
+// basket was left in, the solenoid did not open, or the sensor is stuck. Reached later, 12 bar is not an error
+// (Skorch, 2026-12-23: a 12 bar profile gets there slowly, and the OPV holds it).
 void watchSensor(int raw, uint32_t nowMs) {
   const bool high = raw >= config::kSensorStuckHighCount;
+  if (!s_watching) {
+    s_watching = true;
+    s_watchSinceMs = nowMs;
+  }
   if (high) {
     s_okSinceMs = 0;
-    if (s_stuckSinceMs == 0) s_stuckSinceMs = nowMs ? nowMs : 1;
-    if (!s_stuck && nowMs - s_stuckSinceMs >= config::kSensorStuckHighMs) {
+    if (s_stuckSinceMs == 0) {
+      s_stuckSinceMs = nowMs ? nowMs : 1;
+      s_fromStart = nowMs - s_watchSinceMs <= config::kSensorWatchMs;
+    }
+    if (!s_stuck && s_fromStart && nowMs - s_stuckSinceMs >= config::kSensorStuckHighMs) {
       s_stuck = true;
       faults::raise(FaultCode::kPressureSensor);
     }
@@ -46,6 +57,7 @@ void watchSensor(int raw, uint32_t nowMs) {
 
 // Forget the E2 count, and clear E2 (the shot that raised it is over).
 void stopWatching() {
+  s_watching = false;
   s_stuckSinceMs = 0;
   s_okSinceMs = 0;
   s_stuck = false;

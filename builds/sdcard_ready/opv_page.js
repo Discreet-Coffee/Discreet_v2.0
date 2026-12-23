@@ -101,7 +101,7 @@
     rows = rows.concat(j.rows || []);
     const running = ['flush', 'dump', 'settle', 'climb'].includes(j.phase);
     $('status').textContent = Date.now() < noteUntil ? noteText
-      : j.armed ? 'Now turn the brew switch on, and leave it on' : (j.phase !== 'idle' && j.message) || '';
+      : j.armed ? 'Now turn the brew switch on within 10 seconds, and leave it on' : ((j.phase !== 'idle' || j.forgotten) && j.message) || '';
     $('now').textContent = 'Brew switch ' + (j.brewSwitchOn ? 'on' : 'off') + (running ? '   ' + j.pressureBar.toFixed(1) + ' bar' : '');
     const asking = (j.phase === 'hold' || j.phase === 'done') && (j.result === 'target' || j.result === 'notReached');
     $('ask').classList.toggle('hidden', !asking || !j.known || j.answer > 0);

@@ -40,7 +40,8 @@ int main() {
     shot::setFlushMode(true); run(500); CHECK(!shot::flushing() && DimHistory::last() == 0, "nor does FLUSH start it"); shot::setFlushMode(false);
     g_switchOn = false; run(200); CHECK(!shot::brewSwitchOn(), "switch off"); g_switchOn = true; run(50); CHECK(shot::brewSwitchOn() && shot::state() == ShotState::kPreinfusion && DimHistory::last() > 0, "and on: a normal shot");
     g_switchOn = false; run(200); shot::begin(); fakeHeadsUps().clear(); run(150); g_switchOn = true; run(50); CHECK(shot::brewSwitchOn() && h9() == 0, "started with it off: ready 0.15 s later, nothing said"); g_switchOn = false; run(200);
-    shot::begin(); settings::fakeActive().pidOnly = true; g_switchOn = true; run(3000); CHECK(h9() == 0 && !shot::brewSwitchOn(), "PID only: nothing said"); g_switchOn = false; run(200); fakeLoadCellValid(true); }
+    shot::begin(); pump::stop(); settings::fakeActive().pidOnly = true; g_switchOn = true; run(3000); CHECK(h9() == 0 && !shot::brewSwitchOn() && DimHistory::last() == 0, "PID only: nothing said, and no pump either until the switch has been off once"); g_switchOn = false; run(200); CHECK(DimHistory::last() == 255, "then it is ready at full power");
+    settings::fakeActive().pidOnly = false; run(50); fakeLoadCellValid(true); }
 
   printf("Load cell shot: hold, then pump, with the shot clock restarting:\n");
   { freshShot(); g_switchOn = true; run(50);
@@ -134,7 +135,9 @@ int main() {
     CHECK(ends == 0, "the zero-cross pulses while the switch is on never end the shot"); g_switchOn = false; run(200); }
 
   printf("PID only mode:\n");
-  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); settings::fakeActive().pidOnly = true; g_switchOn = true; run(1000); CHECK(!shot::brewSwitchOn() && shot::state() == ShotState::kIdle, "no shot starts in PID only mode"); settings::fakeActive().pidOnly = false; g_switchOn = false; run(200); }
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); settings::fakeActive().pidOnly = true; g_switchOn = true; run(1000); CHECK(!shot::brewSwitchOn() && shot::state() == ShotState::kIdle, "no shot starts in PID only mode");
+    CHECK(DimHistory::last() == 255, "the pump has full power, so the brew switch works it as on a standard machine (Skorch, 2026-12-23)"); pump::offNow(); run(5); CHECK(DimHistory::last() == 255, "and gets it back after the loop guard cut it");
+    g_switchOn = false; run(200); settings::fakeActive().pidOnly = false; run(5); CHECK(DimHistory::last() == 0, "PID only off again: the pump stops, and shots have it back"); g_switchOn = true; run(100); CHECK(shot::brewSwitchOn(), "a normal shot"); g_switchOn = false; run(200); }
 
   printf("Pre-infusion override no longer changes the setting:\n");
   { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); settings::fakeLive().preinfusionS = 3; settings::fakeLive().bloomS = 4; g_switchOn = true; setPressure(6.0); run(6000);

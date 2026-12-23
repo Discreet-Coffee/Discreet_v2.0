@@ -38,7 +38,7 @@ const discreet = (() => {
   const limits = {
     settings: { pidKp: [0, 500], pidKi: [0, 200], pidKd: [0, 200], tempOffsetC: [0, 15], weightOffsetG: [0, 10],
                 brewTempC: [0, 100], steamTempC: [120, 150], targetWeightG: [0, 100] },
-    live: { extractionPressureBar: [3, 13], preinfusionS: [0, 20], preinfusionPressureBar: [1, 9], bloomS: [0, 20] },
+    live: { extractionPressureBar: [3, 12], preinfusionS: [0, 20], preinfusionPressureBar: [1, 9], bloomS: [0, 20] },
     brewTempAdjust: [10, 96],
     profile: { maxSteps: 20, minBar: 1, maxBar: 12, maxStepS: 90, minUntilBar: 0.5, maxWeightG: 100, nameMaxLength: 40 },
   };
@@ -541,7 +541,7 @@ const discreet = (() => {
   let tankSentAt = 0;
   function tankText() {
     return d.tank.on ? 'About ' + d.tank.leftL.toFixed(1) + ' of ' + d.tank.sizeL.toFixed(1) + ' litres left, by the machine\'s count.'
-      : d.tank.sizeL > 0 ? 'Not watched in PID only: the machine does not run the pump.' : 'Not watched: the size is 0.';
+      : d.tank.sizeL > 0 ? 'Not watched in PID only.' : 'Not watched: the size is 0.';
   }
   function tankTick() {
     if (d.tank.ask) ['sizeOv', 'refillOv'].forEach((id) => $(id).classList.add('hidden'));   // the question is never behind another card
@@ -1331,8 +1331,9 @@ const discreet = (() => {
       if (tab) showPage(tab.dataset.tab);
     });
     $('btnTare').addEventListener('click', () => {
-      command('tare');
-      $('btnTare').textContent = 'TARED';
+      const brewing = !!(d && d.brewOn);                   // the machine ignores it then: it would look like a knocked cup
+      if (brewing) showToast('Not during a shot. The scale zeroes itself before each one'); else command('tare');
+      $('btnTare').textContent = brewing ? 'NOT NOW' : 'TARED';
       setTimeout(() => { $('btnTare').textContent = 'TARE'; }, 900);
     });
     $('btnFlush').addEventListener('click', () => flushSet(true));

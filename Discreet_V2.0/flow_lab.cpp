@@ -10,6 +10,7 @@
 #include <memory>
 #include <new>
 
+#include "buzzer.h"
 #include "config.h"
 #include "predict.h"
 #include "pressure.h"
@@ -43,6 +44,9 @@ struct FlowResult {
 };
 
 bool       s_armed = false;
+uint32_t   s_armedMs = 0;                // when START was tapped, or the brew switch went off part way
+bool       s_partWay = false;
+bool       s_forgotten = false;          // START, and no brew switch: the test was reset (config.h kTestSwitchOnMs)
 uint8_t    s_powers[config::kFlowTestMaxSteps];
 uint8_t    s_powerCount = 0;
 uint8_t    s_next = 0;                  // index into s_powers of the run to do next
@@ -199,6 +203,8 @@ void end() {
   if (s_phase == Phase::kPump || s_phase == Phase::kDrain || s_phase == Phase::kSettle || s_phase == Phase::kZero) {
     snprintf(s_message, sizeof(s_message), "Brew switch off part way: brew switch on to carry on from power %u", s_powers[s_next]);
     Serial.println("[flow test] stopped part way, the power running is dropped");
+    s_armedMs = millis();
+    s_partWay = true;
   }
   s_phase = Phase::kIdle;
 }
@@ -613,6 +619,7 @@ void handleGet() {
   doc["firmware"] = config::kFirmwareVersion;
   JsonObject flow = doc["flow"].to<JsonObject>();
   flow["armed"] = s_armed;
+  flow["forgotten"] = s_forgotten;                           // "message" says why
   flow["phase"] = phaseName(s_phase);
   flow["message"] = s_message;
   flow["seconds"] = s_seconds;
@@ -712,6 +719,7 @@ void handlePost() {
   if (strcmp(action, "arm") == 0) {
     if (shot::brewSwitchOn()) { sendError(*s_server, 409, "Turn the brew switch off first"); return; }
     if (shot::otherTestWaiting(&kRunner)) { sendError(*s_server, 409, "The OPV check is waiting for the brew switch: stop it first"); return; }
+    if (settings::active().pidOnly) { sendError(*s_server, 409, config::kTestNotInPidOnly); return; }
     JsonArray list = doc["powers"].as<JsonArray>();
     if (list.isNull()) {                                     // START on the page: the built-in list
       list = doc["powers"].to<JsonArray>();
@@ -734,6 +742,8 @@ void handlePost() {
     s_next = 0;
     s_zeroed = false;
     s_armed = true;
+    s_armedMs = millis();
+    s_partWay = s_forgotten = false;
     s_phase = Phase::kIdle;
     snprintf(s_message, sizeof(s_message), "Armed: portafilter out, jug under the group, brew switch on to run all %u powers", s_powerCount);
     char head[96];
@@ -742,7 +752,7 @@ void handlePost() {
     saveLine("power,pumpSeconds,grams,gPerS,avgBar,maxBar,weighedBy\n");
   } else if (strcmp(action, "stop") == 0) {
     if (shot::testRunning() && s_phase != Phase::kDone) stopSweep("Stopped. Brew switch off");   // mid-sweep: the pump stops now
-    else { s_armed = false; say("Not armed"); }
+    else { s_armed = s_forgotten = false; say("Not armed"); }
   } else if (strcmp(action, "clear") == 0) {
     s_resultCount = 0;
     s_shotCount = 0;
@@ -807,6 +817,15 @@ void noteCupG(float grams) {
 void update(uint32_t nowMs) {
   const bool brewOn = shot::brewSwitchOn();
   const ShotState st = shot::state();
+
+  // (signed: START sets its time a moment after this pass began)
+  if (s_armed && !brewOn && s_phase == Phase::kIdle &&
+      static_cast<int32_t>(nowMs - s_armedMs) >= static_cast<int32_t>(s_partWay ? config::kTestPartWayMs : config::kTestSwitchOnMs)) {
+    s_armed = false;
+    s_forgotten = true;
+    say(config::kTestForgotten);
+    buzzer::play({BeepKind::kGoodNews, 2});
+  }
 
   if (s_finishing) {                                // brew switch off: the last drips, then the file
     noteEndScale();

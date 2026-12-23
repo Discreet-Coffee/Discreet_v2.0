@@ -124,7 +124,7 @@ struct LiveSpec {
 constexpr LiveSpec kLiveSpecs[] = {
     /* kPreinfusionS           */ {"preinfusionS",           "preinftime",       8,   0,  20},
     /* kBloomS                 */ {"bloomS",                 "bloomtime",        0,   0,  20},
-    /* kExtractionPressureBar  */ {"extractionPressureBar",  "pressuresetpoint", 9,   3,  13},
+    /* kExtractionPressureBar  */ {"extractionPressureBar",  "pressuresetpoint", 9,   3,  12},   // 12, was 13: no more than the sensor can read (Skorch, 2026-12-23)
     /* kPreinfusionPressureBar */ {"preinfusionPressureBar", "prepressure",      3,   1,   9},
 };
 

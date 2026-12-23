@@ -36,7 +36,7 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     check(L.timerText(0) === '0:00' && L.timerText(75) === '1:15', 'shot timer m:ss');
     check(L.tempColour(93, 93) === 'green' && L.tempColour(80, 93) === 'blue' && L.tempColour(97, 93) === 'red', 'temperature ring colours');
     L.applyLimits(limits);
-    check(L.limits.live.extractionPressureBar[0] === 3 && L.limits.live.extractionPressureBar[1] === 13 && L.limits.brewTempAdjust[1] === 96 && L.limits.settings.steamTempC[0] === 120 && L.limits.profile.maxWeightG === 100, 'limits read from /api/limits');
+    check(L.limits.live.extractionPressureBar[0] === 3 && L.limits.live.extractionPressureBar[1] === 12 && L.limits.brewTempAdjust[1] === 96 && L.limits.settings.steamTempC[0] === 120 && L.limits.profile.maxWeightG === 100, 'limits read from /api/limits');
     // profiles: the machine's JSON in and out unchanged
     const machineProfile = { name: 'Blooming Espresso', temperatureC: 93, stopAtWeightG: 45, atWeight: 'rampDown', steps: [
       { pressureBar: 4, transition: 'jump', seconds: 12, untilPressureBar: 3.5 }, { pump: 'off', seconds: 30, untilWeightG: 2 },

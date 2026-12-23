@@ -79,6 +79,7 @@ bool s_askGo = false;                    // the answer was to carry on (done in 
 bool (*s_waterLow)() = nullptr;          // tank::low (setWaterCheck)
 bool     s_tankOff = false;              // the brew switch went off while it was asking about the tank...
 uint32_t s_tankOffMs = 0;                // ...at this time: on again soon after means carry on
+bool     s_pidOnlyPump = false;          // PID only: the pump is at full power, and the brew switch alone works it
 
 uint32_t s_testMaxMs = 0;                // its time limit (E8), fixed when it starts
 
@@ -460,8 +461,19 @@ void update(uint32_t nowMs) {
     waitForOff(nowMs);
     return;
   }
+  // PID only (Skorch, 2026-12-23): full power all the time, so the brew switch works the pump as on a standard machine.
+  // After a start-up not before the switch has been off once (above). Set on every pass: the loop guard may have cut it.
+  if (!s_brewOn && settings::active().pidOnly) {
+    pump::runAt(config::kPumpFull);
+    s_pidOnlyPump = true;
+    return;
+  }
+  if (s_pidOnlyPump) {                            // switched off again: the shot has the pump back
+    pump::stop();
+    s_pidOnlyPump = false;
+  }
   // The brew switch has gone on.
-  if (!s_brewOn && !settings::active().pidOnly && switchIsOn()) startShot(nowMs);
+  if (!s_brewOn && switchIsOn()) startShot(nowMs);
   const bool flushAsked = s_flushAsked;
   s_flushAsked = false;
   if (!s_brewOn) return;

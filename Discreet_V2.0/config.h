@@ -192,10 +192,12 @@ constexpr uint32_t kNoPressureMs          = 4000;
 constexpr float    kNoPressureBelowBar    = 1.8f;   // TUNE. Was 0.5, which a flush never got under
 constexpr float    kNoPressureTargetFraction = 0.5f; // TUNE
 
-// E2, during a shot only: pressure still at the top of the scale (about 12 bar)
-// this long means the sensor is stuck or the solenoid did not dump the boiler
-// pressure. Between shots 12 bar is normal (closed boiler heating). Clears when
-// the shot ends, or after kSensorOkClearMs of good readings during it.
+// E2, at the start of a shot only (Skorch, 2026-12-23): pressure that gets to the top of the scale (about 12 bar) in
+// the first kSensorWatchMs, and stays there for kSensorStuckHighMs, means a blind basket was left in, the solenoid
+// did not dump the boiler pressure, or the sensor is stuck. Later in a shot 12 bar is not an error: a 12 bar profile
+// gets there slowly, and the OPV holds it. Between shots 12 bar is normal (closed boiler heating). Clears when the
+// shot ends, or after kSensorOkClearMs of good readings during it.
+constexpr uint32_t kSensorWatchMs         = 3000;
 constexpr float    kSensorStuckHighCount  = 4090;
 constexpr uint32_t kSensorStuckHighMs     = 2000;
 constexpr uint32_t kSensorOkClearMs       = 2000;
@@ -288,6 +290,13 @@ constexpr uint32_t kPredictReadingMs      = 100;     // the weight stop looks at
 // The cup question: an answer this far from the prediction is refused.
 constexpr double   kPredictTuneMaxErrorG  = 30.0;    // an answer further off than this is refused (the wrong cup?)
 
+// The pump test, the OPV check and the new install test: START, and the brew switch not turned on (Skorch, 2026-12-23). It beeps, forgets the
+// test and says so, or the next shot would run the test instead. A pump test stopped part way may be carried on for longer.
+constexpr uint32_t kTestSwitchOnMs        = 10000;
+constexpr uint32_t kTestPartWayMs         = 600000;
+constexpr const char* kTestForgotten      = "Brew switch not turned on: the test has been reset. Tap START again";
+constexpr const char* kTestNotInPidOnly   = "PID only is on, so the test cannot control the pump. Switch it off first (Tuning, PID)";
+
 // The pump test (flow_lab.h, on calibrate.html): open flow at each power, into a jug on a scale
 // The pump test's own list (calibrate.html START): the powers Skorch measured, 10 s each
 constexpr uint8_t  kFlowTestPowers[]      = {100, 120, 130, 140, 150, 160, 170, 180, 190, 200, 220, 255};
@@ -337,7 +346,6 @@ constexpr uint32_t kOpvFindPastTopMs      = 6000;    // no WATER tap this long a
 // The new install test (install_test.h, Skorch V2.4.0). Pressure first, with cold water: a blind
 // basket, the pump at a low power, up through the steps. Then the heater, up through its steps.
 constexpr float    kInstallMaxStartC      = 45.0f;   // the boiler must be cooler than this to start
-constexpr uint32_t kInstallArmedMs        = 600000;  // START, then no brew switch for 10 min: forget it
 constexpr double   kInstallBars[]         = {3, 4, 5, 6, 7, 8, 9, 10};
 constexpr uint8_t  kInstallBarCount       = sizeof(kInstallBars) / sizeof(kInstallBars[0]);
 constexpr uint8_t  kInstallPower          = 150;     // the pump power it starts at (Skorch)

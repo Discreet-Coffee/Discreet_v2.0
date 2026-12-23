@@ -39,7 +39,9 @@ Module map (details in HANDOVER.md, "Firmware files"): `loop_guard` (heater and 
 5. **Naming standard.** Files `lower_snake_case`; types `PascalCase`; functions and variables `camelCase`; constants `kPascalCase`; units in names (`Ms`, `C`, `Bar`, `G`); one namespace per module; JSON names `camelCase`. Header comments say what a module does in plain English.
 6. **Surgical changes.** Small, one-purpose edits. Explain what you changed and why in plain English. Show test results, not just claims.
 7. **Do not use the 64-bit test host's results as proof for the ESP32 in memory-sensitive places** (JSON buffer sizes, stack sizes). The ESP32 is 32-bit. The device uses ArduinoJson 7.4.3, where the JSON capacity limits are not enforced; since 2026-12-16 the tests use the same 7.4.3, and since 2026-12-18 the code uses the version 7 style of call (`JsonDocument`, `doc["k"].to<JsonObject>()`), so ArduinoJson 6 no longer compiles it (0 warnings; Skorch, D-104 option A).
-8. **No secrets in the repository.** `config.json` on the card holds the Wi-Fi password in plain text (a decision, see DECISIONS.md). `.gitignore` blocks every `config.json` except the two placeholder templates (`sdcard/` and `builds/sdcard_ready/`). Never put real credentials in those.
+8. **The licence is non-commercial** (PolyForm Noncommercial 1.0.0, Skorch, 2026-12-23, from V2.4.0). Never call the project open source, and
+   never add a library or code under the GPL: it could not be shared under these terms. New libraries go in THIRD_PARTY_LICENSES.md.
+9. **No secrets in the repository.** `config.json` on the card holds the Wi-Fi password in plain text (a decision, see DECISIONS.md). `.gitignore` blocks every `config.json` except the two placeholder templates (`sdcard/` and `builds/sdcard_ready/`). Never put real credentials in those.
 
 ## How to run the tests
 
@@ -85,6 +87,6 @@ track a bug down.
 
 ## Error code reference
 
-Errors: two long beeps, then N short. E1 no pressure, E2 pressure sensor fault, E3 no temperature reading, E4 no Wi-Fi (unused since V2.2.0: own network and H8 instead), E5 no SD card, E6 over-temperature, E7 heater not heating, E8 maximum shot time, E9 update failed, E10 problem with the scale (pump waits; the screen offers Continue). Errors beep once (since 2026-12-03).
+Errors: two long beeps, then N short. E1 no pressure, E2 about 12 bar from the start of a shot: a blind basket left in, the solenoid or the sensor (later in a shot it is not an error, Skorch 2026-12-23), E3 no temperature reading, E4 no Wi-Fi (unused since V2.2.0: own network and H8 instead), E5 no SD card, E6 over-temperature, E7 heater not heating, E8 maximum shot time, E9 update failed, E10 problem with the scale (pump waits; the screen offers Continue). Errors beep once (since 2026-12-03).
 Heads-ups: N short, then one long. H1 Bluetooth scale lost, H2 scale failed the zero check (unused since 2026-12-03), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (V2.1.2, `memory_watch`: once per power-on when the lowest free memory is under 20 KB or any task has under 0.5 KB spare stack; the machine carries on), H8 running its own Wi-Fi "Discreet Coffee" (V2.2.0: couldn't join your Wi-Fi at start-up or lost it for 10 s; no beep when no Wi-Fi is set at all), H9 brew switch on at start-up (V2.3.17: the pump waits until it has been off once).
 Good news: short beeps only. 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready, 5 Maintenance: the pump is waiting for an answer (V2.3.13), 6 the water may be low: the pump is waiting (V2.4.0).

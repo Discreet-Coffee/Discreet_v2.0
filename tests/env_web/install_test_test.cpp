@@ -172,7 +172,7 @@ int main() {
   { cool(); relay(true); post("start"); run(2000, true); CHECK(DimHistory::last() == 150, "climbing"); run(400, false);
     CHECK(phase() == "stopped" && DimHistory::last() == 0, "the brew switch off too soon stops it, with no heating"); run(3000, false); CHECK(temperature::targetDisplayC() < 31 && phase() == "stopped", "still 30 C"); }
   { cool(); post("start"); run(4000, true); post("stop"); CHECK(phase() == "stopped" && DimHistory::last() == 0, "STOP: the pump is off at once"); run(3000, true); CHECK(DimHistory::last() == 0, "and stays off"); run(400, false); }
-  { cool(); post("start"); g_dt = 5; run(601000, false); g_dt = 1; CHECK(phase() == "stopped", "no brew switch for 10 minutes: forgotten"); }
+  { cool(); post("start"); run(9500, false); CHECK(phase() == "armed", "9.5 s with no brew switch: still waiting"); run(700, false); CHECK(phase() == "stopped" && std::string(get()["message"].as<const char*>()).find("Brew switch not turned on") == 0, "10 s: the test is reset, and it says so (Skorch, 2026-12-23)"); }
 
   printf("The machine restarts in the middle (V2.3.14):\n");
   // As a restart leaves it: what the card holds, the test's memory gone, and the brew switch still on.

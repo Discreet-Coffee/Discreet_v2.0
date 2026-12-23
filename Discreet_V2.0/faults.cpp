@@ -119,7 +119,7 @@ const char* name(FaultCode code) {
   switch (code) {
     case FaultCode::kNone:              return "none";
     case FaultCode::kNoPressure:        return "No pressure";
-    case FaultCode::kPressureSensor:    return "Pressure sensor fault";
+    case FaultCode::kPressureSensor:    return "Too much pressure at the start";
     case FaultCode::kNoTemperature:     return "No temperature reading";
     case FaultCode::kNoWifi:            return "No Wi-Fi";
     case FaultCode::kNoSdCard:          return "No SD card";
@@ -166,7 +166,7 @@ const char* advice(FaultCode code) {
   switch (code) {
     case FaultCode::kNone:              return "";
     case FaultCode::kNoPressure:        return "The pump ran 4 s with almost no pressure, so the shot was stopped. Check the water tank and that the portafilter is locked in. Normal when flushing with no portafilter.";
-    case FaultCode::kPressureSensor:    return "Pressure still read about 12 bar 2 s into the shot, so it was stopped. Either the brew solenoid did not open to release the boiler pressure, or the pressure sensor is stuck. Check the solenoid, and the sensor plug and wiring.";
+    case FaultCode::kPressureSensor:    return "The pressure went to about 12 bar in the first seconds of the shot, so it was stopped. Is a blind basket still in? If not, the brew solenoid did not open, or the pressure sensor is faulty. Check the solenoid, and the sensor plug and wiring.";
     case FaultCode::kNoTemperature:     return "The thermocouple is not reading, so the heater is off. Check the thermocouple and its board.";
     case FaultCode::kNoWifi:            return "Could not connect at start-up. Check the Wi-Fi name and password in config.json, then restart.";
     case FaultCode::kNoSdCard:          return "Built-in settings are in use. Reseat the SD card (FAT32).";

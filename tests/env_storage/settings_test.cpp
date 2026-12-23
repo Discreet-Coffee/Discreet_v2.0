@@ -103,7 +103,7 @@ int main() {
   { wipe(); load();
     for (int i = 0; i < 50; i++) adjustLive(LiveId::kPreinfusionS, 1);          CHECK(live().preinfusionS == 20, "pre-infusion stops at 20");
     for (int i = 0; i < 50; i++) adjustLive(LiveId::kBloomS, -1);               CHECK(live().bloomS == 0, "bloom stops at 0");
-    for (int i = 0; i < 50; i++) adjustLive(LiveId::kExtractionPressureBar, 1); CHECK(live().extractionPressureBar == 13, "pressure stops at 13");
+    for (int i = 0; i < 50; i++) adjustLive(LiveId::kExtractionPressureBar, 1); CHECK(live().extractionPressureBar == 12, "pressure stops at 12");
     for (int i = 0; i < 50; i++) adjustLive(LiveId::kExtractionPressureBar, -1);CHECK(live().extractionPressureBar == 3, "pressure stops at 3");
     for (int i = 0; i < 50; i++) adjustLive(LiveId::kPreinfusionPressureBar, 1);CHECK(live().preinfusionPressureBar == 9, "pre-infusion pressure stops at 9"); }
 

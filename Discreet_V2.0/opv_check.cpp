@@ -11,6 +11,7 @@
 #include "config.h"
 #include "pressure.h"
 #include "pump.h"
+#include "settings.h"
 #include "shot.h"
 #include "storage.h"
 #include "types.h"
@@ -35,6 +36,8 @@ constexpr int32_t kNotYet = -1;
 constexpr uint8_t kRowsPerRequest = 40;   // 120 at a time dipped the free memory to 20 KB (H7)
 
 bool     s_armed = false;
+uint32_t s_armedMs = 0;          // when START was tapped
+bool     s_forgotten = false;    // START, and no brew switch: reset (config.h kTestSwitchOnMs)
 bool     s_running = false;          // this brew-switch-on is the check
 double   s_opvBar = 12.0;
 bool     s_known = true;             // "I know my OPV" (else "Not sure")
@@ -341,6 +344,7 @@ void handleGet() {
   JsonDocument doc;
   doc["firmware"] = config::kFirmwareVersion;
   doc["armed"] = s_armed;
+  doc["forgotten"] = s_forgotten;      // "message" says why
   doc["phase"] = phaseName(s_phase);
   doc["result"] = resultName(s_result);
   doc["message"] = s_message;
@@ -383,6 +387,7 @@ void handlePost() {
   if (strcmp(action, "start") == 0) {
     if (shot::brewSwitchOn()) { sendError(*s_server, 409, "Turn the brew switch off first"); return; }
     if (shot::otherTestWaiting(&kRunner)) { sendError(*s_server, 409, "The pump test is waiting for the brew switch: stop it first"); return; }
+    if (settings::active().pidOnly) { sendError(*s_server, 409, config::kTestNotInPidOnly); return; }
     if (!valve::fitted()) { sendError(*s_server, 409, "This test needs the 3-way valve relay: switch it on in Tuning, Advanced"); return; }
     const double opv = doc["opvBar"] | 12.0;
     if (!(opv >= config::kOpvMinBar && opv <= config::kOpvMaxBar)) { sendError(*s_server, 400, "OPV must be 6 to 12 bar"); return; }
@@ -396,6 +401,8 @@ void handlePost() {
     s_known = known;
     s_aboveBar = above;
     s_armed = true;
+    s_armedMs = millis();
+    s_forgotten = false;
     s_phase = Phase::kIdle;
     s_result = Result::kNone;
     s_rowCount = 0;
@@ -404,7 +411,7 @@ void handlePost() {
     if (s_running && (s_phase == Phase::kFlush || s_phase == Phase::kDump || s_phase == Phase::kSettle || s_phase == Phase::kClimb)) {
       stopPump(since(millis()), Result::kStopped, "Stopped. Brew switch off", false);
     } else {
-      s_armed = false;
+      s_armed = s_forgotten = false;
       if (s_phase == Phase::kIdle) say("");
     }
   } else if (strcmp(action, "reset") == 0) {          // back to the start: the pump off, the last result gone
@@ -414,7 +421,7 @@ void handlePost() {
       if (s_stopMs == kNotYet) { s_stopMs = static_cast<int32_t>(since(millis())); s_result = Result::kStopped; }
       writeFile();                                     // keep what was logged
     }
-    s_armed = false;
+    s_armed = s_forgotten = false;
     s_phase = Phase::kIdle;                            // finished() while the brew switch is still on
     s_result = Result::kNone;
     s_rowCount = 0;
@@ -454,7 +461,13 @@ void begin(WebServer& server) {
 }
 
 void update(uint32_t nowMs) {
-  (void)nowMs;
+  // START, and the brew switch not turned on (signed: START sets its time a moment after this pass began)
+  if (s_armed && !shot::brewSwitchOn() && static_cast<int32_t>(nowMs - s_armedMs) >= static_cast<int32_t>(config::kTestSwitchOnMs)) {
+    s_armed = false;
+    s_forgotten = true;
+    say(config::kTestForgotten);
+    buzzer::play({BeepKind::kGoodNews, 2});
+  }
   if (!shot::testRunning()) pressure::setStuckCheck(true);   // E2 back on whenever no check is running
 }
 
