@@ -267,10 +267,11 @@ constexpr FlowStep kPredictFlowTable[] = {
 constexpr uint8_t  kPredictFlowTableRows  = sizeof(kPredictFlowTable) / sizeof(kPredictFlowTable[0]);
 constexpr double   kPredictStallBar       = 15.0;    // pressure at which the pump moves no water
 // Held back = kPredictRetainG + kPredictHighLossGPerS for every second above kPredictHighBar.
-// Fitted to Skorch's six logged shots, 18 to 20 Dec 2026 (pumped minus cup, rms 1.1 g).
-constexpr float    kPredictRetainG        = 14.6f;   // water kept by the puck and the space above it
+// Fitted to Skorch's 13 logged shots, 18 to 23 Dec 2026: typically 2.3 g off the cup, 5.2 g at worst.
+// (14.6 and 2.05 until V2.3.17, from the first six shots: 3.0 g and 7.9 g over the same 13.)
+constexpr float    kPredictRetainG        = 17.9f;   // water kept by the puck and the space above it
 constexpr double   kPredictHighBar        = 7.0;     // above this pressure...
-constexpr float    kPredictHighLossGPerS  = 2.05f;   // ...the pump counts this much too much each second
+constexpr float    kPredictHighLossGPerS  = 1.86f;   // ...the pump counts this much too much each second
 constexpr const char* kPredictFile        = "/predict.json";   // a builder's own calibration (flow_lab.h)
 constexpr const char* kShotsFile          = "/shots.json";     // the logged shots, kept through restarts (flow_lab.h)
 constexpr const char* kPredictTempPath    = "/predict.tmp";    // the safe save of those two files (storage::writeAtomic)

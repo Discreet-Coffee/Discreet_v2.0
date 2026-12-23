@@ -13,8 +13,8 @@
   **Not yet run on the machine:** the rest of that test.
 - **Public release (branch `main`):** machine V2.2.1, screen V1.3.3.
 - **Next:** finish the release (item 42). After it, small releases as V2.4.x (Skorch), working through the review of
-  2026-12-22 with him one point at a time (item 41). His last learning shot (4 of 5 done), the heater part of the new
-  install test and a real flush are still to do; they no longer hold up the release.
+  2026-12-22 with him one point at a time (item 41). The learning shots are done (6, on 2026-12-23). The heater part
+  of the new install test and a real flush are planned for the clean install the same day.
 - **Tests:** 28 suites, run in WSL on Skorch's PC and on GitHub on every push to `main` or `dev`.
 - **Every flashed version:** a CHANGELOG.md entry, a "V2.x.y: ..." commit and a tag (CLAUDE.md).
 

@@ -51,7 +51,7 @@ int main() {
     CHECK(near(predict::weightG(), expect - C::kPredictRetainG, expect * 0.01), "in the cup: pumped minus what the puck keeps");
     predict::startShot(20000);
     CHECK(predict::pumpedG() == 0 && predict::weightG() == 0, "a new shot starts from zero");
-    for (uint32_t ms = 20000; ms <= 21500; ms += 10) predict::update(ms, 255, 0);   // 12.5 g: under the 14.6 g held back
+    for (uint32_t ms = 20000; ms <= 21500; ms += 10) predict::update(ms, 255, 0);   // 12.5 g: under the fixed amount held back
     CHECK(predict::pumpedG() > 0 && predict::weightG() == 0, "the first grams fill the puck: none in the cup yet");
     const float before = predict::pumpedG();
     for (uint32_t ms = 22000; ms <= 25000; ms += 10) predict::update(ms, 0, 9);
@@ -66,7 +66,7 @@ int main() {
     for (uint32_t ms = 0; ms <= 20000; ms += 10) predict::update(ms, 255, ms < 5000 ? 3.0 : 9.0);   // 5 s at 3 bar, then 15 s at 9
     CHECK(near(predict::highSeconds(), 15.0, 0.05), "15 s above 7 bar counted, the 3 bar part not");
     const double expect = predict::pumpedG() - C::kPredictRetainG - C::kPredictHighLossGPerS * 15.0;
-    CHECK(near(predict::weightG(), expect, 0.1), "held back: the fixed amount plus 2.05 g for each of those 15 s");
+    CHECK(near(predict::weightG(), expect, 0.1), "held back: the fixed amount plus the loss for each of those 15 s");
     predict::setTrimG(2.0f);
     CHECK(near(predict::weightG(), expect + 2.0, 0.1), "the trim is added");
     predict::setTrimG(0);

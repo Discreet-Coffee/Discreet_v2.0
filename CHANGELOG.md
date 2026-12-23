@@ -29,11 +29,12 @@ need each other are named in both.
 - **More room for the program:** 1.9 MB of the chip instead of 1.25, taken from a file area that was never used (the files are on the SD card). The program was at 97%, now 64%. Skorch, 2026-12-22.
   - Only a USB flash can change a chip's layout, so it comes with the full flash file ("Minimal SPIFFS (1.9MB APP with OTA)").
   - A machine updated over Wi-Fi keeps the old layout and works the same, until a later version is bigger than 1.25 MB.
+- **Better starting numbers for predicted weight:** 17.9 g held back plus 1.86 g for every second above 7 bar (were 14.6 and 2.05), fitted to 13 logged shots, the last two pulled for this on 2026-12-23. Over those shots the typical miss goes from 3.0 g to 2.3 g, the worst from 7.9 g to 5.2 g. Each shot predicted from the other twelve: 2.8 g typical, 9 of 13 within 3 g. A machine with its own `/predict.json` keeps its own numbers.
 - **Upgrading from V2.2.1, please read:**
   - **a 3-way valve relay fitted? Switch "3-way valve relay fitted" on (Tuning, Advanced)**, or shots no longer let the pressure go;
   - update the touchscreen (V1.5.0) and the web files on the SD card at the same time. Do not copy config.json over your own.
-- The code is V2.3.17 (below) with the new version number and two small fixes: on a computer the web page's "Last restart" was cut off (it is now on the first of the two lines at the bottom of Tuning), and H7 names the Tuning page, not Defaults. V2.3.17 was never flashed on its own.
-- Skorch, 2026-12-22: "it is close enough, release it": not waiting for learning shot 5. Improvements follow as V2.4.x.
+- Otherwise the code is V2.3.17 (below) with the new version number and two small fixes: on a computer the web page's "Last restart" was cut off (it is now on the first of the two lines at the bottom of Tuning), and H7 names the Tuning page, not Defaults. V2.3.17 was never flashed on its own.
+- Skorch, 2026-12-22: "it is close enough, release it". Improvements follow as V2.4.x.
 - Tested: 28/28 suites, shot_vs_prototype 0 differences. ESP32 build 1,272,417 bytes (64% of the new layout). In the full flash file only the partition table differs from V2.2.1's start-up section.
 - **Not tested on a real machine:** the heater part of the new install test, a real flush since the V2.3.15 fix, a restart with the brew switch on (H9), the version 2 circuit board, 60 Hz mains.
 - Web files changed since V2.3.16: `app.js`. Since V2.2.1: nearly all of them.

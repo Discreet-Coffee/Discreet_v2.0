@@ -187,7 +187,7 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
               results: [] },
       log: { on: true, logging: false, shots: [{ file: 1, seconds: 30, pumpedG: 90, predictedG: 36, scaleG: -1, cupG: 35, avgBar: 8, highS: 20 }] },
       live: { brewSwitchOn: false, pumpPower: 0, pressureBar: 0, scaleG: 0, pumpedG: 0, predictedG: 0 },
-      model: { ready: false, builtIn: true, stallBar: 15, retainG: 14.6, highBar: 7, highLossGPerS: 2.05, learning: true, table: [{ power: 100, gPerS: 0 }, { power: 255, gPerS: 8.35 }] },
+      model: { ready: false, builtIn: true, stallBar: 15, retainG: 17.9, highBar: 7, highLossGPerS: 1.86, learning: true, table: [{ power: 100, gPerS: 0 }, { power: 255, gPerS: 8.35 }] },
       flowFit: { ok: true, table: [{ power: 150, gPerS: 5.5 }, { power: 255, gPerS: 8.4 }] },
       shotFit: { ok: false, shots: 1, needShots: 4, retainG: 0, highLossGPerS: 0, rmsNowG: 2.4, rmsFitG: 0 },
       learn: { shots: 1, need: 5, done: false } };
