@@ -184,23 +184,22 @@ int main() {
     fakeLoadCellValid(false); scale::forgetLoadCell();          // no scale: the cups come from the answers only
     settings::fakeActive().predictLearned = false;
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":true}");
-    g_bar = 9.0;
+    g_bar = 8.0;                                                 // (at a steady 9.0 the pump keeps its first guess, which moves next to nothing)
     const long lengths[] = {12000, 18000, 24000, 30000, 21000};
     for (int i = 0; i < 5; i++) { g_cupG = 0; run(lengths[i], true); run(3500, false); }
     auto d = status(server); JsonArray s = d["log"]["shots"];
-    CHECK(s.size() == 5 && (float)s[3]["highS"] > (float)s[0]["highS"] + 15, "5 shots, each with its time above 7 bar");
-    // the cups as if 5 g + 0.5 g/s above 7 bar was held back (copied: the list is replaced by each status)
-    float pumped[5], high[5];
-    for (int i = 0; i < 5; i++) { pumped[i] = s[i]["pumpedG"]; high[i] = s[i]["highS"]; }
-    const float slope0 = predict::calibration().highLossGPerS; const float retain0 = predict::calibration().retainG;
+    CHECK(s.size() == 5 && (float)s[3]["pumpedG"] > (float)s[0]["pumpedG"] + 15, "5 shots, each with its water");
+    // the cups as if 12 g, 14 g, 16 g... never reached them (copied: the list is replaced by each status)
+    float pumped[5];
+    for (int i = 0; i < 5; i++) pumped[i] = s[i]["pumpedG"];
     settings::fakeActive().predictTrimG = 3.0f;
-    auto cup = [&](int i) { const float g = pumped[i] - 5.0f - 0.5f * high[i];
+    auto cup = [&](int i) { const float g = pumped[i] - 12.0f - 2.0f * i;
       char body[80]; snprintf(body, sizeof(body), "{\"action\":\"cup\",\"shot\":%d,\"grams\":%.2f}", i, g); server.request(HTTP_POST, "/api/flowtest", {}, body); };
     cup(0);
-    CHECK(predict::calibration().highLossGPerS == slope0 && predict::calibration().retainG != retain0, "1 shot: refitted at once, the fixed amount only");
+    CHECK(fabs(predict::calibration().retainG - 12.0f) < 0.15f, "1 shot: learnt at once, all it held back");
     CHECK(settings::active().predictTrimG == 0, "the old trim goes back to 0");
     cup(1); cup(2); cup(3);
-    CHECK(fabs(predict::calibration().retainG - 5.0f) < 0.3f && fabs(predict::calibration().highLossGPerS - 0.5f) < 0.03f, "4 shots: it finds 5 g + 0.5 g/s, in use at once");
+    CHECK(fabs(predict::calibration().retainG - 15.0f) < 0.15f, "4 shots that held back 12, 14, 16 and 18 g: 15 g, in use at once");
     d = status(server);
     CHECK(d["learn"]["shots"] == 4 && d["learn"]["need"] == 5 && d["learn"]["done"] == false && !settings::active().predictLearned, "4 of 5: the first learning is not done");
     cup(4);
@@ -219,7 +218,7 @@ int main() {
 
   printf("A logged shot weighed by the load cell: a report, no question (Skorch, 2026-12-21):\n");
   { server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":true}");
-    g_bar = 9.0; g_cupG = 36.4f; run(20000, true); run(3500, false);
+    g_bar = 8.0; g_cupG = 36.4f; run(24000, true); run(3500, false);
     const float logged = status(server)["log"]["shots"][0]["scaleG"];
     CHECK(flow_lab::reportPending() && logged > 20.0f && fabs(flow_lab::reportCupG() - logged) < 0.05f && strcmp(flow_lab::reportBy(), "load cell") == 0 && flow_lab::reportPredictedG() > 0,
           "the report: load cell, the cup's weight, and what it predicted");
@@ -282,13 +281,12 @@ int main() {
   printf("Only real shots teach (2026-12-23):\n");
   { auto post = [&](const char* body) { return server.request(HTTP_POST, "/api/flowtest", {}, body).code; };
     auto cup = [&](int i, float g) { char body[80]; snprintf(body, sizeof(body), "{\"action\":\"cup\",\"shot\":%d,\"grams\":%.2f}", i, g); return post(body); };
-    // typed cups as if retain + loss x (s above 7 bar) had been held back, for the shot at place i
-    auto teach = [&](int i, float retain, float loss) { auto d = status(server); JsonObject s = d["log"]["shots"][i];
-      return cup(i, (float)s["pumpedG"] - retain - loss * (float)s["highS"]); };
+    // typed cups as if `retain` had never reached them, for the shot at place i
+    auto teach = [&](int i, float retain) { auto d = status(server); JsonObject s = d["log"]["shots"][i]; return cup(i, (float)s["pumpedG"] - retain); };
     auto count = [&]() { auto d = status(server); return (int)d["log"]["shots"].size(); };
     auto used = [&](int i) { auto d = status(server); return d["log"]["shots"][i]["used"] | true; };
     auto learnt = [&]() { auto d = status(server); return (int)d["learn"]["shots"]; };
-    auto same = [](const predict::Calibration& a, const predict::Calibration& b) { return a.retainG == b.retainG && a.highLossGPerS == b.highLossGPerS; };
+    auto same = [](const predict::Calibration& a, const predict::Calibration& b) { return a.retainG == b.retainG && a.powerPerBar == b.powerPerBar && a.stallBar == b.stallBar; };
     post("{\"action\":\"builtIn\"}"); post("{\"action\":\"clear\"}");
     settings::fakeActive().targetWeightG = 100; settings::fakeActive().predictOn = false; settings::fakeActive().predictLearned = false;
     fakeLoadCellValid(true); fakeLoadCellSample(0); post("{\"action\":\"log\",\"on\":true}");
@@ -313,23 +311,23 @@ int main() {
     post("{\"action\":\"clear\"}");
     run(20000, true); run(4000, false); const float whole = [&]() { auto d = status(server); return (float)d["log"]["shots"][0]["pumpedG"]; }();
     run(20000, true); run(500, false); run(8000, true); run(4000, false);
-    { auto d = status(server); CHECK(whole > 10 && fabs((float)d["log"]["shots"][1]["pumpedG"] - whole) < 1.0f && (float)d["log"]["shots"][1]["highS"] > 15,
+    { auto d = status(server); CHECK(whole > 10 && fabs((float)d["log"]["shots"][1]["pumpedG"] - whole) < 1.0f,
           "the brew switch on again within 3 s: the first shot keeps its own water"); }
 
     printf("Every shot that counts, up to the newest 20 (Skorch, 2026-12-23):\n");
     post("{\"action\":\"clear\"}"); shot::clearTuneAsk();
     const long lengths[] = {14000, 26000, 18000, 30000, 22000};
-    auto pull = [&](int shots, float retain) { for (int i = 0; i < shots; i++) { run(lengths[i % 5], true); run(3500, false); teach(count() - 1, retain, 0.5f); } };
+    auto pull = [&](int shots, float retain) { for (int i = 0; i < shots; i++) { run(lengths[i % 5], true); run(3500, false); teach(count() - 1, retain); } };
     pull(5, 5.0f); CHECK(fabs(predict::calibration().retainG - 5.0f) < 0.3f && learnt() == 5, "5 shots of one coffee: 5 g held back");
     pull(5, 9.0f); CHECK(fabs(predict::calibration().retainG - 7.0f) < 0.6f && learnt() == 10, "5 of another that holds 4 g more: all 10 count, so half way");
-    pull(15, 9.0f); CHECK(fabs(predict::calibration().retainG - 9.0f) < 0.3f && fabs(predict::calibration().highLossGPerS - 0.5f) < 0.03f, "after 20 of those: all the way, the first coffee is out");
+    pull(15, 9.0f); CHECK(fabs(predict::calibration().retainG - 9.0f) < 0.3f, "after 20 of those: all the way, the first coffee is out");
     CHECK(count() == 25 && learnt() == 20, "25 in the list, the newest 20 in the numbers");
 
     printf("Starting again, and a new pump test, start the learning again (2026-12-23):\n");
     settings::fakeActive().predictOn = true; settings::fakeActive().predictLearned = true; settings::fakeActive().logShots = false;
     CHECK(post("{\"action\":\"builtIn\"}") == 200 && predict::usingBuiltIn() && count() == 0, "BUILT-IN forgets the shots too, so the next one can't bring the old numbers back");
     CHECK(!settings::active().predictLearned && settings::active().logShots, "and the first learning starts over");
-    g_bar = 6.5; run(20000, true); run(3500, false); teach(0, 7.0f, 0); g_bar = 9.0;      // never above 7 bar: only the fixed amount counts
+    run(20000, true); run(3500, false); teach(0, 7.0f);
     CHECK(fabs(predict::calibration().retainG - 7.0f) < 0.3f && learnt() == 1, "the next shot teaches from scratch");
     shot::clearTuneAsk(); fakeLoadCellValid(true); fakeLoadCellSample(0); settings::fakeActive().predictLearned = true;
     g_bar = 0.8; g_cupG = 0; post("{\"action\":\"arm\",\"powers\":[150,180,200,255],\"seconds\":3}"); run(60000, true); run(300, false);

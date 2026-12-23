@@ -18,6 +18,7 @@ b temperature -I$M -I$D $M/temperature_test.cpp $D/temperature.cpp $D/faults.cpp
 b loop_guard -I$M -I$D $M/loop_guard_test.cpp $D/loop_guard.cpp $D/temperature.cpp $D/pump.cpp $D/faults.cpp $D/buzzer.cpp $M/settings_fake.cpp $M/profile_fake.cpp && suite loop_guard "$OUT/loop_guard"
 b scale -I$M -I$D $M/scale_test.cpp $D/scale.cpp $D/predict.cpp $M/fakes_scale.cpp $M/settings_fake.cpp && suite scale "$OUT/scale"
 b predict -I$M -I$D $M/predict_test.cpp $D/predict.cpp $D/scale.cpp $M/fakes_scale.cpp $M/settings_fake.cpp && suite predicted_weight "$OUT/predict"
+b real_shots -I$M -I$D $M/real_shots_test.cpp $D/predict.cpp $M/settings_fake.cpp && suite real_shots "$OUT/real_shots" "$HERE/data"
 b load_cell -I$M -I$D $M/load_cell_test.cpp $D/load_cell.cpp $M/settings_fake.cpp && suite load_cell "$OUT/load_cell"
 b shot_diff -I$M -I$D $M/shot_diff_test.cpp $D/shot.cpp $D/scale.cpp $D/predict.cpp $D/pump.cpp $D/pressure.cpp $D/valve.cpp $M/fakes_scale.cpp $M/settings_fake.cpp $M/profile_fake.cpp && suite shot_vs_prototype "$OUT/shot_diff"
 b shot -I$M -I$D $M/shot_test.cpp $D/shot.cpp $D/scale.cpp $D/predict.cpp $D/pump.cpp $D/pressure.cpp $D/valve.cpp $M/fakes_scale.cpp $M/settings_fake.cpp $M/profile_fake.cpp && suite shot_new_features "$OUT/shot"

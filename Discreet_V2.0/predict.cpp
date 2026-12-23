@@ -18,9 +18,8 @@ Calibration makeBuiltIn() {
     c.rows[i].gPerS = config::kPredictFlowTable[i].gPerS;
   }
   c.stallBar = config::kPredictStallBar;
+  c.powerPerBar = config::kPredictPowerPerBar;
   c.retainG = config::kPredictRetainG;
-  c.highBar = config::kPredictHighBar;
-  c.highLossGPerS = config::kPredictHighLossGPerS;
   return c;
 }
 
@@ -28,7 +27,6 @@ const Calibration kBuiltIn = makeBuiltIn();
 Calibration s_cal = kBuiltIn;
 bool     s_builtIn = true;
 double   s_pumpedG = 0;
-double   s_highMs = 0;
 uint32_t s_lastMs = 0;
 bool     s_running = false;
 bool     s_testReady = false;
@@ -49,8 +47,7 @@ bool valid(const Calibration& c) {
   }
   if (!(c.stallBar > config::kProfileMaxBar && c.stallBar <= 30)) return false;
   if (!(c.retainG >= 0 && c.retainG <= 80)) return false;
-  if (!(c.highBar >= 1 && c.highBar < c.stallBar)) return false;
-  if (!(c.highLossGPerS >= 0 && c.highLossGPerS <= 6)) return false;
+  if (!(c.powerPerBar >= 0 && c.powerPerBar <= 10)) return false;
   return true;
 }
 
@@ -66,7 +63,7 @@ void useBuiltIn() {
   s_builtIn = true;
 }
 
-float openFlowGPerS(uint8_t power) {
+float openFlowGPerS(double power) {
   const FlowRow* t = s_cal.rows;
   const uint8_t n = s_cal.rowCount;
   if (power <= t[0].power) return power == t[0].power ? t[0].gPerS : 0.0f;   // below the first row the pump moves nothing
@@ -83,12 +80,11 @@ float flowGPerS(uint8_t power, double pressureBar) {
   double bar = pressureBar < 0 ? 0 : pressureBar;
   double left = 1.0 - bar / s_cal.stallBar;
   if (left < 0) left = 0;
-  return static_cast<float>(openFlowGPerS(power) * left);
+  return static_cast<float>(openFlowGPerS(power - s_cal.powerPerBar * bar) * left);
 }
 
 void startShot(uint32_t nowMs) {
   s_pumpedG = 0;
-  s_highMs = 0;
   s_lastMs = nowMs;
   s_running = true;
 }
@@ -102,18 +98,13 @@ void update(uint32_t nowMs, uint8_t power, double pressureBar) {
   // kLoopStallMs the guard has cut the pump (review 2026-12-20).
   const uint32_t onMs = dtMs < config::kLoopStallMs ? dtMs : config::kLoopStallMs;
   s_pumpedG += static_cast<double>(flowGPerS(power, pressureBar)) * onMs / 1000.0;
-  if (pressureBar > s_cal.highBar) s_highMs += onMs;
 }
 
 void setTrimG(float trimG) { s_trimG = trimG; }
 
 float pumpedG() { return static_cast<float>(s_pumpedG); }
-float highSeconds() { return static_cast<float>(s_highMs / 1000.0); }
 
-float rawWeightG() {
-  const double heldBack = s_cal.retainG + s_cal.highLossGPerS * (s_highMs / 1000.0);
-  return static_cast<float>(s_pumpedG - heldBack + s_trimG);
-}
+float rawWeightG() { return static_cast<float>(s_pumpedG - s_cal.retainG + s_trimG); }
 
 float weightG() {
   const float cup = rawWeightG();

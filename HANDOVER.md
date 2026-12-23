@@ -14,7 +14,7 @@
 - **Public release (branch `main`):** machine V2.2.1, screen V1.3.3.
 - **Next:** the clean install on his machine and screen, then the release (item 42). After it, small releases as V2.4.x, and the
   rest of the review of 2026-12-22 with him one point at a time (item 41).
-- **Tests:** 30 suites, run in WSL on Skorch's PC and on GitHub on every push to `main` or `dev`.
+- **Tests:** 31 suites, run in WSL on Skorch's PC and on GitHub on every push to `main` or `dev`.
 - **Every flashed version:** a CHANGELOG.md entry, a "V2.x.y: ..." commit and a tag (CLAUDE.md).
 
 ## The project documents

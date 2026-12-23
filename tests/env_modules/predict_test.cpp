@@ -37,7 +37,9 @@ int main() {
     CHECK(near(predict::openFlowGPerS(mid), t[1].gPerS + (t[2].gPerS - t[1].gPerS) * f, 1e-4), "between two rows: a straight line");
     CHECK(near(predict::openFlowGPerS(255), t[n - 1].power == 255 ? t[n - 1].gPerS : t[n - 1].gPerS, 1e-4), "full power: the last row");
     CHECK(near(predict::flowGPerS(255, 0), predict::openFlowGPerS(255), 1e-4), "no pressure: open flow");
-    CHECK(near(predict::flowGPerS(255, C::kPredictStallBar / 2), predict::openFlowGPerS(255) / 2, 1e-3), "half the stall pressure: half the flow");
+    CHECK(near(predict::flowGPerS(255, C::kPredictStallBar / 2), predict::openFlowGPerS(255 - C::kPredictPowerPerBar * C::kPredictStallBar / 2) / 2, 1e-3), "half the stall pressure: half the flow of the power that is left");
+    CHECK(predict::flowGPerS(135, 9) == 0 && predict::flowGPerS(135, 3) > 1.5, "at 9 bar the pump needs more than about 136 to move any water; at 3 bar it does not");
+    CHECK(predict::flowGPerS(175, 9) > 2.2 * predict::flowGPerS(152, 9), "at 9 bar a little more power moves a lot more water (Skorch's shots: about 0.6 g/s at 152, 2 g/s at 175)");
     CHECK(predict::flowGPerS(255, C::kPredictStallBar) == 0 && predict::flowGPerS(255, C::kPredictStallBar + 3) == 0, "at or above the stall pressure: none");
     CHECK(near(predict::flowGPerS(255, -1), predict::openFlowGPerS(255), 1e-4), "a negative pressure reading counts as none");
   }
@@ -60,13 +62,13 @@ int main() {
     CHECK(near(predict::pumpedG() - before, predict::openFlowGPerS(255) * 0.5, 0.01), "a slow pass still counts the whole gap");
   }
 
-  printf("Above 7 bar, more is held back each second (2026-12-20):\n");
+  printf("Only the fixed amount is held back, however long the shot (2026-12-23):\n");
   {
     predict::startShot(0);
     for (uint32_t ms = 0; ms <= 20000; ms += 10) predict::update(ms, 255, ms < 5000 ? 3.0 : 9.0);   // 5 s at 3 bar, then 15 s at 9
-    CHECK(near(predict::highSeconds(), 15.0, 0.05), "15 s above 7 bar counted, the 3 bar part not");
-    const double expect = predict::pumpedG() - C::kPredictRetainG - C::kPredictHighLossGPerS * 15.0;
-    CHECK(near(predict::weightG(), expect, 0.1), "held back: the fixed amount plus the loss for each of those 15 s");
+    const double water = predict::flowGPerS(255, 3) * 5.0 + predict::flowGPerS(255, 9) * 15.0, expect = predict::pumpedG() - C::kPredictRetainG;
+    CHECK(near(predict::pumpedG(), water, water * 0.01), "each second counts with its own pressure");
+    CHECK(near(predict::weightG(), expect, 0.1), "in the cup: all of it but the fixed amount");
     predict::setTrimG(2.0f);
     CHECK(near(predict::weightG(), expect + 2.0, 0.1), "the trim is added");
     predict::setTrimG(0);
@@ -76,14 +78,15 @@ int main() {
   {
     CHECK(predict::usingBuiltIn() && predict::calibration().rowCount == C::kPredictFlowTableRows, "the built-in numbers to start with");
     predict::Calibration c = predict::builtIn();
-    c.rowCount = 3; c.rows[0] = {110, 0.5f}; c.rows[1] = {180, 6.0f}; c.rows[2] = {255, 8.0f}; c.retainG = 20; c.highLossGPerS = 1.0f;
+    c.rowCount = 3; c.rows[0] = {110, 0.5f}; c.rows[1] = {180, 6.0f}; c.rows[2] = {255, 8.0f}; c.retainG = 20;
     CHECK(predict::setCalibration(c) && !predict::usingBuiltIn(), "a builder's own numbers are used");
     CHECK(near(predict::openFlowGPerS(180), 6.0, 1e-4) && predict::openFlowGPerS(100) == 0, "their flow table");
     predict::Calibration bad = c; bad.rows[1].power = 100;
     CHECK(!predict::setCalibration(bad) && near(predict::openFlowGPerS(180), 6.0, 1e-4), "powers out of order: refused, nothing changes");
     bad = c; bad.rows[2].gPerS = 50; CHECK(!predict::setCalibration(bad), "a flow of 50 g/s: refused");
     bad = c; bad.retainG = -1; CHECK(!predict::setCalibration(bad), "a negative amount held back: refused");
-    bad = c; bad.highLossGPerS = 9; CHECK(!predict::setCalibration(bad), "9 g/s lost: refused");
+    bad = c; bad.powerPerBar = -1; CHECK(!predict::setCalibration(bad), "no power per bar (a file from before 2026-12-23): refused");
+    bad = c; bad.powerPerBar = 40; CHECK(!predict::setCalibration(bad), "40 a bar: refused");
     bad = c; bad.stallBar = 5; CHECK(!predict::setCalibration(bad), "a stall pressure below a shot's pressure: refused");
     predict::useBuiltIn();
     CHECK(predict::usingBuiltIn() && near(predict::openFlowGPerS(255), C::kPredictFlowTable[C::kPredictFlowTableRows - 1].gPerS, 1e-4), "BUILT-IN: back to Skorch's numbers");

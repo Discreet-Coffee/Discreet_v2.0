@@ -246,7 +246,6 @@ struct ShotSummary {
   float    cupG;         // kNoWeight until typed in
   uint32_t shotNo;       // shot::shotNumber() of the logged shot
   float    avgBar;
-  float    highS;        // seconds above the high pressure (predict.h)
   bool     failed;       // it ended in an error (E1, E2 or E8): never learnt from
 };
 
@@ -268,7 +267,6 @@ uint32_t    s_logShotNo = 0;             // shot::shotNumber() of the shot being
 bool        s_logFailed = false;         // it ended in an error
 float       s_endPumpedG = 0;            // predict.h's numbers as the brew switch went off: another shot may start
 float       s_endPredictedG = 0;         // counting within the 3 s before the file is written (2026-12-23)
-float       s_endHighS = 0;
 bool        s_report = false;            // a logged shot weighed by a scale: "cup X g, predicted Y g" (2026-12-21)
 float       s_reportCupG = 0;
 float       s_reportPredictedG = 0;
@@ -294,9 +292,8 @@ uint8_t writeLog() {
   if (!f) return 0;
   char line[120];
   const predict::Calibration& cal = predict::calibration();
-  snprintf(line, sizeof(line), "# Discreet %s test shot. Model: stall %.1f bar, retain %.1f g + %.2f g/s above %.1f bar%s\n",
-           config::kFirmwareVersion, cal.stallBar, static_cast<double>(cal.retainG), static_cast<double>(cal.highLossGPerS),
-           cal.highBar, predict::usingBuiltIn() ? " (built in)" : "");
+  snprintf(line, sizeof(line), "# Discreet %s test shot. Model: %.2f power a bar, stall %.1f bar, retain %.1f g%s\n",
+           config::kFirmwareVersion, cal.powerPerBar, cal.stallBar, static_cast<double>(cal.retainG), predict::usingBuiltIn() ? " (built in)" : "");
   storage::writeString(f, line);
   storage::writeString(f, "seconds,pumpPower,pressureBar,scaleG,pumpedG,predictedG\n");
   for (uint16_t i = 0; i < s_rowCount; i++) {
@@ -313,10 +310,14 @@ uint8_t writeLog() {
 }
 
 // The shot list, kept on the card so it survives restarts and updates (Skorch, 2026-12-21):
-// /shots.json, {"shots":[[file, seconds, pumpedG, predictedG, scaleG, cupG, avgBar, highS, failed], ...]}
-// (-1 = no weight; failed, 1 = ended in an error, is not in files from before 2026-12-23). Written after each logged shot and each cup weight.
+// /shots.json, {"v":2,"shots":[[file, seconds, pumpedG, predictedG, scaleG, cupG, avgBar, failed], ...]}
+// (-1 = no weight; failed: 1 = ended in an error). Written after each logged shot and each cup weight. "v" says which formula
+// counted the water: a list from before 2026-12-23 has none, and is left alone, or it would teach the wrong amount.
+constexpr int kShotsVersion = 2;
+
 bool saveShots() {
   JsonDocument doc;
+  doc["v"] = kShotsVersion;
   JsonArray list = doc["shots"].to<JsonArray>();
   for (uint8_t i = 0; i < s_shotCount; i++) {
     const ShotSummary& s = s_shots[i];
@@ -328,7 +329,6 @@ bool saveShots() {
     r.add(s.scaleG < 0 ? -1.0f : roundf(s.scaleG * 10) / 10);
     r.add(s.cupG < 0 ? -1.0f : roundf(s.cupG * 10) / 10);
     r.add(roundf(s.avgBar * 100) / 100);
-    r.add(roundf(s.highS * 10) / 10);
     r.add(s.failed ? 1 : 0);
   }
   String text;
@@ -338,7 +338,7 @@ bool saveShots() {
 
 bool isUsableShotsText(const char* text, size_t len) {
   JsonDocument doc;
-  return !deserializeJson(doc, text, len) && doc["shots"].is<JsonArray>();
+  return !deserializeJson(doc, text, len) && (doc["v"] | 0) == kShotsVersion && doc["shots"].is<JsonArray>();
 }
 
 void loadShots() {
@@ -361,8 +361,7 @@ void loadShots() {
       s.cupG = r[5] | -1.0f;
       s.shotNo = 0;                                // not this power-on: a cup question can't be for it
       s.avgBar = r[6] | 0.0f;
-      s.highS = r[7] | 0.0f;
-      s.failed = (r[8] | 0) != 0;
+      s.failed = (r[7] | 0) != 0;
     }
   }
   if (s_shotCount) s_fileNo = s_shots[s_shotCount - 1].number;   // the newest file: the next one follows it
@@ -400,7 +399,6 @@ void finishLog() {
   s.cupG = kNoWeight;
   s.shotNo = s_logShotNo;
   s.avgBar = s_logBarCount ? static_cast<float>(s_logBarSum / s_logBarCount) : 0.0f;
-  s.highS = s_endHighS;
   s.failed = s_logFailed;
   if (s_pendingCupG >= 0) { s.cupG = s_pendingCupG; s_pendingCupG = kNoWeight; }   // answered before the file was done
   saveShots();
@@ -464,56 +462,38 @@ bool flowProposal(predict::Calibration& out) {
 struct ShotFit {
   bool    ok = false;
   uint8_t shots = 0;      // the shots learnt from: the newest kPredictLearnFrom that teach
-  float   retainG = 0;
-  float   highLossGPerS = 0;
+  float   retainG = 0;    // what never reached the cup, on average
   float   rmsNowG = 0;    // how far off the numbers in use are, on these shots
-  float   rmsFitG = 0;    // and the fitted ones
+  float   rmsFitG = 0;    // and the learnt one
 };
 
-// pumped - cup = retain + loss x seconds above 7 bar, by least squares over the newest logged
-// shots that teach. If the shots all spent about the same time above 7 bar, the loss per
-// second cannot be told apart from the fixed amount: the loss in use is kept and only the
-// fixed amount is fitted. The same with fewer than 4 shots (learning refits from the first).
+// What never reached the cup (water pumped - cup), averaged over the newest logged shots that teach.
 ShotFit shotFit() {
   ShotFit f;
-  const predict::Calibration& cal = predict::calibration();
-  double x[config::kPredictLearnFrom], y[config::kPredictLearnFrom];   // each shot's seconds above 7 bar, and what was held back
-  double sx = 0, sy = 0, sxx = 0, sxy = 0, sNow = 0;
+  const double nowG = predict::calibration().retainG;
+  double held[config::kPredictLearnFrom], sum = 0, sNow = 0, sFit = 0;
   for (uint8_t i = s_shotCount; i > 0 && f.shots < config::kPredictLearnFrom; i--) {
     const ShotSummary& s = s_shots[i - 1];
     if (!teaches(s)) continue;
-    const uint8_t k = f.shots++;
-    x[k] = s.highS;
-    y[k] = s.pumpedG - cupOf(s);
-    sx += x[k]; sy += y[k]; sxx += x[k] * x[k]; sxy += x[k] * y[k];
-    const double e = y[k] - (cal.retainG + cal.highLossGPerS * x[k]);
-    sNow += e * e;
+    const double h = s.pumpedG - cupOf(s);
+    held[f.shots++] = h;
+    sum += h;
+    sNow += (h - nowG) * (h - nowG);
   }
   if (f.shots == 0) return f;
   f.rmsNowG = static_cast<float>(sqrt(sNow / f.shots));
   if (f.shots < config::kPredictFitMinShots) return f;
-  const double n = f.shots, spread = sxx - sx * sx / n;
-  double b = cal.highLossGPerS;
-  if (f.shots >= config::kPredictSlopeMinShots && spread > 4.0 * n) b = (sxy - sx * sy / n) / spread;   // the times differ by more than about 2 s
-  if (b < 0) b = 0;
-  if (b > 6) b = 6;
-  double a = (sy - b * sx) / n;
-  if (a < 0) a = 0;
-  if (a > 80) a = 80;
-  double sFit = 0;
-  for (uint8_t k = 0; k < f.shots; k++) {
-    const double e = y[k] - (a + b * x[k]);
-    sFit += e * e;
-  }
+  const double a = constrain(sum / f.shots, 0.0, 80.0);
+  for (uint8_t k = 0; k < f.shots; k++) sFit += (held[k] - a) * (held[k] - a);
   f.retainG = static_cast<float>(round(a * 10.0) / 10.0);
-  f.highLossGPerS = static_cast<float>(round(b * 100.0) / 100.0);
-  f.rmsFitG = static_cast<float>(sqrt(sFit / n));
+  f.rmsFitG = static_cast<float>(sqrt(sFit / f.shots));
   f.ok = true;
   return f;
 }
 
 // ---------------------------------------------------------------- /predict.json
-// {"flow":[[100,0],[120,2.33],...],"stallBar":15,"retainG":14.6,"highBar":7,"highLossGPerS":2.05}
+// {"flow":[[100,0],[120,2.33],...],"powerPerBar":4,"stallBar":18,"retainG":40.9}
+// (A file from before 2026-12-23 has no powerPerBar: it belongs to the older formula, so it is not used.)
 bool saveCalibration(const predict::Calibration& c) {
   JsonDocument doc;
   JsonArray flow = doc["flow"].to<JsonArray>();
@@ -522,10 +502,9 @@ bool saveCalibration(const predict::Calibration& c) {
     row.add(c.rows[i].power);
     row.add(c.rows[i].gPerS);
   }
+  doc["powerPerBar"] = c.powerPerBar;
   doc["stallBar"] = c.stallBar;
   doc["retainG"] = c.retainG;
-  doc["highBar"] = c.highBar;
-  doc["highLossGPerS"] = c.highLossGPerS;
   char text[640];
   const size_t len = serializeJson(doc, text, sizeof(text));
   if (len == 0 || len >= sizeof(text)) return false;
@@ -547,10 +526,9 @@ bool parseCalibration(const char* text, size_t len, predict::Calibration& c) {
     c.rows[c.rowCount].gPerS = row[1] | -1.0f;
     c.rowCount++;
   }
+  c.powerPerBar = doc["powerPerBar"] | -1.0;
   c.stallBar = doc["stallBar"] | 0.0;
   c.retainG = doc["retainG"] | -1.0f;
-  c.highBar = doc["highBar"] | 0.0;
-  c.highLossGPerS = doc["highLossGPerS"] | -1.0f;
   return predict::valid(c);
 }
 
@@ -578,11 +556,10 @@ void refit() {
   const ShotFit f = shotFit();
   if (f.ok) {
     predict::Calibration c = predict::calibration();
-    if (c.retainG != f.retainG || c.highLossGPerS != f.highLossGPerS) {
+    if (c.retainG != f.retainG) {
       c.retainG = f.retainG;
-      c.highLossGPerS = f.highLossGPerS;
       if (predict::setCalibration(c) && saveCalibration(c)) {
-        Serial.printf("[predict] learnt from %u shots: %.1f g + %.2f g/s\n", f.shots, static_cast<double>(f.retainG), static_cast<double>(f.highLossGPerS));
+        Serial.printf("[predict] learnt from %u shots: %.1f g never reaches the cup\n", f.shots, static_cast<double>(f.retainG));
       } else {
         Serial.println("[predict] could not save /predict.json on the card");
       }
@@ -655,7 +632,6 @@ void handleGet() {
     o["scaleG"] = s.scaleG;
     o["cupG"] = s.cupG;
     o["avgBar"] = s.avgBar;
-    o["highS"] = s.highS;
     o["used"] = teaches(s);                                  // false = not learnt from
   }
 
@@ -671,10 +647,9 @@ void handleGet() {
   JsonObject model = doc["model"].to<JsonObject>();         // the numbers in use
   model["ready"] = predict::ready();                         // switched on (settings predictOn)
   model["builtIn"] = predict::usingBuiltIn();
+  model["powerPerBar"] = cal.powerPerBar;
   model["stallBar"] = cal.stallBar;
   model["retainG"] = cal.retainG;
-  model["highBar"] = cal.highBar;
-  model["highLossGPerS"] = cal.highLossGPerS;
   model["trimG"] = settings::active().predictTrimG;
   model["learning"] = settings::active().logShots;          // learning (LOG SHOTS)
   JsonArray table = model["table"].to<JsonArray>();
@@ -701,7 +676,6 @@ void handleGet() {
   sp["shots"] = sf.shots;
   sp["needShots"] = config::kPredictFitMinShots;
   sp["retainG"] = sf.retainG;
-  sp["highLossGPerS"] = sf.highLossGPerS;
   sp["rmsNowG"] = sf.rmsNowG;
   sp["rmsFitG"] = sf.rmsFitG;
   JsonObject learn = doc["learn"].to<JsonObject>();         // the first learning (2026-12-21)
@@ -861,7 +835,6 @@ void update(uint32_t nowMs) {
     s_offMs = nowMs;
     s_endPumpedG = predict::pumpedG();
     s_endPredictedG = scale::predictedWeightG();   // with the scale's last weight, after a hand-over
-    s_endHighS = predict::highSeconds();
     noteEndScale();
     return;
   }

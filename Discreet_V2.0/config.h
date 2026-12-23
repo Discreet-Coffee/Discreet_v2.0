@@ -268,13 +268,15 @@ constexpr FlowStep kPredictFlowTable[] = {
     {170, 6.93f}, {180, 7.37f}, {190, 7.75f}, {200, 8.03f}, {220, 8.33f}, {255, 8.35f},
 };
 constexpr uint8_t  kPredictFlowTableRows  = sizeof(kPredictFlowTable) / sizeof(kPredictFlowTable[0]);
-constexpr double   kPredictStallBar       = 15.0;    // pressure at which the pump moves no water
-// Held back = kPredictRetainG + kPredictHighLossGPerS for every second above kPredictHighBar.
-// Fitted to Skorch's 13 logged shots, 18 to 23 Dec 2026: typically 2.3 g off the cup, 5.2 g at worst.
-// (14.6 and 2.05 until V2.3.17, from the first six shots: 3.0 g and 7.9 g over the same 13.)
-constexpr float    kPredictRetainG        = 17.9f;   // water kept by the puck and the space above it
-constexpr double   kPredictHighBar        = 7.0;     // above this pressure...
-constexpr float    kPredictHighLossGPerS  = 1.86f;   // ...the pump counts this much too much each second
+// With pressure (predict.h): each bar takes some of the pump's power away, and at the stall pressure nothing moves. Fitted
+// to Skorch's 13 logged shots, 18 to 23 Dec 2026, to be right all the way through a shot: stopped by it at 20, 25, 30, 36
+// and 45 g, each shot judged by numbers from the other twelve, 53 of those 65 cups are within 5 g of the target (typically
+// 4.5 g; two shots of 19 December about 11 g). His OPV tests at power 150, a blind basket, climb slower and slower the way
+// this says: a quarter of the speed at 8.5 bar, next to nothing at 11.5. Before 2026-12-23 it was a stall at 15 bar, 17.9 g
+// held back and 1.86 g more for every second above 7 bar: only right at the end of a 36 g shot, typically 11 g off at 25 and 45 g.
+constexpr double   kPredictStallBar       = 18.0;    // pressure at which the pump moves no water
+constexpr double   kPredictPowerPerBar    = 4.0;     // pump power (of 255) that each bar takes away
+constexpr float    kPredictRetainG        = 40.9f;   // water that never reaches the cup: in the coffee, and the space above it
 constexpr const char* kPredictFile        = "/predict.json";   // a builder's own calibration (flow_lab.h)
 constexpr const char* kShotsFile          = "/shots.json";     // the logged shots, kept through restarts (flow_lab.h)
 constexpr const char* kPredictTempPath    = "/predict.tmp";    // the safe save of those two files (storage::writeAtomic)
@@ -282,7 +284,6 @@ constexpr const char* kPredictBackupPath  = "/predict.bak";
 constexpr const char* kShotsTempPath      = "/shots.tmp";
 constexpr const char* kShotsBackupPath    = "/shots.bak";
 constexpr uint8_t  kPredictFitMinShots    = 1;       // learning refits from the first shot with a cup weight (2026-12-21)
-constexpr uint8_t  kPredictSlopeMinShots  = 4;       // the loss per second is fitted only from this many (fewer: the fixed amount only)
 constexpr uint8_t  kPredictLearnShots     = 5;       // first learning: shots with a cup weight before it may be switched off (Skorch)
 constexpr uint8_t  kPredictLearnFrom      = 20;      // ...from every shot listed that counts, up to the newest this many (Skorch, 2026-12-23)
 constexpr uint32_t kPredictAskMinPumpMs   = 5000;    // a shot this short is not logged or asked about (a flush by hand, a mistake)
@@ -437,6 +438,7 @@ constexpr const char* kTankBackupPath     = "/tank.bak";
 constexpr float    kTankWarnG             = 300.0f;  // TUNE. A shot with less than this left asks first: about 3 shots, each with a flush...
 constexpr float    kTankWarnPart          = 0.25f;   // ...or less than this part of a small tank
 constexpr float    kTankLearnPart         = 0.25f;   // "how much is really left" teaches the rate only once this part of the tank has gone
+constexpr float    kTankFirstRate         = 1.1f;    // until the user has said how much is really left, count 10% more: better a warning too early than a dry tank
 constexpr float    kTankMinRate           = 0.5f;    // the limits of that rate (real water / water counted)
 constexpr float    kTankMaxRate           = 2.0f;
 constexpr uint32_t kTankAgainMs           = 10000;   // brew switch off and on again within this: start without asking (no touchscreen needed)
