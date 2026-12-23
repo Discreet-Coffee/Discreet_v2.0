@@ -6,6 +6,26 @@ Item numbers never change, so "item 23" means the same thing in CHANGELOG.md, co
 Decisions go in DECISIONS.md, test results in TESTING.md. This list was section 10 of HANDOVER.md
 until 2026-12-21.
 
+## At the machine, next (Skorch, 2026-12-23)
+
+Everything that waits for Skorch to be there, in this order. **Approved: wiping the chip and putting V2.4.0 on it by USB, once it is
+plugged into the PC.** Claude's exact steps are in the workspace, `tools/release_V2.4.0/RELEASE_STEPS.md` (item 42).
+
+- [ ] Unplug the machine at the wall and let it cool
+- [ ] Copy everything on the SD card into a folder on the PC, outside `GIT` (it holds the Wi-Fi password)
+- [ ] ESP32 out of the machine and plugged into the PC by USB, on its own, with nothing else connected to it
+- [ ] Claude: wipe it, put V2.4.0 on, and watch it start. Does it find a load cell that isn't there? (safety question S10, item 41)
+- [ ] Claude: the new files on the SD card. Then put everything back
+- [ ] Before closing it up: check the wiring drawing with the brew switch against the machine
+- [ ] Start it: Maintenance, 30 C, its own Wi-Fi. Put it on your Wi-Fi. Leave "3-way valve relay fitted" off for now
+- [ ] The touchscreen: V1.5.0. Look at the new cards: does anything overlap?
+- [ ] NEW INSTALL, the whole test, standing there: pressure, valve, heater. Then switch "3-way valve relay fitted" on
+- [ ] A real flush: tap FLUSH, then the brew switch straight away
+- [ ] The water tank: fill it, TANK REFILLED, then the low water question: continue, cancel, brew switch off and on again, and the 1/3, 1/2, 2/3 buttons
+- [ ] How much does the tank hold, filled to the MAX line? (2.1 l is the shops' figure)
+- [ ] Predicted weight on: a 3 second flush by hand must not be in the list, a real shot must
+- [ ] Skorch's yes, then the release: tags, GitHub Releases, website
+
 ## Now: predicted weight and the public release
 
 42. **Finish the V2.4.0 / V1.5.0 release (Skorch, 2026-12-23: "wrap everything up into 2.4", "a proper complete production release").** Coded, tested on the PC and built: the built-in numbers from 13 shots, predicted weight learning only from real shots (newest 20), failed uploads, commands from other websites, and the **water tank** (`tank.h`; machine, web page and touchscreen). **None of it has run on a real machine or screen.** The files, notes and exact steps are in the workspace, `tools/release_V2.4.0/RELEASE_STEPS.md`: a clean install by USB, the whole install test with the heater, a real flush, the tank, the learning; then merge dev into main in both repositories, tag v2.4.0 and v1.5.0, publish the GitHub Releases, put the website branch `release-polish` live, and check every download. **To check on the tank once it is in use:** how early the first warning comes (it counts high on purpose), whether one answer puts it right, and what the tank holds at the MAX line (2.1 l is the shops' figure).
