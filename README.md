@@ -111,8 +111,8 @@ Tuning. Add it to your phone's home screen to use it like an app.
 ### What it looks like
 
 The web page on a computer, near the end of a Classic shot: 8 seconds of pre-infusion at 3 bar,
-then 9 bar until the weight stop at 36 g. The pressure and weight are from a real shot. The
-touchscreen has the same pages.
+then 9 bar until the weight stop at 36 g. Pictured with a simulated shot. The touchscreen has
+the same pages.
 
 ![Brew page](docs/images/brew.png)
 
