@@ -448,6 +448,7 @@ String statusJson() {
   wifi["ownReason"] = wifi_mode::reasonName(wifi_mode::ownReason());
   wifi["homeBack"]  = wifi_mode::homeBack();
   wifi["ownName"]   = config::kOwnWifiName;
+  wifi["homeName"]  = settings::active().wifiSsid;   // your Wi-Fi: joined, or the one it is trying ("" = none set). Never the password
   wifi["tryId"]     = wifi_mode::tryId();      // new details from the screen (POST /api/wifi): which try,
   wifi["tryState"]  = wifi_mode::tryStateName(wifi_mode::tryState());   // and "trying", "joined" or "failed"
 

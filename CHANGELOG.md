@@ -49,6 +49,7 @@ need each other are named in both.
   - PID only: the pump gets full power, so the brew switch works it as on a standard machine. It was left at its last power, 0 after a restart. If the brew switch is on at start-up the pump waits and H9 says so, as in the other modes, and the pages say PID only instead of a pump power of 255;
   - left as they are: no time limit on a flush, and the steam limits.
 - **No more load cell that isn't there** (safety question S10). With nothing connected, the load cell's data pin floats on an ESP32 and can look like a load cell that reads 0 g for ever; then predicted weight would never be used, on exactly the machines it is for. Now only a real board can be found. With a load cell fitted nothing changes. (Found by reading the library: whether it ever happened on a real machine is not known.)
+- `/api/status` "wifi" has `homeName`: the Wi-Fi it is on or trying to join (never the password), for the touchscreen's Wi-Fi pages.
 - **The weighing switch** on the web page is in the middle of the weight card, under the target weight (Skorch, 2026-12-23). On a phone it sat on top of the ring.
 - **Changed:** Defaults is now Tuning, with PID and Advanced pages. Themes are gone (light and dark stay).
 - **More room for the program:** 1.9 MB of the chip instead of 1.25, taken from a file area that was never used (the files are on the SD card). The program was at 97%, now 65%. Skorch, 2026-12-22.
@@ -72,7 +73,7 @@ need each other are named in both.
   - update the touchscreen (V1.5.0) and the web files on the SD card at the same time. Do not copy config.json over your own.
 - Otherwise the code is V2.3.17 (below) with the new version number and two small fixes: on a computer the web page's "Last restart" was cut off (it is now on the first of the two lines at the bottom of Tuning), and H7 names the Tuning page, not Defaults. V2.3.17 was never flashed on its own.
 - Skorch, 2026-12-22: "it is close enough, release it". Improvements follow as V2.4.x.
-- Tested: 31/31 suites (new: the tank, a start-up with it nearly empty, and the 13 real shots), shot_vs_prototype 0 differences. New checks for the learning, the uploads, other websites, E2, TARE, PID only and forgotten tests. ESP32 build 1,280,417 bytes (65% of the new layout). In the full flash file only the partition table differs from V2.2.1's start-up section.
+- Tested: 31/31 suites (new: the tank, a start-up with it nearly empty, and the 13 real shots), shot_vs_prototype 0 differences. New checks for the learning, the uploads, other websites, E2, TARE, PID only and forgotten tests. ESP32 build 1,280,497 bytes (65% of the new layout). In the full flash file only the partition table differs from V2.2.1's start-up section.
 - **Not tested on a real machine:** the answers above, the water tank, the learning, upload and other-website fixes, a real flush since the V2.3.15 fix, a restart with the brew switch on (H9), the version 2 circuit board, 60 Hz mains.
 - Web files changed since V2.3.16: `index.html`, `app.js`, `api.js`, `app.css`, `upload_page.js`, `calibrate.html`, `calibrate_page.js`, `opv.html`, `opv_page.js`, `install.html`, `install_page.js`. (All 24 are in the release's SD card zip.) Since V2.2.1: nearly all of them.
 

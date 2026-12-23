@@ -63,6 +63,7 @@ int main(int argc, char** argv) {
   { wipe(); put("/config.json", legacy); bootScenario(); wifiUp() = false; setup(); runLoop(10000);
     CHECK(!faults::isActive(FaultCode::kNoWifi) && decode(0).find("ll ssss") == String::npos, "no E4 any more");
     CHECK(wifiApOn() && wifi_mode::mode() == wifi_mode::Mode::kOwn && wifi_mode::ownReason() == wifi_mode::OwnReason::kCantJoin, "its own network Discreet Coffee is on");
+    CHECK(web_api::statusJson().find("\"homeName\":\"MyNet\"") != String::npos && web_api::statusJson().find("pw123456") == String::npos, "the status names the Wi-Fi it is trying, never the password");
     CHECK(headsUpSeen(8) && decode(0).find("ss") != String::npos, "heads-up H8: two short");
     const int b0 = wifiBegins(); runLoop(61000); CHECK(wifiBegins() == b0 + 1, "tries your Wi-Fi again after a minute");
     wifiUp() = true; runLoop(2000);
