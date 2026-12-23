@@ -14,11 +14,24 @@ need each other are named in both.
 
 ---
 
-## V2.4.1 - draft on the branch `next-2.4.1`, not agreed or flashed yet
+## V2.4.0 (2026-12-23) - public release
 
-Drafts for Skorch to say yes or no to: fixes to what predicted weight learns from (found 2026-12-23), and two from the review of
-2026-12-22 (TODO item 41).
+**Everything since the last public release, V2.2.1 (9 December).** Works with touchscreen V1.5.0. The detail is in the entries below.
 
+- **Safer than V2.2.1:**
+  - a thermocouple board whose data line fails (it reads 0.0 C) now switches the heater off; it used to run it flat out until E7, 5 minutes later;
+  - if the main loop freezes for 1 s, or a slow web page holds it up, the heater and pump go off until it carries on;
+  - the heater goes off while a file uploads;
+  - after a restart the pump waits until the brew switch has been off once (H9);
+  - on the machine's own network, the home Wi-Fi password and the settings files are hidden;
+  - commands sent by other websites are refused. A page open in a browser at home could turn steam on, change settings or upload files. The machine compares the browser's Origin header with its own address and answers 403. Its own pages, the touchscreen, curl and scripts are not affected; a builder's own web page on another address would be;
+  - a failed upload says so and never leaves half a file: it arrives as `/upload.tmp` and takes its own name only once all of it is on the card.
+- **New:** the new install test (pressure, valve, heater), Maintenance built in (30 C, where new machines start), the OPV check, predicted weight with learning (off until switched on), a switch that turns all weighing off, three starter profiles, "last restart" on the web page.
+- **Changed:** Defaults is now Tuning, with PID and Advanced pages. Themes are gone (light and dark stay).
+- **More room for the program:** 1.9 MB of the chip instead of 1.25, taken from a file area that was never used (the files are on the SD card). The program was at 97%, now 64%. Skorch, 2026-12-22.
+  - Only a USB flash can change a chip's layout, so it comes with the full flash file ("Minimal SPIFFS (1.9MB APP with OTA)").
+  - A machine updated over Wi-Fi keeps the old layout and works the same, until a later version is bigger than 1.25 MB.
+- **Better starting numbers for predicted weight:** 17.9 g held back plus 1.86 g for every second above 7 bar (were 14.6 and 2.05), fitted to 13 logged shots, the last two pulled for this on 2026-12-23. Over those shots the typical miss goes from 3.0 g to 2.3 g, the worst from 7.9 g to 5.2 g. Each shot predicted from the other twelve: 2.8 g typical, 9 of 13 within 3 g. A machine with its own `/predict.json` keeps its own numbers.
 - **Predicted weight learns only from real shots.** While learning, everything the brew switch did was counted. With Skorch's six
   real shots loaded, one 3 second flush by hand into a cup on the scale moved the numbers from 17.4 g + 1.86 g/s to 6.4 g + 2.28 g/s,
   up to 5 g out on those shots; five flushes, up to 7 g. Now under 5 s of pumping is not a shot (the rule the cup question already had): not logged, no
@@ -32,35 +45,14 @@ Drafts for Skorch to say yes or no to: fixes to what predicted weight learns fro
 - An answer over 30 g from the prediction is still refused, but the message now says where to type it in if it is right.
 - The learning sum itself is unchanged: tried on every combination of the 13 real shots, the only other one that also suited a
   different machine was half a gram better at most.
-- **A failed upload says so, and never leaves half a file** (review Code 5, audit MN-06). A file arrives as `/upload.tmp` and takes its own name only once all of it is on the card. The page shows the reason: card full, no card, a name that can't be used.
-- **Commands sent by other websites are refused** (review Code 6, audit MN-05). A page open in a browser at home could turn steam on, change settings or upload files. The machine now compares the browser's Origin header with its own address and answers 403. Its own pages, the touchscreen, curl and scripts are not affected. A builder's own web page on another address, open in a browser, would be refused too.
-- Tested: 28/28 suites; the new checks fail without the fixes. ESP32 build 1,274,633 bytes, 0 warnings. **Not tried on a real machine.**
-- Web files changed: `upload_page.js`, `calibrate.html`, `calibrate_page.js`. No touchscreen change needed.
-
-## V2.4.0 (2026-12-22) - public release
-
-**Everything since the last public release, V2.2.1 (9 December).** Works with touchscreen V1.5.0. The detail is in the entries below.
-
-- **Safer than V2.2.1:**
-  - a thermocouple board whose data line fails (it reads 0.0 C) now switches the heater off; it used to run it flat out until E7, 5 minutes later;
-  - if the main loop freezes for 1 s, or a slow web page holds it up, the heater and pump go off until it carries on;
-  - the heater goes off while a file uploads;
-  - after a restart the pump waits until the brew switch has been off once (H9);
-  - on the machine's own network, the home Wi-Fi password and the settings files are hidden.
-- **New:** the new install test (pressure, valve, heater), Maintenance built in (30 C, where new machines start), the OPV check, predicted weight with learning (off until switched on), a switch that turns all weighing off, three starter profiles, "last restart" on the web page.
-- **Changed:** Defaults is now Tuning, with PID and Advanced pages. Themes are gone (light and dark stay).
-- **More room for the program:** 1.9 MB of the chip instead of 1.25, taken from a file area that was never used (the files are on the SD card). The program was at 97%, now 64%. Skorch, 2026-12-22.
-  - Only a USB flash can change a chip's layout, so it comes with the full flash file ("Minimal SPIFFS (1.9MB APP with OTA)").
-  - A machine updated over Wi-Fi keeps the old layout and works the same, until a later version is bigger than 1.25 MB.
-- **Better starting numbers for predicted weight:** 17.9 g held back plus 1.86 g for every second above 7 bar (were 14.6 and 2.05), fitted to 13 logged shots, the last two pulled for this on 2026-12-23. Over those shots the typical miss goes from 3.0 g to 2.3 g, the worst from 7.9 g to 5.2 g. Each shot predicted from the other twelve: 2.8 g typical, 9 of 13 within 3 g. A machine with its own `/predict.json` keeps its own numbers.
 - **Upgrading from V2.2.1, please read:**
   - **a 3-way valve relay fitted? Switch "3-way valve relay fitted" on (Tuning, Advanced)**, or shots no longer let the pressure go;
   - update the touchscreen (V1.5.0) and the web files on the SD card at the same time. Do not copy config.json over your own.
 - Otherwise the code is V2.3.17 (below) with the new version number and two small fixes: on a computer the web page's "Last restart" was cut off (it is now on the first of the two lines at the bottom of Tuning), and H7 names the Tuning page, not Defaults. V2.3.17 was never flashed on its own.
 - Skorch, 2026-12-22: "it is close enough, release it". Improvements follow as V2.4.x.
-- Tested: 28/28 suites, shot_vs_prototype 0 differences. ESP32 build 1,272,417 bytes (64% of the new layout). In the full flash file only the partition table differs from V2.2.1's start-up section.
-- **Not tested on a real machine:** the heater part of the new install test, a real flush since the V2.3.15 fix, a restart with the brew switch on (H9), the version 2 circuit board, 60 Hz mains.
-- Web files changed since V2.3.16: `app.js`. Since V2.2.1: nearly all of them.
+- Tested: 28/28 suites, shot_vs_prototype 0 differences. New checks for the learning, the uploads and other websites, which fail without the fixes. ESP32 build 1,274,653 bytes (64% of the new layout). In the full flash file only the partition table differs from V2.2.1's start-up section.
+- **Not tested on a real machine:** the learning, upload and other-website fixes, the heater part of the new install test, a real flush since the V2.3.15 fix, a restart with the brew switch on (H9), the version 2 circuit board, 60 Hz mains.
+- Web files changed since V2.3.16: `app.js`, `upload_page.js`, `calibrate.html`, `calibrate_page.js`. Since V2.2.1: nearly all of them.
 
 ## V2.3.17 (2026-12-22) - never flashed on its own, went out in V2.4.0
 
