@@ -22,7 +22,7 @@ namespace {
 
 struct Count {
   float countedG = 0;       // water counted since the last refill
-  float rate = 1.0f;        // real water / water counted
+  float rate = config::kTankFirstRate;   // real water / water counted
   float offsetG = 0;        // what the rate alone could not explain when the user last said how much is left
   float table = 0;          // which pump table the rate was learnt with (tableMark)
 };
@@ -106,7 +106,7 @@ void update(uint32_t nowMs) {
 
 bool  watched() { return settings::active().tankLitres > 0 && !settings::active().pidOnly; }
 float sizeG()   { return settings::active().tankLitres * 1000.0f; }
-float rate()    { return s_count.table == tableMark() ? s_count.rate : 1.0f; }
+float rate()    { return s_count.table == tableMark() ? s_count.rate : config::kTankFirstRate; }
 float leftG()   { return limited(sizeG() - (rate() * countedG() + s_count.offsetG), 0.0f, sizeG()); }
 
 bool low() {

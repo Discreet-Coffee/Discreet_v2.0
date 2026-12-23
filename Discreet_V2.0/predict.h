@@ -4,26 +4,27 @@
 //
 //  While a shot pumps, this adds up how much water the pump has pushed:
 //
-//    flow now (g/s) = open flow at this pump power  x  (1 - pressure / stall pressure)
+//    flow now (g/s) = open flow at (pump power - 4 x pressure)  x  (1 - pressure / stall pressure)
 //
 //  "Open flow at this pump power" comes from the flow table: the pump at one power
 //  for a few seconds with no portafilter, the water weighed (the pump test on
 //  calibrate.html). Between two rows the flow is read off a straight line.
 //
-//  Not all of that water reaches the cup. Skorch's logged shots (2026-12-20) fit
+//  The pump works against the pressure, so each bar takes some of its power away: at 9 bar a little more power
+//  moves a lot more water, and below about 140 of 255 it moves none. (Until 2026-12-23 the pressure only took a
+//  share, and a fixed loss for each second above 7 bar made up for it: right at the end of a 36 g shot, wrong
+//  before and after it. config.h section 14 has the numbers and how they were found.)
 //
-//    held back = a fixed amount  +  so much per second spent above 7 bar
+//  Not all of that water reaches the cup: the coffee soaks some up, and the space above it holds some. That is
+//  much the same amount in every shot, about 41 g on Skorch's machine. So
 //
-//  (about 15 g plus 2 g/s: the puck and the space above it, and the pump counting
-//  too much at high pressure). So
+//    predicted weight in the cup = water pumped - that fixed amount + trim   (never below 0)
 //
-//    predicted weight in the cup = water pumped - held back + trim   (never below 0)
+//  The fixed amount is the one number each machine learns, from its own cup weights (flow_lab.h). The trim
+//  (settings predictTrimG) is kept at 0 since V2.3.12.
 //
-//  The trim (settings predictTrimG) is kept at 0 since V2.3.12: the cup weights now
-//  refit the numbers (flow_lab.h) instead of moving a trim.
-//
-//  The numbers (the table, the stall pressure, the fixed amount and the loss per
-//  second) are a Calibration. Skorch's are built in (config.h section 14); a
+//  The numbers (the table, the power each bar takes, the stall pressure and the fixed amount)
+//  are a Calibration. Skorch's are built in (config.h section 14); a
 //  builder's own, from calibrate.html, are kept in /predict.json on the SD card
 //  (flow_lab.h loads and saves it), so a firmware update keeps them.
 //
@@ -46,10 +47,9 @@ struct FlowRow {
 struct Calibration {
   FlowRow rows[kMaxRows];
   uint8_t rowCount = 0;
-  double  stallBar = 15.0;       // the pump moves nothing at this pressure
-  float   retainG = 0;           // held back whatever the shot (puck, the space above it)
-  double  highBar = 7.0;         // above this pressure...
-  float   highLossGPerS = 0;     // ...this much more is held back each second
+  double  stallBar = 0;          // the pump moves nothing at this pressure
+  double  powerPerBar = 0;       // the pump power that each bar takes away
+  float   retainG = 0;           // never reaches the cup (the coffee, the space above it)
 };
 
 // The built-in numbers (config.h, Skorch's machine).
@@ -74,12 +74,11 @@ void update(uint32_t nowMs, uint8_t power, double pressureBar);
 void setTrimG(float trimG);
 
 float pumpedG();      // water pushed by the pump since the shot started (1 ml = 1 g)
-float highSeconds();  // seconds spent above the high pressure so far this shot
 float weightG();      // the predicted weight in the cup
 float rawWeightG();   // the same before it is held at 0: below 0 while the puck is still soaking up water
 
 // The model, on its own (for the tests and the calibration page).
-float openFlowGPerS(uint8_t power);                  // from the table, no pressure
+float openFlowGPerS(double power);                   // from the table, no pressure
 float flowGPerS(uint8_t power, double pressureBar);  // with the pressure taken into account
 
 // True when the user has switched predicted weight on (settings predictOn): only then

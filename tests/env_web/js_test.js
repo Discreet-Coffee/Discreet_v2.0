@@ -197,11 +197,11 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     const ft = { firmware: 'V2.3.9',
       flow: { armed: false, phase: 'done', message: 'All done.', seconds: 10, next: 12, power: 255, liveG: 0, scale: true, powers: [],
               results: [] },
-      log: { on: true, logging: false, shots: [{ file: 1, seconds: 30, pumpedG: 90, predictedG: 36, scaleG: -1, cupG: 35, avgBar: 8, highS: 20, used: true }, { file: 2, seconds: 12, pumpedG: 11, predictedG: 0, scaleG: 0.1, cupG: -1, avgBar: 8, highS: 10, used: false }] },
+      log: { on: true, logging: false, shots: [{ file: 1, seconds: 30, pumpedG: 90, predictedG: 36, scaleG: -1, cupG: 35, avgBar: 8, used: true }, { file: 2, seconds: 12, pumpedG: 11, predictedG: 0, scaleG: 0.1, cupG: -1, avgBar: 8, used: false }] },
       live: { brewSwitchOn: false, pumpPower: 0, pressureBar: 0, scaleG: 0, pumpedG: 0, predictedG: 0 },
-      model: { ready: false, builtIn: true, stallBar: 15, retainG: 17.9, highBar: 7, highLossGPerS: 1.86, learning: true, table: [{ power: 100, gPerS: 0 }, { power: 255, gPerS: 8.35 }] },
+      model: { ready: false, builtIn: true, powerPerBar: 4, stallBar: 18, retainG: 40.9, learning: true, table: [{ power: 100, gPerS: 0 }, { power: 255, gPerS: 8.35 }] },
       flowFit: { ok: true, table: [{ power: 150, gPerS: 5.5 }, { power: 255, gPerS: 8.4 }] },
-      shotFit: { ok: false, shots: 1, needShots: 4, retainG: 0, highLossGPerS: 0, rmsNowG: 2.4, rmsFitG: 0 },
+      shotFit: { ok: false, shots: 1, needShots: 4, retainG: 0, rmsNowG: 2.4, rmsFitG: 0 },
       learn: { shots: 1, need: 5, done: false } };
     const nodes = {};
     [...new Set(ids)].forEach((id) => { nodes[id] = { id, textContent: '', innerHTML: '', checked: false, disabled: false,

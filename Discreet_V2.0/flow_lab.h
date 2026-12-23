@@ -18,12 +18,12 @@
 //
 //  2. LEARNING (2026-12-21): normal shots, logged. With learning on, every shot writes
 //     /shotlog_N.csv to the card (every 200 ms: time, pump power, pressure, scale
-//     weight, water pumped, predicted weight) and is listed with the water pumped,
-//     the time above 7 bar and the weight that reached the cup (the scale's, or the
-//     answer to the cup-weight question, or typed in). After each one the numbers are
-//     refitted at once (pumped - cup = fixed amount, from 1 shot; + loss per second above
-//     7 bar, from 4) and saved, with the trim at 0. Switching predicted weight on keeps
-//     learning on until 5 shots have a cup weight (predictLearned).
+//     weight, water pumped, predicted weight) and is listed with the water pumped
+//     and the weight that reached the cup (the scale's, or the answer to the cup-weight
+//     question, or typed in). After each one the amount that never reaches the cup
+//     (pumped - cup, averaged: predict.h) is worked out again and saved, with the trim
+//     at 0. Switching predicted weight on keeps learning on until 5 shots have a cup
+//     weight (predictLearned).
 //     Only real shots teach (2026-12-23): under 5 s of pumping is not logged (a flush by
 //     hand); one that ended in an error, or left under 5 g on a scale, is listed but not
 //     used. All that teach make the numbers, up to the newest 20 (Skorch).

@@ -8,9 +8,9 @@
 //
 //    left = tank size - (rate x water counted + offset)
 //
-//  The pump table counts a little too much at high pressure (predict.h takes that off for the weight in the cup).
-//  Here it is left in on purpose: better a warning too early than a dry tank. The user's first answer puts the
-//  rate right for this machine, for good. Only a new pump test, which changes the table, sets it back to 1.
+//  Pumps differ, so until the user has said how much is really left the count is taken 10% higher, on purpose: better
+//  a warning too early than a dry tank. The user's first answer puts the rate right for this machine, for good. Only
+//  a new pump test, which changes the table, sets it back.
 //
 //  The tank size is a setting (tankLitres; 0 = nothing to watch, for a machine
 //  plumbed into the mains). In PID only the machine does not run the pump, so it
@@ -38,7 +38,7 @@ bool  watched();               // there is a tank size, and the machine runs the
 float sizeG();                 // 1 ml of water = 1 g
 float leftG();                 // the estimate, from 0 to the tank size
 bool  low();                   // little enough left to ask before a shot
-float rate();                  // real water / water counted: 1 until it is taught, and after a new pump test
+float rate();                  // real water / water counted: 1.1 until it is taught, and after a new pump test
 
 // The user's answers. False if the card could not be written (the answer still counts until a restart).
 bool refilled();               // just filled to the MAX line
