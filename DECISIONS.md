@@ -70,6 +70,7 @@ from the version 1 prototype. Word for word from HANDOVER.md sections 4 and 5 (u
 | TARE during a shot (2026-12-23) | Ignored | Review question S9 |
 | A test that is started and not run (2026-12-23) | Reset after 10 s | Skorch, S6: "after 10 seconds beep the machine, forget it, message on screen saying brew switch not turned on, resetting the test. You'll have to start again". All three tests. Added: a pump test stopped part way is kept for 10 minutes, as it can be carried on |
 | PID only and the pump (2026-12-23) | Full power | Review question S8. After a start-up not before the brew switch has been off once, as everywhere |
+| A load cell that isn't there (2026-12-23) | Fixed without the check | S10 was waiting for a look at the bare chip. The library's own code says the pin has no pull-up on Espressif chips, so it floats when nothing is connected. The pin now has one until a board answers; readings are made as before |
 | Left as they are (2026-12-23) | S4, S7 | No time limit on a flush; steam plus offset can still be set to 165 C, 5 under E6 |
 | A heater relay that sticks on (2026-12-23) | Wiring page | S5: the website's wiring page now says to keep the steam thermostat and thermal fuse, and never bypass them |
 | The V2.4.0 release (2026-12-22) | Released, with small versions to follow | Skorch: "it is close enough, release it and we can update a minor release as we make progress with everything". dev is merged into main in both repositories. The release notes list what has not been tried on a real machine |

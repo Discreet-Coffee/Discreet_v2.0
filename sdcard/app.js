@@ -75,7 +75,7 @@ const discreet = (() => {
       tuneAsk: !!pa.pending, tuneTargetG: pa.predictedG || pa.targetG || 0,
       // learning (machine V2.3.12): on, shots with a cup weight, and the scale's report after a shot
       learning: !!pa.learning, learnShots: pa.shots || 0, learnNeed: pa.need || 5, learnDone: pa.done !== false,
-      predictOn: !!set.predictOn,
+      predictOn: !!set.predictOn, pidOnly: !!set.pidOnly,
       valveRelay: set.valveRelay !== false,   // the 3-way valve relay is fitted (V2.4.0; older machines do not say)
       maintAsk: !!j.maintenanceAsk,           // a shot in Maintenance waits for an answer
       // the water tank (V2.4.0): watched, litres left by the count, and a shot waiting for an answer
@@ -422,7 +422,7 @@ const discreet = (() => {
 
     setText($('timerVal'), timerText(d.seconds));
     $('timerVal').style.color = shotActive ? css('blue') : '';
-    setText($('pumpVal'), 'Pump power ' + d.pumpPower);
+    setText($('pumpVal'), d.pidOnly ? 'PID only' : 'Pump power ' + d.pumpPower);
     infoLines(d).forEach((t, i) => setText($('info' + i), t));
 
     setModeButtons($('btnBrew'), $('btnSteam'));
@@ -788,7 +788,7 @@ const discreet = (() => {
 
     ['pidKp', 'pidKi', 'pidKd'].forEach((k) => { fieldTiles[k] = dialTile(pg, FIELDS[k].title, FIELDS[k].colour, (dir) => fieldStep(k, dir), 120); });
     saveCard(pg);
-    pidSwitch = switchTile(pg, 'PID ONLY', 'PID only mode', 'pidOnly');
+    pidSwitch = switchTile(pg, 'PID ONLY', 'Heats the water only. The brew switch works the pump, as on a standard machine.', 'pidOnly');
     spacer(pg); spacer(pg);
     backTile(pg);
 

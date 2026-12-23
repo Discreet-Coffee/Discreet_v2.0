@@ -40,7 +40,7 @@ int main() {
     shot::setFlushMode(true); run(500); CHECK(!shot::flushing() && DimHistory::last() == 0, "nor does FLUSH start it"); shot::setFlushMode(false);
     g_switchOn = false; run(200); CHECK(!shot::brewSwitchOn(), "switch off"); g_switchOn = true; run(50); CHECK(shot::brewSwitchOn() && shot::state() == ShotState::kPreinfusion && DimHistory::last() > 0, "and on: a normal shot");
     g_switchOn = false; run(200); shot::begin(); fakeHeadsUps().clear(); run(150); g_switchOn = true; run(50); CHECK(shot::brewSwitchOn() && h9() == 0, "started with it off: ready 0.15 s later, nothing said"); g_switchOn = false; run(200);
-    shot::begin(); pump::stop(); settings::fakeActive().pidOnly = true; g_switchOn = true; run(3000); CHECK(h9() == 0 && !shot::brewSwitchOn() && DimHistory::last() == 0, "PID only: nothing said, and no pump either until the switch has been off once"); g_switchOn = false; run(200); CHECK(DimHistory::last() == 255, "then it is ready at full power");
+    shot::begin(); pump::stop(); settings::fakeActive().pidOnly = true; g_switchOn = true; run(3000); CHECK(h9() == 1 && !shot::brewSwitchOn() && DimHistory::last() == 0, "PID only: H9 too, and no pump until the switch has been off once"); g_switchOn = false; run(200); CHECK(DimHistory::last() == 255, "then it is ready at full power");
     settings::fakeActive().pidOnly = false; run(50); fakeLoadCellValid(true); }
 
   printf("Load cell shot: hold, then pump, with the shot clock restarting:\n");

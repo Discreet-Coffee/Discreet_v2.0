@@ -157,13 +157,13 @@ bool switchWentOff(uint32_t nowMs) {
 }
 
 // After a start-up the pump waits for the brew switch to be off once (Skorch, V2.3.17). With it off, as
-// normal, this is over in about 0.1 s. (PID only: there is no pump to wait for, so nothing is said.)
+// normal, this is over in about 0.1 s. (PID only too: the pump has full power there.)
 void waitForOff(uint32_t nowMs) {
   if (s_waitSinceMs == 0) s_waitSinceMs = nowMs ? nowMs : 1;
   if (switchWentOff(nowMs)) {
     s_waitForOff = false;
     s_offPasses = 0;
-  } else if (!s_waitSaid && !settings::active().pidOnly && nowMs - s_waitSinceMs >= config::kStartSwitchOnWarnMs) {
+  } else if (!s_waitSaid && nowMs - s_waitSinceMs >= config::kStartSwitchOnWarnMs) {
     s_waitSaid = true;
     faults::headsUp(HeadsUpCode::kBrewSwitchOnAtStart);
   }

@@ -38,8 +38,9 @@ need each other are named in both.
   - E2 watches only the start of a shot: about 12 bar within the first 3 s, held for 2 s, means a blind basket was left in, the solenoid did not open, or the sensor is faulty. Reached later it is not an error, so a 12 bar profile runs, with the OPV holding it. The pump cut at 0.3 bar over the target is unchanged. A sensor that fails part way through a shot is now caught at the start of the next one;
   - TARE is ignored during a shot: it looked like a knocked cup and turned the weight stop off;
   - START on the pump test, the OPV test or the new install test, and no brew switch within 10 s: it beeps twice, resets the test and says so. It used to wait for good (the install test for 10 minutes), so a later shot could run the test. A pump test stopped part way can still be carried on for 10 minutes;
-  - PID only: the pump gets full power, so the brew switch works it as on a standard machine. It was left at its last power, 0 after a restart;
+  - PID only: the pump gets full power, so the brew switch works it as on a standard machine. It was left at its last power, 0 after a restart. If the brew switch is on at start-up the pump waits and H9 says so, as in the other modes, and the pages say PID only instead of a pump power of 255;
   - left as they are: no time limit on a flush, and the steam limits.
+- **No more load cell that isn't there** (safety question S10). With nothing connected, the load cell's data pin floats on an ESP32 and can look like a load cell that reads 0 g for ever; then predicted weight would never be used, on exactly the machines it is for. Now only a real board can be found. With a load cell fitted nothing changes. (Found by reading the library: whether it ever happened on a real machine is not known.)
 - **Changed:** Defaults is now Tuning, with PID and Advanced pages. Themes are gone (light and dark stay).
 - **More room for the program:** 1.9 MB of the chip instead of 1.25, taken from a file area that was never used (the files are on the SD card). The program was at 97%, now 65%. Skorch, 2026-12-22.
   - Only a USB flash can change a chip's layout, so it comes with the full flash file ("Minimal SPIFFS (1.9MB APP with OTA)").
@@ -63,7 +64,7 @@ need each other are named in both.
   - update the touchscreen (V1.5.0) and the web files on the SD card at the same time. Do not copy config.json over your own.
 - Otherwise the code is V2.3.17 (below) with the new version number and two small fixes: on a computer the web page's "Last restart" was cut off (it is now on the first of the two lines at the bottom of Tuning), and H7 names the Tuning page, not Defaults. V2.3.17 was never flashed on its own.
 - Skorch, 2026-12-22: "it is close enough, release it". Improvements follow as V2.4.x.
-- Tested: 30/30 suites (new: the tank, and a start-up with it nearly empty), shot_vs_prototype 0 differences. New checks for the learning, the uploads, other websites, E2, TARE, PID only and forgotten tests. ESP32 build 1,281,041 bytes (65% of the new layout). In the full flash file only the partition table differs from V2.2.1's start-up section.
+- Tested: 30/30 suites (new: the tank, and a start-up with it nearly empty), shot_vs_prototype 0 differences. New checks for the learning, the uploads, other websites, E2, TARE, PID only and forgotten tests. ESP32 build 1,281,097 bytes (65% of the new layout). In the full flash file only the partition table differs from V2.2.1's start-up section.
 - **Not tested on a real machine:** the answers above, the water tank, the learning, upload and other-website fixes, the heater part of the new install test, a real flush since the V2.3.15 fix, a restart with the brew switch on (H9), the version 2 circuit board, 60 Hz mains.
 - Web files changed since V2.3.16: `index.html`, `app.js`, `api.js`, `app.css`, `upload_page.js`, `calibrate.html`, `calibrate_page.js`, `opv.html`, `opv_page.js`, `install.html`. Since V2.2.1: nearly all of them.
 

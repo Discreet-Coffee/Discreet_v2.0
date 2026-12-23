@@ -21,6 +21,8 @@ volatile uint32_t s_sampleCount = 0;
 volatile bool     s_tareRequested = false;
 
 // Only the task touches these.
+bool     s_boardThere = false;    // an HX711 has answered (boardThere)
+uint8_t  s_answers = 0;
 bool     s_first = true;          // the one-off boot tare has not happened yet
 float    s_smoothed = 0;
 float    s_tareOffset = 0;
@@ -44,6 +46,19 @@ void followCalibration() {
   s_hx.set_scale(s_factor);
 }
 
+// With no load cell fitted the data pin is connected to nothing. On an ESP32 the library then leaves it floating (a
+// pull-up would upset some readings), and a floating pin can look like a load cell that reads 0 g for ever: predicted
+// weight would never be used, on exactly the machines it is for (audit S10). So the pin has a pull-up until a board
+// answers: only a real one can pull it low. From then on it is read as the library wants it.
+bool boardThere() {
+  if (s_boardThere) return true;
+  s_answers = s_hx.is_ready() ? s_answers + 1 : 0;
+  if (s_answers < config::kLoadCellAnswers) return false;
+  pinMode(pins::kLoadCellData, INPUT);
+  s_boardThere = true;
+  return true;
+}
+
 void task(void*) {
   for (;;) {
     step(millis());
@@ -55,6 +70,7 @@ void task(void*) {
 
 void begin() {
   s_hx.begin(pins::kLoadCellData, pins::kLoadCellClock);
+  pinMode(pins::kLoadCellData, INPUT_PULLUP);        // until a board answers (boardThere)
   followCalibration();
   xTaskCreatePinnedToCore(task, "loadcell", config::kLoadCellTaskStackBytes, NULL, 1, &s_task,
                           config::kLoadCellTaskCore);
@@ -63,7 +79,7 @@ void begin() {
 void step(uint32_t nowMs) {
   followCalibration();
 
-  if (s_hx.is_ready()) {
+  if (boardThere() && s_hx.is_ready()) {
     if (s_first) {
       s_hx.tare(config::kLoadCellBootTareSamples);    // blocks this task only (about 1 second)
       s_first = false;

@@ -170,6 +170,7 @@ constexpr uint32_t kLoadCellTaskPeriodMs  = 20;
 constexpr uint32_t kLoadCellTaskStackBytes = 4096;
 constexpr uint8_t  kLoadCellTaskCore      = 0;
 constexpr uint8_t  kLoadCellBootTareSamples = 10;
+constexpr uint8_t  kLoadCellAnswers       = 5;       // a board is there once its data pin has been pulled low this many times in a row (every 20 ms)
 
 // Calibration (NEW): put a known weight on the scale and press Calibrate.
 constexpr uint8_t  kCalibrationSamples    = 10;     // readings averaged
