@@ -27,6 +27,7 @@ static String decode(size_t from) {
     if (e.level == 1) { if (!first && e.t - lastOff > 600) out += " "; on = true; t0 = e.t; first = false; }
     else if (on) { out += (e.t - t0 >= 500) ? 'l' : 's'; on = false; lastOff = e.t; } }
   return out; }
+static bool headsUpSeen(uint8_t n) { AlertEvent ev[16]; const uint8_t k = faults::recentEvents(ev, 16); for (uint8_t i = 0; i < k; i++) if (ev[i].kind == BeepKind::kHeadsUp && ev[i].number == n) return true; return false; }
 static void runLoop(uint32_t ms, double temp = 93.0) { uint32_t end = fakeNow() + ms; while (fakeNow() < end) { fakeNow() += 1; ThermoFake::value() = temp; if (fakeNow() % 100 == 0) load_cell::step(fakeNow()); loop(); } }
 static void bootScenario() { wifiApOn() = false; edges().clear(); pinLevels().clear(); pinInputs().clear(); pinInputs()[pins::kDimmerSync] = 1; fakeNow() = 100000; fakeState().mountOk = true; wifiUp() = true; HxFake::ready() = true; HxFake::units() = 0; ThermoFake::value() = 93; PidFake::forced() = 0; }
 
@@ -41,7 +42,7 @@ int main(int argc, char** argv) {
     CHECK(WebServer::collected().size() == 1 && WebServer::collected()[0] == "Origin", "the web server is asked to keep the Origin header, or other websites could not be told apart (web_reply.h)");
     CHECK(pinLevels()[pins::kValveRelay] == HIGH, "valve relay is off after boot");
     CHECK(settings::active().pidKp == 80 && settings::active().tempOffsetC == 8 && std::string(settings::active().wifiSsid) == "MyNet", "settings read from the old config file");
-    String beeps = decode(0); printf("  [debug] beeps='%s' fault=%d edges=%zu\n", beeps.c_str(), (int)faults::current(), edges().size()); CHECK(beeps == "ss s", "good news: Wi-Fi connected (2 short) then SD found (1 short), and nothing else");
+    String beeps = decode(0); printf("  [debug] beeps='%s' fault=%d edges=%zu\n", beeps.c_str(), (int)faults::current(), edges().size()); CHECK(beeps == "s", "a normal start, card and Wi-Fi fine: one short beep, and nothing else");
     CHECK(faults::current() == FaultCode::kNone, "no errors");
     CHECK(temperature::targetDisplayC() == 93, "heater target = saved brew temp");
     CHECK(has("/config.json"), "the settings file is still there");
@@ -53,16 +54,16 @@ int main(int argc, char** argv) {
   idx++; if (only == 0 || only == idx) {
   printf("Boot without a card:\n");
   { wipe(); bootScenario(); fakeState().mountOk = false; setup(); runLoop(10000);
-    String beeps = decode(0); CHECK(beeps.find("ll sssss") != String::npos, "E5 sounds: two long, five short");
+    String beeps = decode(0); CHECK(beeps.find("ll") == 0, "E5 sounds first: two long");
     CHECK(faults::isActive(FaultCode::kNoSdCard) && settings::active().pidKp == 75, "E5 active, built-in defaults in use");
-    CHECK(beeps.find("lsssss ssss") == String::npos && beeps.find("s sssss") == String::npos, "no extra heads-up for the missing card"); }
+    CHECK(beeps.find("ss") == String::npos, "no extra heads-up for the missing card"); }
   }
   idx++; if (only == 0 || only == idx) {
   printf("Boot when it can't join your Wi-Fi (V2.2.0: its own network):\n");
   { wipe(); put("/config.json", legacy); bootScenario(); wifiUp() = false; setup(); runLoop(10000);
     CHECK(!faults::isActive(FaultCode::kNoWifi) && decode(0).find("ll ssss") == String::npos, "no E4 any more");
     CHECK(wifiApOn() && wifi_mode::mode() == wifi_mode::Mode::kOwn && wifi_mode::ownReason() == wifi_mode::OwnReason::kCantJoin, "its own network Discreet Coffee is on");
-    CHECK(decode(0).find("ssssssssl") != String::npos, "heads-up H8: eight short then a long");
+    CHECK(headsUpSeen(8) && decode(0).find("ss") != String::npos, "heads-up H8: two short");
     const int b0 = wifiBegins(); runLoop(61000); CHECK(wifiBegins() == b0 + 1, "tries your Wi-Fi again after a minute");
     wifiUp() = true; runLoop(2000);
     CHECK(wifiApOn() && wifi_mode::homeBack() && web_api::statusJson().find("\"homeBack\":true") != String::npos, "your Wi-Fi back: own network still on, and /api/status asks");
@@ -99,10 +100,10 @@ int main(int argc, char** argv) {
   printf("Boot with a damaged settings file:\n");
   { wipe(); put("/config.json", String(legacy).substr(0, 50)); put("/config.bak", legacy); bootScenario(); setup(); runLoop(15000);
     CHECK(settings::active().pidKp == 80 && has("/config.json"), "settings recovered from the backup, config.json rebuilt");
-    CHECK(decode(0).find("sssssl") != String::npos, "heads-up H5: five short then a long"); }
+    CHECK(headsUpSeen(5) && decode(0).find("ss") != String::npos, "heads-up H5: two short"); }
   { wipe(); put("/config.json", "garbage"); bootScenario(); setup(); runLoop(15000);
-    CHECK(settings::active().pidKp == 75 && decode(0).find("ssssssl") != String::npos, "nothing readable: defaults, and heads-up H6 (six short then a long)");
-    CHECK(wifiApOn() && wifi_mode::ownReason() == wifi_mode::OwnReason::kNotSet && decode(0).find("ssssssssl") == String::npos, "no Wi-Fi set: its own network, with no H8"); }
+    CHECK(settings::active().pidKp == 75 && headsUpSeen(6) && decode(0).find("ss") != String::npos, "nothing readable: defaults, and heads-up H6");
+    CHECK(wifiApOn() && wifi_mode::ownReason() == wifi_mode::OwnReason::kNotSet && !headsUpSeen(8), "no Wi-Fi set: its own network, with no H8"); }
   }
   idx++; if (only == 0 || only == idx) {
   // The valve relay is a setting (V2.3.13), off in settings files from before it: once as not fitted, once as fitted.
@@ -136,18 +137,18 @@ int main(int argc, char** argv) {
     CHECK(tank::low() && web_api::statusJson().find("\"low\":true,\"ask\":false") != String::npos && DimHistory::last() == 0, "200 g left is remembered: low, and nothing happens until a shot");
     auto sw = [](bool on, uint32_t ms) { for (uint32_t i = 0; i < ms; i++) { fakeNow() += 1; ThermoFake::value() = 93; pinInputs()[pins::kDimmerSync] = on && fakeNow() % 10 != 9 ? 0 : 1; analogValues()[pins::kPressureSensor] = 1000; if (fakeNow() % 100 == 0) load_cell::step(fakeNow()); loop(); } };
     size_t e0 = edges().size(); sw(true, 5000); CHECK(shot::tankAsk() && DimHistory::last() == 0 && web_api::statusJson().find("\"ask\":true") != String::npos, "brew switch on: the pump waits and the status asks");
-    CHECK(decode(e0) == "ssssss", "six short beeps, for a machine with no screen in sight"); CHECK(faults::current() == FaultCode::kNone, "it is not an error");
+    CHECK(decode(e0) == "ss", "two short beeps: look at the screen"); CHECK(faults::current() == FaultCode::kNone, "it is not an error");
     sw(false, 1000); sw(true, 8000); CHECK(!shot::tankAsk() && DimHistory::last() > 0, "brew switch off and on again: the shot runs"); sw(false, 1000); }
   }
   idx++; if (only == 0 || only == idx) {
   printf("A restart with the brew switch still on (V2.3.17), Classic selected:\n");
   { wipe(); put("/config.json", legacy); bootScenario(); pinInputs()[pins::kDimmerSync] = 0; setup(); runLoop(15000);
-    CHECK(DimHistory::last() == 0 && !shot::brewSwitchOn(), "the pump does not start by itself"); CHECK(decode(0).find("sssssssssl") != String::npos, "heads-up H9: nine short then a long");
+    CHECK(DimHistory::last() == 0 && !shot::brewSwitchOn(), "the pump does not start by itself"); CHECK(headsUpSeen(9) && decode(0).find("ss") != String::npos, "heads-up H9: two short");
     pinInputs()[pins::kDimmerSync] = 1; runLoop(500); pinInputs()[pins::kDimmerSync] = 0; runLoop(5000); CHECK(shot::brewSwitchOn(), "off, then on: a shot"); pinInputs()[pins::kDimmerSync] = 1; runLoop(500); }
   printf("Heater fault through the whole firmware:\n");
   { wipe(); put("/config.json", legacy); bootScenario(); setup(); runLoop(15000); size_t e0 = edges().size();
     runLoop(2500, NAN); CHECK(faults::isActive(FaultCode::kNoTemperature) && pinLevels()[pins::kHeaterSsr] == LOW, "no thermocouple reading: E3 and the heater is off");
-    runLoop(8000, 93); CHECK(decode(e0).find("ll sss") != String::npos, "E3 beeps: two long, three short"); CHECK(!faults::isActive(FaultCode::kNoTemperature), "E3 clears when the reading returns"); }
+    runLoop(8000, 93); CHECK(decode(e0) == "ll", "E3 beeps: two long"); CHECK(!faults::isActive(FaultCode::kNoTemperature), "E3 clears when the reading returns"); }
   }
 
   system(("rm -rf " + fakeState().root).c_str());

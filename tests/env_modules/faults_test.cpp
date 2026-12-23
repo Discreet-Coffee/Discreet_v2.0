@@ -12,20 +12,20 @@ static int beeps(uint32_t ms) { size_t before = edges().size(); uint32_t start =
   int n = 0; for (size_t i = before; i < edges().size(); i++) if (edges()[i].level == 1) n++; return n; }
 int main() {
   buzzer::begin(); faults::begin();
-  // raise: logged once, beeps start at once (E3 = long long + 3 short = 5 beeps)
+  // raise: logged once, beeps start at once (every error: 2 long)
   faults::raise(FaultCode::kNoTemperature);
   CHECK(faults::isActive(FaultCode::kNoTemperature) && faults::current() == FaultCode::kNoTemperature, "E3 active");
   faults::raise(FaultCode::kNoTemperature);
-  CHECK(beeps(8000) == 5, "E3 sounds long, long, short, short, short once at the start");
+  CHECK(beeps(8000) == 2, "E3 sounds two long, once at the start");
   // errors beep once and do not repeat (Skorch, 2026-12-03)
   int n = beeps(30000); CHECK(n == 0, "E3 does not repeat while it stays active");
   faults::clear(FaultCode::kNoTemperature);
   CHECK(!faults::isActive(FaultCode::kNoTemperature) && faults::current() == FaultCode::kNone, "E3 cleared");
   CHECK(beeps(13000) == 0, "a cleared error is silent");
   // once-only errors do not repeat
-  faults::raise(FaultCode::kNoSdCard); CHECK(beeps(30000) == 2 + 5, "E5 (no SD) sounds once: 2 long + 5 short, and never repeats");
-  faults::raise(FaultCode::kNoWifi); CHECK(beeps(30000) == 2 + 4, "E4 (no Wi-Fi) sounds once");
-  faults::raise(FaultCode::kUpdateFailed); CHECK(beeps(30000) == 2 + 9, "E9 (update failed) sounds once");
+  faults::raise(FaultCode::kNoSdCard); CHECK(beeps(30000) == 2, "E5 (no SD) sounds once and never repeats");
+  faults::raise(FaultCode::kNoWifi); CHECK(beeps(30000) == 2, "E4 (no Wi-Fi) sounds once");
+  faults::raise(FaultCode::kUpdateFailed); CHECK(beeps(30000) == 2, "E9 (update failed) sounds once");
   // latched errors cannot be cleared
   faults::raise(FaultCode::kOverTemperature); CHECK(faults::isLatched(FaultCode::kOverTemperature), "E6 is latched");
   faults::clear(FaultCode::kOverTemperature); CHECK(faults::isActive(FaultCode::kOverTemperature), "E6 stays after clear()");
@@ -36,12 +36,12 @@ int main() {
   CHECK((faults::activeMask() & (1u << 6)) && (faults::activeMask() & (1u << 7)) && !(faults::activeMask() & (1u << 3)), "mask shows active errors only");
   beeps(40000); int n2 = beeps(60000);
   CHECK(n2 == 0, "latched errors do not repeat either (they stay on the screen)");
-  faults::raise(FaultCode::kScaleProblem); CHECK(beeps(30000) == 2 + 10 && faults::isActive(FaultCode::kScaleProblem), "E10 (scale problem) sounds once: 2 long + 10 short");
+  faults::raise(FaultCode::kScaleProblem); CHECK(beeps(30000) == 2 && faults::isActive(FaultCode::kScaleProblem), "E10 (scale problem) sounds once: 2 long");
   faults::clear(FaultCode::kScaleProblem); CHECK(!faults::isActive(FaultCode::kScaleProblem), "E10 clears");
   faults::begin(); CHECK(faults::current() == FaultCode::kNone, "begin() (a power cycle) clears latched errors");
   // heads-up and good news sound once
-  buzzer::silence(); faults::headsUp(HeadsUpCode::kBluetoothScaleLost); CHECK(beeps(10000) == 2, "H1: one short then one long = 2 beeps");
-  faults::goodNews(GoodNews::kSteamReady); CHECK(beeps(10000) == 4, "steam ready = 4 short beeps");
+  buzzer::silence(); faults::headsUp(HeadsUpCode::kBluetoothScaleLost); CHECK(beeps(10000) == 2, "H1: two short");
+  faults::goodNews(GoodNews::kSteamReady); CHECK(beeps(10000) == 1, "steam ready = 1 short beep");
   faults::headsUp(HeadsUpCode::kNone); faults::goodNews(GoodNews::kNone); CHECK(beeps(5000) == 0, "none is silent");
   CHECK(std::string(faults::name(FaultCode::kNoWifi)) == "No Wi-Fi" && std::string(faults::name(HeadsUpCode::kSettingsReset)) == "Settings reset to defaults", "names");
   CHECK(std::string(faults::name(GoodNews::kWifiConnected)) == "Wi-Fi connected" && std::string(faults::name(GoodNews::kSteamReady)) == "Steam ready", "good news names");

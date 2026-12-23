@@ -1,23 +1,20 @@
 // ============================================================================
 //  buzzer.h  -  the beeper
 //
-//  Plays the three families of beeps from the "Beep and Error Codes" document:
+//  A beep only says how serious it is (Skorch, 2026-12-23). What it is, with its code (E3, H1...) and
+//  what to do, is on the touchscreen and the web page:
 //
-//    Good news   1 to 4 short beeps
-//    Heads-up    short beeps, then ONE long beep at the end
-//    Error       TWO long beeps first, then short beeps (the number is the code)
+//    2 long    something is wrong (every error)
+//    2 short   look at the screen, it needs you (every heads-up, and whenever the pump waits for you)
+//    1 short   just so you know (Wi-Fi connected, steam ready, a test passed)
 //
-//  The prototype stopped the whole program while it beeped (a steam beep froze
-//  the pump and heater control for 0.6 seconds). This module never waits: it
-//  works out which beep is due every time update() is called, so the main loop
-//  keeps running at full speed.
+//  Until then each code had its own count of beeps, up to twelve, and nobody could count them.
 //
-//  Priority: errors play first and cut in on a beep that is already sounding,
-//  then heads-ups, then good news. Beeps that are waiting keep their place.
-//  A request identical to one that is already playing or waiting is ignored, so
-//  an error that repeats cannot build up a queue.
+//  This module never waits: it works out which beep is due every time update() is called, so the main
+//  loop keeps running at full speed. The most serious goes first, and "something is wrong" cuts in on a
+//  lesser beep, which then plays again. One that is already sounding or waiting is not added twice.
 //
-//  Timings are in config.h (section 11).
+//  Timings are in config.h (section 11). Which event makes which beep: beepFor(...) in types.h.
 // ============================================================================
 #pragma once
 
@@ -34,10 +31,9 @@ void begin();
 // Call on every pass of the main loop.
 void update();
 
-// Asks for a beep. Safe to call from any task (for example the Bluetooth task),
-// because it only adds to the waiting list. Use beepFor(...) from types.h to
-// turn a code into a request.
-void play(BeepRequest request);
+// Asks for a beep. Safe to call from any task (for example the Bluetooth task), because it only
+// notes that this beep is waiting.
+void play(Beep beep);
 
 // Stops the sound now and forgets everything that was waiting.
 void silence();
@@ -45,18 +41,15 @@ void silence();
 // True while a beep is sounding or waiting.
 bool isBusy();
 
-// ---------------------------------------------------------------------------
-//  The shape of each beep. Public so it can be tested and printed on its own.
-// ---------------------------------------------------------------------------
+// The shape of each beep. Public so it can be tested on its own.
 struct BeepStep {
   bool     on;
   uint32_t durationMs;
 };
+constexpr size_t kMaxBeepSteps = 3;
 
-constexpr size_t kMaxBeepSteps = 24;   // the longest pattern (error 10) needs 23
-
-// Fills the array with the steps of a beep (sound on, silence, sound on, ...)
-// and returns how many steps there are. 0 if the request is not valid.
-size_t patternFor(BeepRequest request, BeepStep* steps, size_t maxSteps);
+// Fills the array (room for kMaxBeepSteps) with the steps of a beep: sound on, silence, sound on.
+// Returns how many there are.
+size_t patternFor(Beep beep, BeepStep* steps);
 
 }  // namespace buzzer

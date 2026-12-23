@@ -120,7 +120,7 @@ int main() {
 
   printf("Events, display and tare:\n");
   { fakeGoodNews().clear(); fakeHeadsUps().clear(); fakeBleEvent(ble_scale::Event::kConnected); scale::update(1); fakeBleEvent(ble_scale::Event::kLost); scale::update(2);
-    CHECK(fakeGoodNews().size() == 1 && fakeGoodNews()[0] == GoodNews::kBluetoothScaleConnected, "connected event: 2 short beeps (good news)");
+    CHECK(fakeGoodNews().size() == 1 && fakeGoodNews()[0] == GoodNews::kBluetoothScaleConnected, "connected event: good news");
     CHECK(fakeHeadsUps().size() == 1 && fakeHeadsUps()[0] == HeadsUpCode::kBluetoothScaleLost, "lost event: heads-up H1"); }
   { fakeLoadCellReset(); fakeLoadCellSample(12.5f); fakeBle(true, 7.0f); CHECK(scale::available() && scale::weightG() == 7.0f, "display: Bluetooth scale wins when connected");
     fakeBle(false, 0); CHECK(scale::available() && scale::weightG() == 12.5f, "display: load cell weight when Bluetooth is off");

@@ -11,16 +11,17 @@ until 2026-12-21.
 Everything that waits for Skorch to be there, in this order. **Approved: wiping the chip and putting V2.4.0 on it by USB, once it is
 plugged into the PC.** Claude's exact steps are in the workspace, `tools/release_V2.4.0/RELEASE_STEPS.md` (item 42).
 
-- [ ] Unplug the machine at the wall and let it cool
-- [ ] Copy everything on the SD card into a folder on the PC, outside `GIT` (it holds the Wi-Fi password)
-- [ ] ESP32 out of the machine and plugged into the PC by USB, on its own, with nothing else connected to it
-- [ ] Claude: wipe it, put V2.4.0 on, and watch it start. It must NOT say "load cell found" (S10, item 41)
-- [ ] Claude: the new files on the SD card. Then put everything back
+- [x] Unplug the machine at the wall and let it cool
+- [x] Copy everything on the SD card into a folder on the PC, outside `GIT` (it holds the Wi-Fi password)
+- [x] ESP32 out of the machine and plugged into the PC by USB, on its own, with nothing else connected to it
+- [x] Claude: wipe it, put V2.4.0 on, and watch it start. It must NOT say "load cell found" (S10, item 41)
+- [x] Claude: the new files on the SD card. Then put everything back
 - [ ] Before closing it up: check the wiring drawing with the brew switch against the machine
-- [ ] Start it: Maintenance, 30 C, its own Wi-Fi. Put it on your Wi-Fi. Leave "3-way valve relay fitted" off for now
-- [ ] The touchscreen, before updating it (V1.4.16): open Controls, Tuning, PID, ADVANCED, Profiles, EDIT a profile, a step, and its name, one after the other. Claude expects it to freeze (unplug it to get it back)
-- [ ] The touchscreen: V1.5.0, and the same again: it must not freeze. Does it draw as smoothly as before? (its graphics memory has moved)
-- [ ] NEW INSTALL, the whole test, standing there: pressure, valve, heater. Then switch "3-way valve relay fitted" on
+- [x] Start it: Maintenance, 30 C, its own Wi-Fi. Put it on your Wi-Fi. Leave "3-way valve relay fitted" off for now
+- [x] The touchscreen, before updating it (V1.4.16): open Controls, Tuning, PID, ADVANCED, Profiles, EDIT a profile, a step, and its name, one after the other. Claude expects it to freeze (unplug it to get it back)
+- [x] The touchscreen: V1.5.0, and the same again: it must not freeze. Does it draw as smoothly as before? (its graphics memory has moved)
+- [x] NEW INSTALL, the whole test, standing there: pressure, valve, heater. Then switch "3-way valve relay fitted" on
+- [ ] The new beeps, and NEW INSTALL once more (Skorch's changes of 23 December, evening): the full-screen TURN THE BREW SWITCH OFF, and the heater part in about 1.5 minutes
 - [ ] A real flush: tap FLUSH, then the brew switch straight away
 - [ ] The water tank: fill it, TANK REFILLED, then the low water question: continue, cancel, brew switch off and on again, and the 1/3, 1/2, 2/3 buttons
 - [ ] How much does the tank hold, filled to the MAX line? (2.1 l is the shops' figure)

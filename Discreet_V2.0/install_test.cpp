@@ -210,7 +210,8 @@ void finish(Phase how) {
   toPhase(how);
   writeFile();
   forgetPlace();
-  if (how == Phase::kPassed) buzzer::play({BeepKind::kGoodNews, 2});
+  if (how == Phase::kPassed) buzzer::play(s_warning[0] ? Beep::kLook : Beep::kInfo);
+  if (how == Phase::kFailed) buzzer::play(Beep::kProblem);
   Serial.printf("[install test] %s: %s\n", phaseName(how), s_message);
 }
 
@@ -231,7 +232,7 @@ void pumpDone() {
   valve::close();
   toPhase(Phase::kSwitchOff);
   savePlace(Stage::kSwitchOff);
-  buzzer::play({BeepKind::kGoodNews, 2});
+  buzzer::play(Beep::kLook);
   say("Pressure done. Now turn the brew switch off");
 }
 
@@ -409,7 +410,7 @@ void runHeat() {
 
   char text[200];
   const double t = targetC();
-  if (c >= t - config::kInstallBandC) s_reached = true;
+  if (c >= t) s_reached = true;
   if (c > s_peakC) s_peakC = c;
   if (c > t + config::kInstallRunawayC) {
     snprintf(text, sizeof(text), "The temperature ran past %.0f C to %.0f C. Switch the machine off at the wall and check the heater relay (SSR): "
@@ -418,18 +419,20 @@ void runHeat() {
     return;
   }
 
+  // It got there, peaked, and is coming back down with the heater off: the heater switches on and off (Skorch, 2026-12-23).
+  if (s_reached && !temperature::heaterOn() && s_peakC <= t + config::kInstallMaxOverC && c <= s_peakC - config::kInstallFallC) { tempDone(); return; }
+
+  // a calm boiler hardly goes over, so staying close passes too
   const bool inside = c >= t - config::kInstallBandC && c <= t + config::kInstallBandC;
   if (!inside) s_insideMs = 0;
   else if (s_insideMs == 0) s_insideMs = s_nowMs ? s_nowMs : 1;
   if (inside && s_nowMs - s_insideMs >= config::kInstallSettleMs) { tempDone(); return; }
 
-  // the lower steps: it peaked a little over and is falling with the heater off (install_test.h)
-  if (s_step < config::kInstallStrictFrom && s_reached && !temperature::heaterOn() && s_peakC <= t + config::kInstallMaxOverC &&
-      c > t + config::kInstallBandC && c <= s_peakC - 0.5) { tempDone(); return; }
-
   if (s_nowMs - s_phaseMs >= config::kInstallTempMs) {
-    snprintf(text, sizeof(text), "The temperature will not settle at %.0f C. Please check your PID values (Tuning, PID). Not sure which to use? "
-             "Ask on the Discord.", t);
+    if (s_reached) snprintf(text, sizeof(text), "The temperature goes too far past %.0f C. Please check your PID values (Tuning, PID). Not sure which to use? "
+                            "Ask on the Discord.", t);
+    else snprintf(text, sizeof(text), "The boiler did not get to %.0f C in 15 minutes. Check your PID values (Tuning, PID), then the heater relay (SSR) "
+                  "and its wiring. Not sure? Ask on the Discord.", t);
     heaterFailed(text);
   } else if (s_nowMs - s_lastAskMs >= config::kInstallUnwatchedMs) {
     say("Stopped: nobody was watching. Keep this page or the touchscreen open while it heats");
@@ -554,7 +557,7 @@ void startTest() {
   if (running()) { sendError(*s_server, 409, "The test is already running"); return; }
   if (shot::brewSwitchOn()) { sendError(*s_server, 409, "Turn the brew switch off first"); return; }
   if (shot::otherTestWaiting(&kRunner)) { sendError(*s_server, 409, "Another test is waiting for the brew switch: stop it first"); return; }
-  if (temperature::lockedOut()) { sendError(*s_server, 409, "The heater is locked off (E6 or E7). Switch the machine off and on, and see the beep codes"); return; }
+  if (temperature::lockedOut()) { sendError(*s_server, 409, "The heater is locked off (E6 or E7). Switch the machine off and on, and see what it says"); return; }
   if (faults::isActive(FaultCode::kNoTemperature)) { sendError(*s_server, 409, "No temperature reading (E3). Check the thermocouple first"); return; }
   if (settings::active().pidOnly) { sendError(*s_server, 409, config::kTestNotInPidOnly); return; }
   const double c = temperature::displayC();
@@ -646,7 +649,7 @@ void update(uint32_t nowMs) {
     runHeat();
   } else if (s_phase == Phase::kArmed && nowMs - s_phaseMs >= config::kTestSwitchOnMs) {
     say(config::kTestForgotten);
-    buzzer::play({BeepKind::kGoodNews, 2});
+    buzzer::play(Beep::kLook);
     finish(Phase::kStopped);
   }
 }

@@ -16,7 +16,8 @@ int main() {
   std::map<String, String> none;
 
   printf("Serving pages:\n");
-  { auto r = server.request(HTTP_GET, "/"); CHECK(r.code == 500 && r.body == "File not found", "no index.html: 500 File not found, as before");
+  { auto r = server.request(HTTP_GET, "/"); CHECK(r.code == 500 && r.type == "text/html" && r.body.find("index.html is not on it") != String::npos, "no index.html: it says the page is missing");
+    storage::end(); r = server.request(HTTP_GET, "/"); CHECK(r.code == 500 && r.body.find("No SD card (E5)") != String::npos, "no card: it says so"); storage::begin();
     put("/index.html", "<html>hi</html>"); r = server.request(HTTP_GET, "/"); CHECK(r.code == 200 && r.type == "text/html" && r.body == "<html>hi</html>", "/ serves index.html");
     put("/scripts.js", "var a=1;"); put("/wall.png", "PNG"); put("/Theme-Gold.css", "body{}"); put("/data.bin", "xyz"); put("/config.json", "{}"); put("/x.ico", "I"); put("/p.jpg", "J");
     r = server.request(HTTP_GET, "/scripts.js"); CHECK(r.code == 200 && r.type == "application/javascript" && r.body == "var a=1;", "javascript");

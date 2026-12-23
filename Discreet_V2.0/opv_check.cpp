@@ -166,7 +166,7 @@ void stopPump(uint32_t t, Result why, const char* text, bool beep) {
   s_stopBar = static_cast<float>(pressure::bar());
   s_result = why;
   toPhase(Phase::kHold, t);
-  if (beep) buzzer::play({BeepKind::kGoodNews, 2});
+  if (beep) buzzer::play(Beep::kLook);
   say(text);
   Serial.printf("[opv check] stopped at %lu ms, %.2f bar: %s\n", static_cast<unsigned long>(t), static_cast<double>(s_stopBar), resultName(why));
 }
@@ -466,7 +466,7 @@ void update(uint32_t nowMs) {
     s_armed = false;
     s_forgotten = true;
     say(config::kTestForgotten);
-    buzzer::play({BeepKind::kGoodNews, 2});
+    buzzer::play(Beep::kLook);
   }
   if (!shot::testRunning()) pressure::setStuckCheck(true);   // E2 back on whenever no check is running
 }

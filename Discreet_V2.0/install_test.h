@@ -17,9 +17,11 @@
 //       the boiler must read empty (up to three if it does not). The sensor is on the boiler side, so the
 //       pressure only leaves when the valve opens again, and that is when it is read.
 //       With no relay this is skipped.
-//    3. THE HEATER, once the brew switch is off: 40, 60, 80, then 90 C. Settled means
-//       within 2 C for 30 s. At 40 and 60 a boiler that overshot takes many minutes to cool
-//       back, so peaking (10 C over at most) and falling with the heater off also counts.
+//    3. THE HEATER, once the brew switch is off: 40, 60, 80, then 90 C. Each one passes
+//       when the boiler got there, peaked (15 C over at most) and is coming back down with the
+//       heater off, so the heater is seen to switch on and off. It does not wait for a steady
+//       temperature: that takes a 10 minute warm-up (Skorch, 2026-12-23). Staying within 2 C for
+//       30 s passes too, for a boiler that hardly goes over.
 //
 //  It stops, with the pump off and the boiler back to 30 C, on: STOP, the brew switch
 //  going off too soon, 11.5 bar, E3, E6 or E7, 20 C past a target, 15 minutes on one

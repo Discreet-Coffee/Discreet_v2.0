@@ -49,7 +49,13 @@ void streamFileOrError(WebServer& server, const String& path) {
 void handleIndex(WebServer& server) {
   File file = storage::openRead(config::kIndexPath);
   if (!file) {
-    server.send(500, "text/plain", "File not found");
+    // the page is on the card, so without it this is all a phone can be told (Skorch, 2026-12-23)
+    const char* what = storage::isMounted()
+        ? "<h2>The web page is missing</h2><p>The SD card works, but index.html is not on it. Copy the Discreet files to the card.</p>"
+        : "<h2>No SD card (E5)</h2><p>The machine can't read its SD card, and this page is kept on it. Switch the machine off, push the card in, "
+          "and switch it on again. The card must be FAT32, with the Discreet files on it.</p>";
+    server.send(500, "text/html", String("<!DOCTYPE html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Discreet Coffee</title>"
+                                         "<body style='font-family:sans-serif;padding:24px'>") + what);
     return;
   }
   server.streamFile(file, "text/html");

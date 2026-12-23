@@ -211,12 +211,25 @@ int main() {
     run(3000, true); CHECK(DimHistory::last() == 0 && phase() == "heat", "the brew switch does nothing while it heats"); run(400, false);
     post("stop"); CHECK(fabs(temperature::targetDisplayC() - 30) < 0.01 && std::string(profile::activeName()) == "Maintenance", "and after STOP it is 30 C, not Classic's 95"); settings::saveFromJson("{\"brewTempC\":90}", 16); }
   { toHeat(); g_heatPerS = 1.5; g_lagS = 6; heatPart(3600000); auto d = get(); CHECK(d["phase"] == "passed" && d["temps"][0]["overC"].as<double>() > 2, "a boiler that overshoots 40 C but falls back still passes"); g_heatPerS = 1.0; g_lagS = 4; }
+  // Every step: on the way down from its peak, with the heater off, and with no waiting for a steady temperature (Skorch, 2026-12-23).
+  { toHeat(); g_heatPerS = 1.5; g_lagS = 6; g_dt = 5; int step = 0; double peak = 0; bool right = true, off = true; long t = 0;
+    for (; t < 3600000; t += 5) { const bool wasOff = pinLevels()[pins::kHeaterSsr] == LOW; tick(false);
+      if (t % 250) { if (g_c > peak) peak = g_c; continue; }
+      auto d = get(); const bool over = d["phase"] == "passed"; const int now = over ? 4 : d["step"].as<int>();
+      if (now != step) { const double goal[] = {40, 60, 80, 90}; right = right && now == step + 1 && peak >= goal[step] && g_c <= peak - 0.3; off = off && wasOff; step = now; peak = g_c; }
+      if (d["phase"] != "heat") break;
+      if (g_c > peak) peak = g_c; }
+    g_dt = 1; CHECK(step == 4 && right && off, "40, 60, 80 and 90 C each pass coming down from their peak, heater off");
+    printf("  (heater part %ld s)\n", t / 1000); CHECK(t < 300000, "so the heater part takes under 5 minutes, even in a boiler that cools this slowly"); g_heatPerS = 1.0; g_lagS = 4; }
+  { toHeat(); g_heatPerS = 1.5; g_lagS = 15; heatPart(3600000); auto d = get(); double o = 0; for (int i = 0; i < 4; i++) o = fmax(o, d["temps"][i]["overC"].as<double>());
+    printf("  (a slow element: up to %.1f C over)\n", o); CHECK(d["phase"] == "passed" && o > 10 && o <= 15, "going 10 to 15 C over still passes"); g_heatPerS = 1.0; g_lagS = 4; }
+  { toHeat(); g_heatPerS = 0.3; g_lagS = 1; heatPart(3600000); auto d = get(); CHECK(d["phase"] == "passed" && d["temps"][2]["overC"].as<double>() < 1, "a calm boiler that hardly peaks passes by staying close"); g_heatPerS = 1.0; g_lagS = 4; }
   { toHeat(); g_ssrStuck = true; heatPart(3600000); CHECK(phase() == "failed" && std::string(get()["message"].as<const char*>()).find("stuck on") != std::string::npos && g_c < 70, "a stuck heater relay is caught 20 C past the target"); }
   { toHeat(); g_heaterDead = true; heatPart(3600000); CHECK(phase() == "failed" && std::string(get()["message"].as<const char*>()).find("E7") != std::string::npos, "a dead heater: E7"); }
   { toHeat(); run(3000, false); g_noThermo = true; run(2000, false); CHECK(phase() == "failed" && std::string(get()["message"].as<const char*>()).find("E3") != std::string::npos, "the thermocouple comes off: E3"); }
   { toHeat(); PidFake::gain() = 6; heatPart(3600000); CHECK(phase() == "failed" && std::string(get()["message"].as<const char*>()).find("PID") != std::string::npos,      // too weak to get there
-          "bad PID values: it says it will not settle and to check them"); PidFake::gain() = 100; }
-  { toHeat(); g_dt = 5; for (long i = 0; i < 301000; i += 5) tick(false); g_dt = 1; CHECK(phase() == "stopped" && temperature::targetDisplayC() < 31, "nobody watching for 5 minutes: stopped, 30 C"); }
+          "bad PID values: it says it did not get there and to check them"); PidFake::gain() = 100; }
+  { toHeat(); g_heatPerS = 0.1; g_dt = 5; for (long i = 0; i < 301000; i += 5) tick(false); g_dt = 1; g_heatPerS = 1.0; CHECK(phase() == "stopped" && temperature::targetDisplayC() < 31, "nobody watching for 5 minutes: stopped, 30 C"); }
 
   printf(failures ? "%d CHECK(S) FAILED\n" : "All new install test checks passed\n", failures); return failures ? 1 : 0;
 }

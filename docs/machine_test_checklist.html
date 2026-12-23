@@ -55,7 +55,7 @@
   <div class="rules">
     <p><b class="warn">Safety:</b> none of these tests need the machine opened. Never open it while it is plugged in.</p>
     <p><b>If anything smells hot, the pump will not stop, or the heater seems stuck on:</b> switch off at the wall, then tell me what happened.</p>
-    <p><b>Restart check:</b> a normal start-up sounds 1 short (SD card) and 2 short (Wi-Fi). Hearing those at any other time means the controller restarted by itself. Always note it.</p>
+    <p><b>Restart check:</b> a normal start-up sounds 1 short beep. Hearing it at any other time means the controller restarted by itself. Always note it.</p>
     <p><b>Temperature:</b> the machine is kept at 30 &deg;C between sessions. For shots and steam, set the brew temperature to 93 &deg;C on the Defaults page first (and "Bloom 10 to 7" to 93 &deg;C for section P). Put both back to 30 &deg;C when you finish.</p>
   </div>
 
@@ -63,7 +63,7 @@
   <div class="wrap"><table>
     <tr><th>#</th><th>Do this</th><th>Expect</th><th>Result</th><th>Notes</th></tr>
     <tr><td class="id">A1</td><td class="do">Switch the machine on and listen.</td>
-      <td>1 short beep (SD card) and 2 short (Wi-Fi). No long beeps. Heater starts warming.</td>
+      <td>1 short beep. No long beeps. Heater starts warming.</td>
       <td class="pf"><span class="box ticked"></span>done</td><td class="notes">Passed 2 Dec</td></tr>
     <tr><td class="id">A2</td><td class="do">Open <b>discreet.local</b> (or the IP) on your phone or PC.</td>
       <td>Dashboard loads. Temperature updates by itself.</td>
@@ -75,7 +75,7 @@
       <td>Settles at the brew temperature and holds steady.</td>
       <td class="pf"><span class="box ticked"></span>done</td><td class="notes">Passed 2 Dec</td></tr>
     <tr><td class="id">A5</td><td class="do">Turn on the Bluetooth scale (skip if you use the load cell).</td>
-      <td>3 short beeps when it connects. Weight shows on the dashboard.</td>
+      <td>1 short beep when it connects. Weight shows on the dashboard.</td>
       <td class="pf"><span class="box ticked"></span>done</td><td class="notes">Passed 2 Dec</td></tr>
     <tr><td class="id">A6</td><td class="do">Screen: open <b>Defaults</b> and read the small grey line at the bottom.</td>
       <td>It ends "Built: screen &hellip;, machine &hellip;" with today's dates (Dec 3). Write the machine build at the top of this sheet.</td>
@@ -211,7 +211,7 @@
   <div class="wrap"><table>
     <tr><th>#</th><th>Do this</th><th>Expect</th><th>Result</th><th>Notes</th></tr>
     <tr><td class="id">C1</td><td class="do">Press Steam.</td>
-      <td>Heats to the steam temperature. 4 short beeps when ready. No E6.</td>
+      <td>Heats to the steam temperature. 1 short beep when ready. No E6.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
     <tr><td class="id">C2</td><td class="do">While steaming, press brew temp + and &minus; a few times.</td>
       <td>Nothing changes: the target stays at the steam temperature.</td>
@@ -254,11 +254,11 @@
   <div class="wrap"><table>
     <tr><th>#</th><th>Do this</th><th>Expect</th><th>Result</th><th>Notes</th></tr>
     <tr><td class="id">E-1</td><td class="do">Bluetooth: switch the scale off while the machine is idle.</td>
-      <td>H1 <span class="s"></span> <span class="l"></span>, and a message on the screen. Switch it on again: 3 short beeps.</td>
+      <td>H1 <span class="s"></span> <span class="l"></span>, and a message on the screen. Switch it on again: 1 short beep.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
     <tr><td class="id">E-2</td><td class="do">Load cell: start a shot while pressing lightly on and off the cup, and keep doing it.
       <span class="why">New rule: no shot until the scale reads a steady zero.</span></td>
-      <td>About 3.5 s: error E10 (2 long, 10 short beeps, once), pump stays off. Pop-up "Problem with the scale" with OK and CONTINUE WITH SHOT. Brew page: SCALE PROBLEM.</td>
+      <td>About 3.5 s: error E10 (2 long beeps, once), pump stays off. Pop-up "Problem with the scale" with OK and CONTINUE WITH SHOT. Brew page: SCALE PROBLEM.</td>
       <td class="pf"><span class="box"></span>P <span class="box"></span>F</td><td class="notes"></td></tr>
     <tr><td class="id">E-3</td><td class="do">Repeat E-2, then turn the brew switch <b>off</b>.</td>
       <td>The pop-up closes by itself, beeps stop.</td>

@@ -59,7 +59,7 @@
     </div>
 
     <div class="sub small">The pressure is tested first, with cold water: 3 to 10 bar, one bar at a time. Then the
-      3-way valve, then the heater: 40, 60, 80 and 90 &deg;C. The heater part takes a while. Stay with the
+      3-way valve, then the heater: 40, 60, 80 and 90 &deg;C. The heater part takes a few minutes. Stay with the
       machine, and keep this page open. If anything looks,
       sounds or smells wrong, switch off at the wall.</div>
   </main>
@@ -74,6 +74,13 @@
       <button class="btn" id="relayNo" type="button">NOT FITTED: CONTINUE</button>
       <button class="btn plain" id="relayCancel" type="button">CANCEL</button>
     </div>
+  </div>
+
+  <!-- the pressure part is done: full screen, so it is not missed (Skorch, 2026-12-23). Goes away by itself. -->
+  <div class="flush hidden" id="switchOv">
+    <h1>TURN THE BREW SWITCH OFF</h1>
+    <p>The pressure test is done.<br>Next is the temperature test: 40, 60, 80 and 90 &deg;C.<br>It starts by itself when the brew switch goes off.<br>Stay with the machine.</p>
+    <button class="btn red" id="switchStop" type="button">STOP THE TEST</button>
   </div>
 
   <!-- the end -->

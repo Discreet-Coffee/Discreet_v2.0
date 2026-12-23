@@ -42,7 +42,8 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
 - **Safety**: heater locked off above 170 °C, heater-not-heating check, pump cut on
   overpressure, 90 second shot limit, heater and pump off during updates and if the firmware
   freezes, and the pump never starts by itself after a restart
-- **Beep codes** for errors, heads-ups and good news ([printable cheat sheet](docs/beep_cheat_sheet.html))
+- **Beeps you can't mix up:** 2 long, something is wrong; 2 short, look at the screen; 1 short, just so you
+  know. The touchscreen and the web page say what it is ([all the codes](docs/beep_cheat_sheet.html))
 - **Updates over Wi-Fi**, and a safe settings save that survives a power cut
 
 ---
@@ -79,8 +80,8 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
       ![esptool-js Console: Baudrate 115200, then Start](docs/images/flash_3_console_start.png)
 
       Click **Reset** (or press EN). It should show "Discreet V2, built ...". With no SD
-      card in yet it also shows "SD card initialization failed!" and beeps error E5
-      (2 long, 5 short): that's expected.
+      card in yet it also shows "SD card initialization failed!" and gives
+      2 long beeps (error E5): that's expected.
 
       ![Console output: the ESP32 start-up lines, then "Discreet V2, built ..." and "SD card initialization failed!"](docs/images/flash_4_console_output.png)
 2. **Prepare the SD card** (FAT32, 32 GB or smaller). Copy everything in
@@ -95,8 +96,8 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
    (password `discreetcoffee`). The touchscreen joins it by itself; set the machine's
    Wi-Fi on the screen under **Tuning, WI-FI, MACHINE WI-FI** and both move to your
    network. Or join Discreet Coffee on a phone, open `http://192.168.4.1` and use the
-   Config page. On your Wi-Fi a normal start sounds 2 short beeps (Wi-Fi), then 1 short
-   (SD card); open `http://discreet.local`, or the IP address shown on the serial
+   Config page. A normal start sounds 1 short beep. On your Wi-Fi,
+   open `http://discreet.local`, or the IP address shown on the serial
    monitor (115200 baud). If it can't join your Wi-Fi it starts Discreet Coffee and
    sounds heads-up H8, and keeps trying yours.
 

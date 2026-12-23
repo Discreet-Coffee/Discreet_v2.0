@@ -4,9 +4,8 @@
 //  The names and data structures that more than one module needs. Modules hand
 //  each other these structures instead of sharing global variables.
 //
-//  The numbers inside the code enums match the beep codes in the "Beep and
-//  Error Codes" document, so error E4 is FaultCode::kNoWifi = 4 and its beeps
-//  are two long then four short.
+//  The numbers inside the code enums are the codes people see: error E4 is
+//  FaultCode::kNoWifi = 4.
 // ============================================================================
 #pragma once
 
@@ -46,10 +45,10 @@ enum class ShotState : uint8_t {
 };
 
 // ---------------------------------------------------------------------------
-//  Codes announced by the beeper
-//  The number is also the count of short beeps. Zero means "none".
+//  Codes, shown on the touchscreen and the web page. Zero means "none".
+//  The beeper only says how serious it is (Beep, below).
 // ---------------------------------------------------------------------------
-enum class FaultCode : uint8_t {          // errors: two long beeps, then the number in short beeps
+enum class FaultCode : uint8_t {          // errors, shown as E1, E2...: two long beeps
   kNone             = 0,
   kNoPressure       = 1,   // E1
   kPressureSensor   = 2,   // E2
@@ -65,7 +64,7 @@ enum class FaultCode : uint8_t {          // errors: two long beeps, then the nu
 
 constexpr uint8_t kHighestFaultCode = 10;   // keep in step with the list above
 
-enum class HeadsUpCode : uint8_t {        // short beeps (the number), then one long beep
+enum class HeadsUpCode : uint8_t {        // heads-ups, shown as H1, H2...: two short beeps
   kNone                 = 0,
   kBluetoothScaleLost   = 1,   // H1
   kScaleFailedZeroCheck = 2,   // H2
@@ -78,7 +77,7 @@ enum class HeadsUpCode : uint8_t {        // short beeps (the number), then one 
   kBrewSwitchOnAtStart  = 9,   // H9 (V2.3.17): the pump waits until the brew switch has been off once (shot.h)
 };
 
-enum class GoodNews : uint8_t {           // short beeps only. Numbers chosen by Skorch (2026-12-02)
+enum class GoodNews : uint8_t {           // one short beep, or two when the pump waits for an answer. Numbers: Skorch (2026-12-02)
   kNone                   = 0,
   kSdCardFound            = 1,
   kWifiConnected          = 2,
@@ -90,9 +89,11 @@ enum class GoodNews : uint8_t {           // short beeps only. Numbers chosen by
 
 enum class BeepKind : uint8_t { kGoodNews, kHeadsUp, kError };
 
-struct BeepRequest {
-  BeepKind kind;
-  uint8_t  count;    // number of short beeps
+// What the beeper plays: how serious it is, and nothing more (Skorch, 2026-12-23). The most serious last.
+enum class Beep : uint8_t {
+  kInfo    = 0,   // 1 short: just so you know
+  kLook    = 1,   // 2 short: look at the screen, it needs you
+  kProblem = 2,   // 2 long:  something is wrong
 };
 
 // One entry in the alert history that the screen and web page read (/api/alerts).
@@ -103,9 +104,9 @@ struct AlertEvent {
   uint8_t  number;   // the code: E<number>, H<number> or good news <number>
 };
 
-inline BeepRequest beepFor(FaultCode c)   { return {BeepKind::kError,    static_cast<uint8_t>(c)}; }
-inline BeepRequest beepFor(HeadsUpCode c) { return {BeepKind::kHeadsUp,  static_cast<uint8_t>(c)}; }
-inline BeepRequest beepFor(GoodNews c)    { return {BeepKind::kGoodNews, static_cast<uint8_t>(c)}; }
+inline Beep beepFor(FaultCode)   { return Beep::kProblem; }
+inline Beep beepFor(HeadsUpCode) { return Beep::kLook; }
+inline Beep beepFor(GoodNews c)  { return c == GoodNews::kMaintenanceAsk || c == GoodNews::kTankAsk ? Beep::kLook : Beep::kInfo; }
 
 // ---------------------------------------------------------------------------
 //  Settings

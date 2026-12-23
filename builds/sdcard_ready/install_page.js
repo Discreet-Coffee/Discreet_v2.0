@@ -78,6 +78,7 @@
       (PUMP.includes(j.phase) ? '   ' + j.pressureBar.toFixed(1) + ' bar   pump ' + j.pumpPower : '');
     $('start').classList.toggle('dimmed', j.running);
     show('steps', !j.running || j.phase === 'armed');
+    show('switchOv', j.phase === 'switchOff');
     if (j.phase === 'passed' && !endShown) {
       endShown = true;
       $('passTitle').textContent = j.warning ? 'FINISHED, WITH ONE THING TO CHECK' : 'ALL TESTS PASSED';
@@ -110,6 +111,7 @@
 
   $('start').addEventListener('click', () => { if (last && last.running) return; if (last && !last.valveRelay) show('relayOv', true); else begin(); });
   $('stop').addEventListener('click', () => act('stop'));
+  $('switchStop').addEventListener('click', () => act('stop'));
   $('relayOn').addEventListener('click', async () => {
     try { await api.command('valveRelayOn'); } catch (e) { show('relayOv', false); note(e.message); return; }
     begin();

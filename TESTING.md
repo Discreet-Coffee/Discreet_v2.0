@@ -35,6 +35,9 @@ Built with ESP32 core 2.0.17 and the prototype's libraries. V2.1.2: flash 1,208,
 
 | Test | Date | Result | Notes |
 | --- | --- | --- | --- |
+| **New install test, the whole of it (V2.4.0)** | 2026-12-23 | **Pass** | Real machine, relay on, from the touchscreen. 3 to 10 bar in 24 s at power 150, highest 10.24, one valve click, 0.00 bar left, no restart. Heater 31 to 90 C in 310 s: 40 C 14 s (8.0 over), 60 C 19 s (6.5), 80 C 221 s (6.5, then swinging 78 to 86), 90 C 56 s (7.7). Lowest free memory 25.6 KB |
+| V1.5.0 on the real screen | 2026-12-23 | Pass | Every page, the profile editor and the keyboard, no freeze. V1.4.16 froze minutes before, on the same steps |
+| V2.4.0 by USB after a full wipe | 2026-12-23 | Pass | Verified, clean start with nothing connected and no "load cell found" (S10), new SD card files, 30 C in Maintenance, 19 web files the right size |
 | Bare board start-up (no SD, no sensors) | 2026-12-01 | Pass | Ran 45 s, no restarts. E4, E5, E3 raised as expected |
 | Two shots on the machine | 2026-12-02 | Pass | Reported by Skorch |
 | A1 to A5 Start-up, web page, touchscreen, holding temperature, Bluetooth scale | 2026-12-02 | Pass | |
@@ -58,7 +61,7 @@ Built with ESP32 core 2.0.17 and the prototype's libraries. V2.1.2: flash 1,208,
 
 ## Not verified, and where to look first
 
-- **The new install test (V2.3.13) has never run on a real machine.** The pressure steps are close to logged OPV tests (150 power, 0 to 10 bar in about 10 s; pump off, about 0.5 bar lost in 10 s). The heater steps are not based on any log: watch how far it goes past 40 and 60 C and how long it takes to settle, then set `kInstallMaxOverC` and `kInstallTempMs` from `/installtest_temperature.csv`.
+- **The new install test** has passed once, on Skorch's machine (2026-12-23), before its heater rule changed. Other boilers may go further over than his 8 C.
 - **The question in Maintenance (V2.3.13)** has only been tested on the PC.
 - **Compiling for the board.** The Bluetooth (NimBLE), update (ArduinoOTA), web server upload and streaming, mDNS and HX711 code was checked only against stand-ins. Expect to fix small compile differences.
 - **Memory.** Task stack sizes are unchanged from the prototype. Since V2.1.1 the status reports the free heap, the lowest it has been, and the spare stack of the main loop and both tasks (shown at the bottom of Defaults and Tuning). First reading, idle with no Bluetooth scale: 71 KB free, lowest 42 KB; spare stack loop 4.8 KB, scale 5.0 KB, load cell 3.2 KB. Still to read after real shots with the Bluetooth scale connected.

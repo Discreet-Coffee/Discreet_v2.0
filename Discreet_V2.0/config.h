@@ -180,7 +180,7 @@ constexpr float    kCalibrationMaxSpreadG = 1.0f;   // readings must agree to wi
 constexpr uint32_t kCalibrationTimeoutMs  = 5000;
 
 // ---------------------------------------------------------------------------
-//  10. Faults and heads-ups (thresholds for the codes in the beep document)
+//  10. Faults and heads-ups (thresholds)
 // ---------------------------------------------------------------------------
 // E1 no pressure: pump at or above this power, for this long, with pressure
 // under the limit. The limit is kNoPressureBelowBar, or kNoPressureTargetFraction
@@ -217,11 +217,8 @@ constexpr float    kHeaterMinRiseC        = 5.0f;
 // ---------------------------------------------------------------------------
 constexpr uint32_t kBeepShortMs           = 150;
 constexpr uint32_t kBeepLongMs            = 700;
-constexpr uint32_t kBeepGapMs             = 200;    // between short beeps
-constexpr uint32_t kBeepHeadsUpPauseMs    = 400;    // before the long beep of a heads-up
-constexpr uint32_t kBeepErrorLongGapMs    = 250;    // between the two long beeps of an error
-constexpr uint32_t kBeepErrorPauseMs      = 800;    // before the short beeps of an error
-constexpr uint8_t  kBeepQueueLength       = 4;
+constexpr uint32_t kBeepGapMs             = 200;    // between the two beeps of a pair
+constexpr uint32_t kBeepQuietMs           = 800;    // between one signal and the next
 
 // Alerts for the screen and web page (/api/alerts): how many recent events are kept.
 constexpr uint8_t  kAlertHistoryLength    = 8;      // NEW (2026-12-02)
@@ -374,13 +371,14 @@ constexpr double   kInstallEmptyBar       = 1.0;     // counts as empty
 // The heater
 constexpr float    kInstallTempsC[]       = {40, 60, 80, 90};
 constexpr uint8_t  kInstallTempCount      = sizeof(kInstallTempsC) / sizeof(kInstallTempsC[0]);
-constexpr uint8_t  kInstallStrictFrom     = 2;       // from this step (80) it must settle. Below, a boiler takes too long to
-                                                      // cool back after a small overshoot, so peaking and falling is enough
-constexpr float    kInstallBandC          = 2.0f;    // settled: within this...
-constexpr uint32_t kInstallSettleMs       = 30000;   // ...for this long
-constexpr float    kInstallMaxOverC       = 10.0f;   // the most overshoot the lower steps may have. TUNE
+// A step passes once the boiler got there, peaked, and is coming back down with the heater off: it switches on AND off
+// (Skorch, 2026-12-23). A steady temperature is not waited for: that takes a 10 minute warm-up.
+constexpr float    kInstallFallC          = 0.5f;    // coming down: this much under the peak (two steps of the sensor)
+constexpr float    kInstallMaxOverC       = 15.0f;   // the highest peak, over the target. Skorch's boiler: 8 at 40 C. TUNE
+constexpr float    kInstallBandC          = 2.0f;    // a calm boiler hardly peaks: staying within this...
+constexpr uint32_t kInstallSettleMs       = 30000;   // ...for this long passes too
 constexpr float    kInstallRunawayC       = 20.0f;   // this far past the target: stop at once
-constexpr uint32_t kInstallTempMs         = 900000;  // 15 min for one step, then it cannot hold it. TUNE
+constexpr uint32_t kInstallTempMs         = 900000;  // 15 min for one step, then it cannot do it. TUNE
 constexpr uint32_t kInstallUnwatchedMs    = 300000;  // no page or screen asking for 5 min while heating: stop
 constexpr uint32_t kInstallBarRowMs       = 250;     // the graph: pressure 4 times a second,
 constexpr uint32_t kInstallTempRowMs      = 10000;   // temperature every 10 s

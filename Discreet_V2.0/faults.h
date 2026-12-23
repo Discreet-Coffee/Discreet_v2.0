@@ -4,14 +4,14 @@
 //  Every module that can detect a problem reports it here, so the rules for
 //  beeping and clearing live in one place.
 //
-//  Errors (FaultCode, two long beeps then N short):
+//  Errors (FaultCode, two long beeps):
 //    - Beep once when raised (no repeats since 2026-12-03; the screen keeps showing
 //      them while they are active). Before that they repeated every 10 s, except the one-off
 //      start-up and update errors (E4 no Wi-Fi, E5 no SD card, E9 update failed),
 //      which sound once.
 //    - E6 (over-temperature) and E7 (heater not heating) are LATCHED. Once
 //      raised they cannot be cleared until the machine is turned off and on.
-//  Heads-ups and good news sound once each.
+//  Heads-ups (two short) and good news (one short) sound once each. The code is on the screens, not in the beeps.
 //
 //  The same events are also kept as a short history for the screen and the web
 //  page (/api/alerts): every new error, heads-up and good news gets an id that

@@ -44,8 +44,8 @@ body:
   - type: input
     id: beeps
     attributes:
-      label: Beep code or error shown
-      description: For example "2 long, 3 short" or E3. Leave empty if none.
+      label: Error or message shown
+      description: The code on the touchscreen or web page, for example E3 or H1. Leave empty if none.
   - type: dropdown
     id: scale
     attributes:

@@ -11,7 +11,7 @@ It runs on an **ESP32 DevKit (ESP-WROOM-32)** and does:
 - A pressure-profiled pump (mains dimmer, pressure sensor 0 to 3.3 V)
 - A weight stop using a Bluetooth scale or an HX711 load cell, with a relay that releases pressure
 - A web interface served from an SD card, and updates over Wi-Fi
-- Beep codes for errors
+- Beeps that say how serious it is, with the code on the screens
 
 It is a **mains-powered appliance** (heater, pump, solenoid). Safety behaviour matters more than features.
 
@@ -87,6 +87,8 @@ track a bug down.
 
 ## Error code reference
 
-Errors: two long beeps, then N short. E1 no pressure, E2 about 12 bar from the start of a shot: a blind basket left in, the solenoid or the sensor (later in a shot it is not an error, Skorch 2026-12-23), E3 no temperature reading, E4 no Wi-Fi (unused since V2.2.0: own network and H8 instead), E5 no SD card, E6 over-temperature, E7 heater not heating, E8 maximum shot time, E9 update failed, E10 problem with the scale (pump waits; the screen offers Continue). Errors beep once (since 2026-12-03).
-Heads-ups: N short, then one long. H1 Bluetooth scale lost, H2 scale failed the zero check (unused since 2026-12-03), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (V2.1.2, `memory_watch`: once per power-on when the lowest free memory is under 20 KB or any task has under 0.5 KB spare stack; the machine carries on), H8 running its own Wi-Fi "Discreet Coffee" (V2.2.0: couldn't join your Wi-Fi at start-up or lost it for 10 s; no beep when no Wi-Fi is set at all), H9 brew switch on at start-up (V2.3.17: the pump waits until it has been off once).
-Good news: short beeps only. 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready, 5 Maintenance: the pump is waiting for an answer (V2.3.13), 6 the water may be low: the pump is waiting (V2.4.0).
+The beep only says how serious it is (Skorch, 2026-12-23, `Beep` in types.h): 2 long = an error, 2 short = look at the screen (heads-ups, and whenever the pump waits for an answer), 1 short = just so you know. The code and what to do are on the screens.
+
+Errors: two long beeps. E1 no pressure, E2 about 12 bar from the start of a shot: a blind basket left in, the solenoid or the sensor (later in a shot it is not an error, Skorch 2026-12-23), E3 no temperature reading, E4 no Wi-Fi (unused since V2.2.0: own network and H8 instead), E5 no SD card, E6 over-temperature, E7 heater not heating, E8 maximum shot time, E9 update failed, E10 problem with the scale (pump waits; the screen offers Continue). Errors beep once (since 2026-12-03).
+Heads-ups: two short. H1 Bluetooth scale lost, H2 scale failed the zero check (unused since 2026-12-03), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (V2.1.2, `memory_watch`: once per power-on when the lowest free memory is under 20 KB or any task has under 0.5 KB spare stack; the machine carries on), H8 running its own Wi-Fi "Discreet Coffee" (V2.2.0: couldn't join your Wi-Fi at start-up or lost it for 10 s; no beep when no Wi-Fi is set at all), H9 brew switch on at start-up (V2.3.17: the pump waits until it has been off once).
+Good news: one short, but two for 5 and 6. 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready, 5 Maintenance: the pump is waiting for an answer (V2.3.13), 6 the water may be low: the pump is waiting (V2.4.0).

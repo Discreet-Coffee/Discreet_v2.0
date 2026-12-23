@@ -7,10 +7,9 @@
 - **Being released: machine V2.4.0 and screen V1.5.0** (Skorch, 2026-12-22: "it is close enough, release it"). Both are built
   and pass the tests on the PC. Before they go public they must be flashed to his machine and screen and seen to start,
   because this exact firmware has never run. What is left is in TODO.md item 42.
-- **On Skorch's machine:** machine V2.3.16 and screen V1.4.16 (branch `dev`, tags v2.3.16 and v1.4.16).
-  Everything on the bench checklist had been run on V2.3.12 (Skorch, 2026-12-21). The new install test's first run
-  (2026-12-22) tested the pressures, then the machine browned out, most likely on the valve click (TODO.md item 40).
-  **Not yet run on the machine:** the rest of that test.
+- **On Skorch's machine:** V2.4.0 since 2026-12-23, by USB after a full wipe, and screen V1.5.0 (branch `dev`, not tagged until the
+  release). The whole new install test passed that evening, with the relay on, one valve click and no restart. Then changed and
+  flashed again: the three beeps, how the heater part passes, and the full-screen brew switch message. **Still to run:** TODO.md, top.
 - **Public release (branch `main`):** machine V2.2.1, screen V1.3.3.
 - **Next:** the clean install on his machine and screen, then the release (item 42). After it, small releases as V2.4.x, and the
   rest of the review of 2026-12-22 with him one point at a time (item 41).
@@ -50,7 +49,7 @@ DECISIONS.md, 7 and 8 TESTING.md, and 10 TODO.md. Nothing was dropped.
 | --- | --- | --- |
 | Constants | `pins.h`, `config.h`, `settings_table.h`, `types.h` | Every pin, timing, threshold, limit and default. Shared names and data structures |
 | Storage | `storage`, `settings` | The SD card, safe saving, recovery, and the saved settings |
-| Alerts | `buzzer`, `faults` | The three beep families and the error list |
+| Alerts | `buzzer`, `faults` | The three beeps and the error list |
 | The machine | `temperature`, `pressure`, `pump`, `valve` | Heater and PID, pressure sensor, pump dimmer, release valve relay |
 | Weighing | `load_cell`, `ble_scale`, `scale` | The two scales, and the rules for trusting them |
 | Predicted weight | `predict`; `flow_lab` | The weight in the cup worked out from the pump (2026-12-11). Its calibration: the pump test, learning (every shot logged, the numbers refitted after each cup weight) and `/predict.json` |
@@ -69,7 +68,9 @@ DECISIONS.md, 7 and 8 TESTING.md, and 10 TODO.md. Nothing was dropped.
 4. Copy the contents of `sdcard/` to the card, **keeping your own** `chart.js`, `gauge.min.js`, `wall.png`. Delete any old `Theme-*.css`, `themes.html` and `themes_page.js` (themes were removed in V2.3.0). Your old `config.json` is read as it is (old key names accepted) and is rewritten with the new names on the first save.
 5. Version 1 web pages and the version 1 touchscreen firmware do not work with V2: the old addresses were removed on 2026-12-02. Use the pages in `sdcard/` and the updated touchscreen.
 
-## Error codes (all errors are 2 long beeps, then N short)
+## Error codes
+
+Since 2026-12-23 a beep only says how serious it is: 2 long = an error, 2 short = look at the screen (heads-ups, and whenever the pump waits for an answer), 1 short = just so you know. The screens show the code.
 
 | Code | Name | Machine does | Clears |
 | --- | --- | --- | --- |
@@ -86,7 +87,7 @@ DECISIONS.md, 7 and 8 TESTING.md, and 10 TODO.md. Nothing was dropped.
 
 Since 2026-12-03 every error beeps once when raised (no 10 s repeats).
 
-**Heads-ups** (N short, then one long): H1 Bluetooth scale lost, H2 scale failed the zero check (not used since 2026-12-03, replaced by E10), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (since V2.1.2: the machine carries on; send the developer a screenshot of the Defaults page footer), H8 running its own Wi-Fi (since V2.2.0: it could not join your Wi-Fi, or lost it, so it started "Discreet Coffee"; everything still works), H9 brew switch was on at start-up (since V2.3.17: the pump waits until it has been turned off once). **Good news** (short only): 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready (numbers changed by Skorch 2026-12-02).
+**Heads-ups** (2 short): H1 Bluetooth scale lost, H2 scale failed the zero check (not used since 2026-12-03, replaced by E10), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (since V2.1.2: the machine carries on; send the developer a screenshot of the Defaults page footer), H8 running its own Wi-Fi (since V2.2.0: it could not join your Wi-Fi, or lost it, so it started "Discreet Coffee"; everything still works), H9 brew switch was on at start-up (since V2.3.17: the pump waits until it has been turned off once). **Good news** (1 short; 2 when the pump waits: 5 Maintenance, 6 low water): 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready (numbers changed by Skorch 2026-12-02).
 
 ## Interfaces
 

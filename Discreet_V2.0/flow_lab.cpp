@@ -798,7 +798,7 @@ void update(uint32_t nowMs) {
     s_armed = false;
     s_forgotten = true;
     say(config::kTestForgotten);
-    buzzer::play({BeepKind::kGoodNews, 2});
+    buzzer::play(Beep::kLook);
   }
 
   if (s_finishing) {                                // brew switch off: the last drips, then the file
