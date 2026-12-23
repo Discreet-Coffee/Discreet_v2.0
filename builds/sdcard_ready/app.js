@@ -399,7 +399,7 @@ const discreet = (() => {
     setText($('pressVal'), d.pressure.toFixed(1));
 
     if (d.scaleOn && d.weightOn) {
-      setText($('weightVal'), d.weight.toFixed(1) + ' g');
+      setText($('weightVal'), (Math.abs(d.weight) < 0.05 ? 0 : d.weight).toFixed(1) + ' g');      // (never "-0.0 g")
       const done = d.targetWeight > 0 && d.weight >= d.targetWeight - d.weightOffset;
       setRing(weightRing, dispW / Math.max(1, d.targetWeight), done ? 'green' : 'blue');
     } else {
