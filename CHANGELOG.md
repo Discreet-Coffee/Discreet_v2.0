@@ -27,8 +27,13 @@ need each other are named in both.
   - commands sent by other websites are refused. A page open in a browser at home could turn steam on, change settings or upload files. The machine compares the browser's Origin header with its own address and answers 403. Its own pages, the touchscreen, curl and scripts are not affected; a builder's own web page on another address would be;
   - a failed upload says so and never leaves half a file: it arrives as `/upload.tmp` and takes its own name only once all of it is on the card.
 - **New:** the new install test (pressure, valve, heater), Maintenance built in (30 C, where new machines start), the OPV check, predicted weight with learning (off until switched on), a switch that turns all weighing off, three starter profiles, "last restart" on the web page.
+- **New: the water tank** (Skorch, 2026-12-23). There is no sensor: the machine counts the water the pump moves since the last TANK REFILLED (a button on the Brew page, with a full-screen question first), in shots, flushes and tests, and keeps the count on the card. It counts a little high under pressure, on purpose: the first warning comes early rather than after the tank is dry, and one answer puts it right.
+  - With under 0.3 l left (about 3 shots, each with a flush; a quarter of a small tank), the next shot waits and asks for the tank to be checked: CONTINUE WITH SHOT or CANCEL SHOT. Six short beeps. Turning the brew switch off and on again within 10 s also carries on, so a machine with no touchscreen is never stuck. A flush never asks.
+  - Below that it can be taught: if no water was added since TANK REFILLED, tap what is really left (1/3, 1/2, 2/3). That sets the level and how fast this machine empties its tank (kept until a new pump test, which changes the count). The same is under Tuning, Advanced, with EMPTY for a tank that ran dry with no warning.
+  - CONFIGURE TANK SIZE is there too, in the OPV tile: 2.1 l to start with (Gaggia Classic Evo Pro). 0 = plumbed in, never asks. Not in PID only: the machine does not run the pump then.
+  - New: `tank.h`, the setting `tankLitres`, `/tank.json` on the card, `POST /api/tank`, "tank" in `/api/status`.
 - **Changed:** Defaults is now Tuning, with PID and Advanced pages. Themes are gone (light and dark stay).
-- **More room for the program:** 1.9 MB of the chip instead of 1.25, taken from a file area that was never used (the files are on the SD card). The program was at 97%, now 64%. Skorch, 2026-12-22.
+- **More room for the program:** 1.9 MB of the chip instead of 1.25, taken from a file area that was never used (the files are on the SD card). The program was at 97%, now 65%. Skorch, 2026-12-22.
   - Only a USB flash can change a chip's layout, so it comes with the full flash file ("Minimal SPIFFS (1.9MB APP with OTA)").
   - A machine updated over Wi-Fi keeps the old layout and works the same, until a later version is bigger than 1.25 MB.
 - **Better starting numbers for predicted weight:** 17.9 g held back plus 1.86 g for every second above 7 bar (were 14.6 and 2.05), fitted to 13 logged shots, the last two pulled for this on 2026-12-23. Over those shots the typical miss goes from 3.0 g to 2.3 g, the worst from 7.9 g to 5.2 g. Each shot predicted from the other twelve: 2.8 g typical, 9 of 13 within 3 g. A machine with its own `/predict.json` keeps its own numbers.
@@ -40,7 +45,7 @@ need each other are named in both.
 - **BACK TO THE BUILT-IN NUMBERS starts again.** The old shots stayed in the list, so the next shot brought the old numbers back.
   They are now forgotten (the files stay on the card) and the 5 learning shots start over. **The same after SAVE PUMP TEST:** the
   shots so far were counted with the old pump numbers. The web page asks first.
-- **The newest 10 shots make the numbers,** not all 30 in the list, so new beans or a new grind soon count.
+- **Every shot that counts makes the numbers, up to the newest 20** (Skorch). The list still shows 30. The pages now say that up to about 5 g either way is normal, that there is no need to learn again for every bag of beans, and to check with scales every few weeks.
 - **The brew switch on again within 3 s of a shot** wiped that shot's water before it was logged. Kept now.
 - An answer over 30 g from the prediction is still refused, but the message now says where to type it in if it is right.
 - The learning sum itself is unchanged: tried on every combination of the 13 real shots, the only other one that also suited a
@@ -50,9 +55,9 @@ need each other are named in both.
   - update the touchscreen (V1.5.0) and the web files on the SD card at the same time. Do not copy config.json over your own.
 - Otherwise the code is V2.3.17 (below) with the new version number and two small fixes: on a computer the web page's "Last restart" was cut off (it is now on the first of the two lines at the bottom of Tuning), and H7 names the Tuning page, not Defaults. V2.3.17 was never flashed on its own.
 - Skorch, 2026-12-22: "it is close enough, release it". Improvements follow as V2.4.x.
-- Tested: 28/28 suites, shot_vs_prototype 0 differences. New checks for the learning, the uploads and other websites, which fail without the fixes. ESP32 build 1,274,653 bytes (64% of the new layout). In the full flash file only the partition table differs from V2.2.1's start-up section.
-- **Not tested on a real machine:** the learning, upload and other-website fixes, the heater part of the new install test, a real flush since the V2.3.15 fix, a restart with the brew switch on (H9), the version 2 circuit board, 60 Hz mains.
-- Web files changed since V2.3.16: `app.js`, `upload_page.js`, `calibrate.html`, `calibrate_page.js`. Since V2.2.1: nearly all of them.
+- Tested: 30/30 suites (new: the tank, and a start-up with it nearly empty), shot_vs_prototype 0 differences. New checks for the learning, the uploads and other websites, which fail without the fixes. ESP32 build 1,280,385 bytes (65% of the new layout). In the full flash file only the partition table differs from V2.2.1's start-up section.
+- **Not tested on a real machine:** the water tank, the learning, upload and other-website fixes, the heater part of the new install test, a real flush since the V2.3.15 fix, a restart with the brew switch on (H9), the version 2 circuit board, 60 Hz mains.
+- Web files changed since V2.3.16: `index.html`, `app.js`, `api.js`, `app.css`, `upload_page.js`, `calibrate.html`, `calibrate_page.js`. Since V2.2.1: nearly all of them.
 
 ## V2.3.17 (2026-12-22) - never flashed on its own, went out in V2.4.0
 

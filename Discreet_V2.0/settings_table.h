@@ -52,6 +52,7 @@ enum class Id : uint8_t {
   kLogShots,
   kPredictLearned,
   kValveRelay,
+  kTankLitres,
   kCount
 };
 
@@ -84,6 +85,7 @@ constexpr Spec kSpecs[] = {
     /* kLogShots       */ {"logShots",       nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-21: log every shot for calibration (stays on: Skorch)
     /* kPredictLearned */ {"predictLearned", nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-21: the first 5 learning shots are done (Skorch): learning may be switched off
     /* kValveRelay     */ {"valveRelay",     nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW V2.4.0: the 3-way valve relay is fitted (off: Skorch, version 1 boards have none)
+    /* kTankLitres     */ {"tankLitres",     nullptr,          2.1f,     0.0f,    20.0f, true,  "l"},  // NEW V2.4.0 (2026-12-23): the water tank (2.1: Gaggia Classic Evo Pro; 0 = not watched)
 };
 
 constexpr uint8_t kSpecCount = static_cast<uint8_t>(Id::kCount);

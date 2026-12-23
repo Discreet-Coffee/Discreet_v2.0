@@ -281,7 +281,7 @@ constexpr const char* kShotsBackupPath    = "/shots.bak";
 constexpr uint8_t  kPredictFitMinShots    = 1;       // learning refits from the first shot with a cup weight (2026-12-21)
 constexpr uint8_t  kPredictSlopeMinShots  = 4;       // the loss per second is fitted only from this many (fewer: the fixed amount only)
 constexpr uint8_t  kPredictLearnShots     = 5;       // first learning: shots with a cup weight before it may be switched off (Skorch)
-constexpr uint8_t  kPredictLearnFrom      = 10;      // ...from the newest this many, so new beans or a new grind soon count (30 are listed; 2026-12-23)
+constexpr uint8_t  kPredictLearnFrom      = 20;      // ...from every shot listed that counts, up to the newest this many (Skorch, 2026-12-23)
 constexpr uint32_t kPredictAskMinPumpMs   = 5000;    // a shot this short is not logged or asked about (a flush by hand, a mistake)
 constexpr float    kPredictMinCupG        = 5.0f;    // a scale that saw less than this in the cup: a backflush, not a shot to learn from (2026-12-23)
 constexpr uint32_t kPredictReadingMs      = 100;     // the weight stop looks at the prediction this often
@@ -416,6 +416,21 @@ constexpr const char* kConfigTempPath     = "/config.tmp";
 constexpr const char* kConfigBackupPath   = "/config.bak";
 constexpr const char* kIndexPath          = "/index.html";
 constexpr uint16_t kConfigJsonBytes       = 768;    // memory reserved for reading and writing the settings file
+
+// ---------------------------------------------------------------------------
+//  15. The water tank (tank.h). NEW (2026-12-23, Skorch)
+//  No sensor: the water the pump moves is counted from the last "tank refilled".
+//  The tank's size is a setting (settings_table.h tankLitres).
+// ---------------------------------------------------------------------------
+constexpr const char* kTankFile           = "/tank.json";
+constexpr const char* kTankTempPath       = "/tank.tmp";
+constexpr const char* kTankBackupPath     = "/tank.bak";
+constexpr float    kTankWarnG             = 300.0f;  // TUNE. A shot with less than this left asks first: about 3 shots, each with a flush...
+constexpr float    kTankWarnPart          = 0.25f;   // ...or less than this part of a small tank
+constexpr float    kTankLearnPart         = 0.25f;   // "how much is really left" teaches the rate only once this part of the tank has gone
+constexpr float    kTankMinRate           = 0.5f;    // the limits of that rate (real water / water counted)
+constexpr float    kTankMaxRate           = 2.0f;
+constexpr uint32_t kTankAgainMs           = 10000;   // brew switch off and on again within this: start without asking (no touchscreen needed)
 
 // ---------------------------------------------------------------------------
 //  Sanity checks, caught when the code is compiled

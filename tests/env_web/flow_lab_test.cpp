@@ -306,17 +306,14 @@ int main() {
     { auto d = status(server); CHECK(whole > 10 && fabs((float)d["log"]["shots"][1]["pumpedG"] - whole) < 1.0f && (float)d["log"]["shots"][1]["highS"] > 15,
           "the brew switch on again within 3 s: the first shot keeps its own water"); }
 
-    printf("New beans: the newest 10 shots count (2026-12-23):\n");
+    printf("Every shot that counts, up to the newest 20 (Skorch, 2026-12-23):\n");
     post("{\"action\":\"clear\"}"); shot::clearTuneAsk();
     const long lengths[] = {14000, 26000, 18000, 30000, 22000};
-    for (int i = 0; i < 12; i++) { run(lengths[i % 5], true); run(3500, false); teach(i, 5.0f, 0.5f); }
-    CHECK(fabs(predict::calibration().retainG - 5.0f) < 0.3f, "12 shots of one coffee: 5 g held back");
-    for (int i = 12; i < 17; i++) { run(lengths[i % 5], true); run(3500, false); teach(i, 9.0f, 0.5f); }
-    const float half = predict::calibration().retainG + predict::calibration().highLossGPerS * 20.0f;       // held back in a shot with 20 s above 7 bar
-    CHECK(half > 16.0f, "5 shots of another that holds 4 g more: at least a quarter of the way");
-    for (int i = 17; i < 22; i++) { run(lengths[i % 5], true); run(3500, false); teach(i, 9.0f, 0.5f); }
-    CHECK(fabs(predict::calibration().retainG - 9.0f) < 0.3f && fabs(predict::calibration().highLossGPerS - 0.5f) < 0.03f, "after 10: all the way (all 30 are still listed)");
-    CHECK(count() == 22 && learnt() == 10, "22 in the list, the newest 10 in the numbers");
+    auto pull = [&](int shots, float retain) { for (int i = 0; i < shots; i++) { run(lengths[i % 5], true); run(3500, false); teach(count() - 1, retain, 0.5f); } };
+    pull(5, 5.0f); CHECK(fabs(predict::calibration().retainG - 5.0f) < 0.3f && learnt() == 5, "5 shots of one coffee: 5 g held back");
+    pull(5, 9.0f); CHECK(fabs(predict::calibration().retainG - 7.0f) < 0.6f && learnt() == 10, "5 of another that holds 4 g more: all 10 count, so half way");
+    pull(15, 9.0f); CHECK(fabs(predict::calibration().retainG - 9.0f) < 0.3f && fabs(predict::calibration().highLossGPerS - 0.5f) < 0.03f, "after 20 of those: all the way, the first coffee is out");
+    CHECK(count() == 25 && learnt() == 20, "25 in the list, the newest 20 in the numbers");
 
     printf("Starting again, and a new pump test, start the learning again (2026-12-23):\n");
     settings::fakeActive().predictOn = true; settings::fakeActive().predictLearned = true; settings::fakeActive().logShots = false;

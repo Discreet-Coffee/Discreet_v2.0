@@ -61,7 +61,10 @@
           <canvas class="chart" id="chart"></canvas>
         </div>
         <div class="card wide stack b-btns">
-          <button class="btn blue big-btn" id="btnProfiles" data-go="profiles" type="button">PROFILES</button>
+          <div class="btns2 prof-row" id="profRow">
+            <button class="btn blue big-btn" id="btnProfiles" data-go="profiles" type="button">PROFILES</button>
+            <button class="btn big-btn" id="btnTank" type="button">TANK REFILLED</button>
+          </div>
           <div class="btns2">
             <button class="btn green" id="btnBrew" data-command="steamOff" type="button">BREW</button>
             <button class="btn" id="btnSteam" data-command="steamOn" type="button">STEAM</button>
@@ -202,8 +205,10 @@
         <li>It needs the pressure release valve (version 2 board).</li>
         <li><b>Learning</b> comes on with it. While learning, predicted weight does not stop the shot:
           stop it with the brew switch, then weigh what is in the cup and enter it.</li>
-        <li>After 5 shots you can switch learning off, and predicted weight stops your shots. Aim for
-          within 3 g first.</li>
+        <li>After 5 shots you can switch learning off, and predicted weight stops your shots. Up to
+          about 5 g either way is normal.</li>
+        <li>Check it with scales every few weeks. If it is way off, switch learning on and weigh your
+          shots until it is back in line.</li>
         <li>Got a Bluetooth scale or the load cell? It weighs each shot for you.</li>
         <li>Tap <b>SAVE</b> to keep it.</li>
       </ol>
@@ -250,6 +255,63 @@
       <div class="sub">Making coffee? Cancel, turn the brew switch off, and choose another profile.</div>
       <button class="btn red big-btn" id="maintCancel" type="button">CANCEL SHOT</button>
       <button class="btn" id="maintGo" type="button">CONTINUE ANYWAY</button>
+    </div>
+  </div>
+
+  <!-- the water tank (Skorch, V2.4.0): by the count there is little left, so the pump waits. The lower half
+       is for teaching the count, only if no water was added since the last TANK REFILLED -->
+  <div class="overlay hidden" id="tankOv">
+    <div class="sheet stack">
+      <div class="ctitle" style="color:var(--amber)">CHECK THE WATER TANK</div>
+      <div>By the machine's count the water is low, so the pump is waiting. Please check the tank before the shot.</div>
+      <div class="sub">Filled it and not told the machine? Then the count is wrong: continue, and tap TANK REFILLED afterwards.</div>
+      <button class="btn green big-btn" id="tankGo" type="button">CONTINUE WITH SHOT</button>
+      <button class="btn red" id="tankCancel" type="button">CANCEL SHOT</button>
+      <div class="ctitle tank-tune">TUNING</div>
+      <div class="sub">Only if you have <b>added no water</b> since you last tapped TANK REFILLED: how much is really left?
+        It learns how fast your tank empties, and starts the shot.</div>
+      <div class="btns3">
+        <button class="btn" data-left="0.3333" type="button">1/3</button>
+        <button class="btn" data-left="0.5" type="button">1/2</button>
+        <button class="btn" data-left="0.6667" type="button">2/3</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TANK REFILLED: a full-screen question first, so a slip of the finger can't reset the count -->
+  <div class="flush hidden" id="refillOv">
+    <h1>TANK REFILLED?</h1>
+    <p>Only confirm if you have just filled the tank to its MAX line.<br>The machine counts the water from there.</p>
+    <div class="sub" id="refillNow"></div>
+    <button class="btn green" id="refillYes" type="button">YES, THE TANK IS FULL</button>
+    <button class="btn" id="refillNo" type="button">CANCEL</button>
+  </div>
+
+  <!-- its size, and the same tuning at any time (Tuning, Advanced) -->
+  <div class="overlay hidden" id="sizeOv">
+    <div class="sheet stack">
+      <div class="ctitle">WATER TANK SIZE</div>
+      <div class="sub center" id="sizeNow"></div>
+      <div class="tune-row">
+        <button class="btn" id="sizeMinus" type="button">&minus;</button>
+        <input id="sizeL" type="number" step="0.1" min="0" max="20" inputmode="decimal" aria-label="Tank size in litres">
+        <span class="sub">litres</span>
+        <button class="btn" id="sizePlus" type="button">+</button>
+      </div>
+      <div class="sub small">The standard Gaggia Classic Evo Pro tank holds 2.1 litres. Plumbed in? Set it to 0, and the machine stops watching the water.</div>
+      <button class="btn green big-btn" id="sizeSave" type="button">SAVE</button>
+      <div id="sizeTune" class="stack">
+        <div class="ctitle tank-tune">TUNING</div>
+        <div class="sub small">Did it warn too early, or run dry with no warning? If you have <b>added no water</b> since you last tapped
+          TANK REFILLED, tap how much is really left. It learns how fast your tank empties.</div>
+        <div class="btns4 even">
+          <button class="btn" data-left="0" type="button">EMPTY</button>
+          <button class="btn" data-left="0.3333" type="button">1/3</button>
+          <button class="btn" data-left="0.5" type="button">1/2</button>
+          <button class="btn" data-left="0.6667" type="button">2/3</button>
+        </div>
+      </div>
+      <button class="btn plain" id="sizeClose" type="button">CLOSE</button>
     </div>
   </div>
 

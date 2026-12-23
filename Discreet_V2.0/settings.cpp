@@ -43,6 +43,7 @@ float getValue(const Settings& s, Id id) {
     case Id::kLogShots:       return s.logShots ? 1.0f : 0.0f;
     case Id::kPredictLearned: return s.predictLearned ? 1.0f : 0.0f;
     case Id::kValveRelay:     return s.valveRelay ? 1.0f : 0.0f;
+    case Id::kTankLitres:     return s.tankLitres;
     case Id::kCount:          break;
   }
   return 0.0f;
@@ -67,6 +68,7 @@ void setValue(Settings& s, Id id, float v) {
     case Id::kLogShots:       s.logShots = (v != 0.0f); break;
     case Id::kPredictLearned: s.predictLearned = (v != 0.0f); break;
     case Id::kValveRelay:     s.valveRelay = (v != 0.0f); break;
+    case Id::kTankLitres:     s.tankLitres = v; break;
     case Id::kCount:          break;
   }
 }

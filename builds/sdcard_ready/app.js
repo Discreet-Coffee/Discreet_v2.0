@@ -78,6 +78,8 @@ const discreet = (() => {
       predictOn: !!set.predictOn,
       valveRelay: set.valveRelay !== false,   // the 3-way valve relay is fitted (V2.4.0; older machines do not say)
       maintAsk: !!j.maintenanceAsk,           // a shot in Maintenance waits for an answer
+      // the water tank (V2.4.0): watched, litres left by the count, and a shot waiting for an answer
+      tank: { on: !!(j.tank && j.tank.on), leftL: (j.tank && j.tank.leftL) || 0, sizeL: set.tankLitres || 0, ask: !!(j.tank && j.tank.ask) },
       report: { pending: !!(pa.report && pa.report.pending), cupG: (pa.report && pa.report.cupG) || 0,
                 predictedG: (pa.report && pa.report.predictedG) || 0, by: (pa.report && pa.report.by) || 'scale' },
       brewOn, scaleWaiting: !!j.scaleWaiting, flushMode: !!j.flushMode,
@@ -85,7 +87,7 @@ const discreet = (() => {
       profileTargetBar: prof.targetBar || 0, firmware: j.firmware || '', memory: j.memory || null,
       lastRestart: j.lastRestart || '',   // why the machine last restarted (V2.3.12)
     };
-    d.scaleHold = brewOn && j.shotState === 'hold' && !d.maintAsk;
+    d.scaleHold = brewOn && j.shotState === 'hold' && !d.maintAsk && !d.tank.ask;
     d.weightStopOff = brewOn && !d.scaleHold && d.source > 0 && j.scaleTrust === 'ignored';
     if (d.profileName) d.targetWeight = prof.stopAtWeightG || 0;   // a profile's own stop weight
     return d;
@@ -93,7 +95,7 @@ const discreet = (() => {
 
   // the label at the top right of the weight card
   function weightLabel(d) {
-    if (d.maintAsk) return { text: 'PUMP WAITING', colour: 'amber' };
+    if (d.maintAsk || d.tank.ask) return { text: 'PUMP WAITING', colour: 'amber' };
     if (!d.weightOn) return { text: 'WEIGHT OFF', colour: 'dim' };   // switched off on the weight tile
     if (d.scaleWaiting) return { text: 'SCALE PROBLEM', colour: 'red' };
     if (d.scaleHold) return { text: 'ZEROING SCALE...', colour: 'amber' };
@@ -533,6 +535,46 @@ const discreet = (() => {
     if (note) showToast(note);
   }
 
+  // ---- the water tank (Skorch, V2.4.0, 2026-12-23) ----
+  // No sensor: the machine counts the water since the last TANK REFILLED. With little left a shot waits for an
+  // answer. "How much is really left" sets the count right and teaches it (only if no water was added).
+  let tankSentAt = 0;
+  function tankText() {
+    return d.tank.on ? 'About ' + d.tank.leftL.toFixed(1) + ' of ' + d.tank.sizeL.toFixed(1) + ' litres left, by the machine\'s count.'
+      : d.tank.sizeL > 0 ? 'Not watched in PID only: the machine does not run the pump.' : 'Not watched: the size is 0.';
+  }
+  function tankTick() {
+    if (d.tank.ask) ['sizeOv', 'refillOv'].forEach((id) => $(id).classList.add('hidden'));   // the question is never behind another card
+    $('tankOv').classList.toggle('hidden', !(online && d.tank.ask && Date.now() - tankSentAt > 1500));
+    $('btnTank').classList.toggle('hidden', !d.tank.on);
+    $('profRow').classList.toggle('one', !d.tank.on);
+    setText($('refillNow'), tankText());
+    setText($('sizeNow'), tankText());
+    $('sizeTune').classList.toggle('hidden', !d.tank.on);
+  }
+  async function tankSend(action, part, done) {
+    tankSentAt = Date.now();
+    tankTick();
+    try { await api.tank(action, part); if (done) showToast(done); }
+    catch (e) { showToast('Not done: ' + e.message); }
+  }
+  function tankLeft(part) { tankSend('left', part, 'Thank you: the count is set right'); }
+  function sizeStep(dir) { $('sizeL').value = clamp(Math.round(((parseFloat($('sizeL').value) || 0) + dir * 0.1) * 10) / 10, 0, 20).toFixed(1); }
+  function sizeOpen() {
+    if (!online || !d) { showToast('No answer from the machine'); return; }
+    $('sizeL').value = d.tank.sizeL.toFixed(1);
+    $('sizeOv').classList.remove('hidden');
+  }
+  async function sizeSave() {
+    const v = parseFloat($('sizeL').value);
+    if (!(v >= 0 && v <= 20)) { showToast('The size must be from 0 to 20 litres'); return; }
+    try {
+      await api.saveConfig({ tankLitres: Math.round(v * 10) / 10 });
+      showToast(v > 0 ? 'Saved: a tank of ' + v.toFixed(1) + ' litres' : 'Saved: the water is not watched');
+      $('sizeOv').classList.add('hidden');
+    } catch (e) { showToast('Not saved: ' + e.message); }
+  }
+
   // a short note from the page itself (uses the alerts' message style)
   let toastTimer = null;
   function showToast(text) {
@@ -771,8 +813,14 @@ const discreet = (() => {
     ct.addEventListener('click', () => { command('tare'); calSay('Tared. Now put exactly 400 g on the scale.'); });
     const cg = el('button', 'btn green', cb, 'CALIBRATE'); cg.type = 'button';
     cg.addEventListener('click', calibrate);
-    navTile(ag, 'PRESSURE / OPV', 'Checks the pressure sensor against your OPV, or finds your OPV', 'TEST OPV', null, '/opv.html')
-      .querySelector('a').addEventListener('click', (e) => { if (d && !d.valveRelay) { e.preventDefault(); showToast(NEEDS_RELAY); } });
+    // the OPV test, and the water tank's size under it (Skorch, 2026-12-23)
+    const ot = navTile(ag, 'OPV', 'Checks the pressure sensor against your OPV', 'TEST OPV', null, '/opv.html');
+    ot.classList.add('opv-tile');
+    const oa = ot.querySelector('a');
+    oa.classList.remove('big-btn');
+    oa.addEventListener('click', (e) => { if (d && !d.valveRelay) { e.preventDefault(); showToast(NEEDS_RELAY); } });
+    const tb = el('button', 'btn', ot, 'CONFIGURE TANK SIZE'); tb.type = 'button';
+    tb.addEventListener('click', sizeOpen);
     // predicted weight (Skorch, 2026-12-20; learning 2026-12-21): switch it on (off by default: a
     // warning first; SAVE also switches learning on the first time), learning (every shot logged,
     // switched at once; the first 5 shots keep it on), and CALIBRATE (calibrate.html).
@@ -1167,8 +1215,8 @@ const discreet = (() => {
   function learnNote() {
     if (!d.learning) return '';
     const first = d.predictOn && !d.learnDone ? 'Learning: ' + d.learnShots + ' of ' + d.learnNeed + ' shots. ' : 'Learning is on. ';
-    return first + 'Pull at least ' + d.learnNeed + ' shots before relying on predicted weight, and keep learning until it is within 3 g. ' +
-      'New beans or a new grind can move it: learn again now and then.';
+    return first + 'Pull at least ' + d.learnNeed + ' shots before relying on predicted weight. Up to about 5 g either way is normal. ' +
+      'Check it with scales every few weeks: if it is way off, keep weighing your shots until it is back in line.';
   }
   function updateTune() {
     const ov = $('tuneOv');
@@ -1254,6 +1302,7 @@ const discreet = (() => {
     refreshLearn();
     refreshRelay();
     maintTick();
+    tankTick();
     updateControls();
     if (shotActive && !wasShot) clearShotLines();          // brew switch on: empty pressure and weight lines
     wasShot = shotActive;
@@ -1290,6 +1339,17 @@ const discreet = (() => {
     $('weightToggle').addEventListener('click', () => { if (!d.brewOn) command(d.weightOn ? 'weightOff' : 'weightOn'); });
     $('maintCancel').addEventListener('click', () => maintAnswer('maintenanceCancel', 'Shot cancelled. Turn the brew switch off'));
     $('maintGo').addEventListener('click', () => maintAnswer('maintenanceContinue'));
+    // the water tank
+    $('tankGo').addEventListener('click', () => tankSend('continue'));
+    $('tankCancel').addEventListener('click', () => tankSend('cancel', undefined, 'Shot cancelled. Turn the brew switch off'));
+    document.querySelectorAll('[data-left]').forEach((b) => b.addEventListener('click', () => tankLeft(Number(b.dataset.left))));
+    $('btnTank').addEventListener('click', () => $('refillOv').classList.remove('hidden'));
+    $('refillNo').addEventListener('click', () => $('refillOv').classList.add('hidden'));
+    $('refillYes').addEventListener('click', () => { $('refillOv').classList.add('hidden'); tankSend('refilled', undefined, 'The tank is full: counting from here'); });
+    $('sizeMinus').addEventListener('click', () => sizeStep(-1));
+    $('sizePlus').addEventListener('click', () => sizeStep(1));
+    $('sizeSave').addEventListener('click', sizeSave);
+    $('sizeClose').addEventListener('click', () => $('sizeOv').classList.add('hidden'));
     $('flushStop').addEventListener('click', () => flushSet(false));
     $('tuneMinus').addEventListener('click', () => tuneStep(-1));
     $('tunePlus').addEventListener('click', () => tuneStep(1));

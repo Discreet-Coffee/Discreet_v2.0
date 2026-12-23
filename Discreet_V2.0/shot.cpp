@@ -71,8 +71,15 @@ bool s_testShot = false;                 // this brew-switch-on is a test run
 uint32_t s_shotNumber = 0;               // counts brew-switch-ons, so a cup weight finds its own shot (flow_lab)
 bool   s_tuneAsk = false;                // predicted weight tuning: ask what the cup weighed
 double s_tuneAskTargetG = 0;
-bool s_maintenanceAsk = false;           // the pump waits: a shot in Maintenance (shot.h)
-bool s_maintenanceGo = false;            // ...and the answer was to carry on (done in update(), with its clock)
+
+// Before a shot the pump can wait for an answer: in Maintenance, and when the tank may be nearly empty (shot.h).
+enum class Ask : uint8_t { kNone, kMaintenance, kTank };
+Ask  s_ask = Ask::kNone;
+bool s_askGo = false;                    // the answer was to carry on (done in update(), with its clock)
+bool (*s_waterLow)() = nullptr;          // tank::low (setWaterCheck)
+bool     s_tankOff = false;              // the brew switch went off while it was asking about the tank...
+uint32_t s_tankOffMs = 0;                // ...at this time: on again soon after means carry on
+
 uint32_t s_testMaxMs = 0;                // its time limit (E8), fixed when it starts
 
 bool switchIsOn() { return digitalRead(pins::kDimmerSync) == LOW; }
@@ -120,6 +127,23 @@ void beginPumping(uint32_t nowMs) {
   }
 }
 
+// The pump waits, and the screens ask.
+void ask(Ask what) {
+  s_ask = what;
+  s_askGo = false;
+  s_state = ShotState::kHold;
+  pump::stop();
+  faults::goodNews(what == Ask::kTank ? GoodNews::kTankAsk : GoodNews::kMaintenanceAsk);
+}
+
+// True if the tank may be nearly empty and the user has to be asked. Not when they have just turned the brew
+// switch off and on again at the question: that is "carry on", for a machine with no touchscreen.
+bool mustAskAboutTank(uint32_t nowMs) {
+  const bool carryOn = s_tankOff && nowMs - s_tankOffMs < config::kTankAgainMs;
+  s_tankOff = false;
+  return !carryOn && s_waterLow != nullptr && s_waterLow();
+}
+
 // The brew switch going off: it must read off for a run of passes AND a minimum time.
 bool switchWentOff(uint32_t nowMs) {
   if (digitalRead(pins::kDimmerSync) == HIGH) {
@@ -154,7 +178,7 @@ void startFlush() {
 
 // FLUSH was tapped, but the brew switch got here first (V2.3.15): the shot that has just started becomes the flush.
 void turnIntoFlush(uint32_t nowMs) {
-  s_maintenanceAsk = s_maintenanceGo = false;
+  s_ask = Ask::kNone;
   s_profileTargetBar = 0;
   s_noPressureSinceMs = 0;
   s_clockStartMs = nowMs;
@@ -188,7 +212,7 @@ void startShot(uint32_t nowMs) {
   s_profileTargetBar = 0;
   s_stepPumpStarted = false;
 
-  s_maintenanceAsk = s_maintenanceGo = false;
+  s_ask = Ask::kNone;
   s_tuneAsk = false;                              // a new shot: the last one is not asked about any more
   s_flushShot = s_flushMode;
   if (s_flushShot) {
@@ -209,10 +233,11 @@ void startShot(uint32_t nowMs) {
   }
 
   if (s_useProfile && profile::isMaintenance(s_shotProfile.name)) {   // ask first (shot.h)
-    s_maintenanceAsk = true;
-    s_state = ShotState::kHold;
-    pump::stop();
-    faults::goodNews(GoodNews::kMaintenanceAsk);
+    ask(Ask::kMaintenance);
+    return;
+  }
+  if (mustAskAboutTank(nowMs)) {
+    ask(Ask::kTank);
     return;
   }
   beginPumping(nowMs);
@@ -252,7 +277,7 @@ void endShot() {
   s_profileTargetBar = 0;
   s_stepPumpStarted = false;
   s_flushShot = false;
-  s_maintenanceAsk = s_maintenanceGo = false;
+  s_ask = Ask::kNone;
 }
 
 // A flush: just the pump, until the brew switch goes off or flush mode is stopped.
@@ -446,12 +471,17 @@ void update(uint32_t nowMs) {
     if (!s_aborted) runFlush(nowMs);
   } else if (s_testShot) {
     if (!s_aborted) runTest(nowMs);
-  } else if (s_maintenanceAsk) {
+  } else if (s_ask != Ask::kNone) {
     // the pump stays off until the question is answered, or the switch goes off (below)
-    if (s_maintenanceGo) {
-      s_maintenanceAsk = s_maintenanceGo = false;
-      s_clockStartMs = nowMs;
-      beginPumping(nowMs);
+    if (s_askGo) {
+      const bool wasMaintenance = s_ask == Ask::kMaintenance;
+      s_ask = Ask::kNone;
+      if (wasMaintenance && mustAskAboutTank(nowMs)) {
+        ask(Ask::kTank);
+      } else {
+        s_clockStartMs = nowMs;
+        beginPumping(nowMs);
+      }
     }
   } else if (!s_weightReached && !s_aborted) {
     // The load cell hold has finished: the pump starts and the shot clock starts.
@@ -501,7 +531,11 @@ void update(uint32_t nowMs) {
     valve::release();
   }
 
-  if (switchWentOff(nowMs)) endShot();
+  if (switchWentOff(nowMs)) {
+    s_tankOff = s_ask == Ask::kTank;
+    s_tankOffMs = nowMs;
+    endShot();
+  }
 }
 
 void setFlushMode(bool on) {
@@ -517,14 +551,21 @@ bool   tuneAskPending() { return s_tuneAsk; }
 double tuneAskTargetG() { return s_tuneAskTargetG; }
 void   clearTuneAsk()   { s_tuneAsk = false; }
 
-bool maintenanceAsk() { return s_maintenanceAsk && !s_maintenanceGo; }
-void continueInMaintenance() { if (s_maintenanceAsk) s_maintenanceGo = true; }
-void cancelInMaintenance() {
-  if (!s_maintenanceAsk) return;
-  s_maintenanceAsk = s_maintenanceGo = false;
+// The answers to the two questions (nothing if it is not being asked)
+static void carryOn(Ask what) { if (s_ask == what) s_askGo = true; }
+static void cancel(Ask what) {
+  if (s_ask != what) return;
+  s_ask = Ask::kNone;
   s_aborted = true;                               // nothing more until the brew switch goes off
   stopPumpAndEnd(ShotState::kAborted);
 }
+bool maintenanceAsk()        { return s_ask == Ask::kMaintenance && !s_askGo; }
+void continueInMaintenance() { carryOn(Ask::kMaintenance); }
+void cancelInMaintenance()   { cancel(Ask::kMaintenance); }
+void setWaterCheck(bool (*waterIsLow)()) { s_waterLow = waterIsLow; }
+bool tankAsk()               { return s_ask == Ask::kTank && !s_askGo; }
+void continueAnyway()        { carryOn(Ask::kTank); }
+void cancelForTank()         { cancel(Ask::kTank); }
 
 void addTestRunner(const TestRunner* runner) {
   if (runner && s_testRunnerCount < kMaxTestRunners) s_testRunners[s_testRunnerCount++] = runner;

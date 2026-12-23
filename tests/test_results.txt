@@ -18,6 +18,7 @@ PASS  wifi_mode: wifi mode: own network when needed, asks before going back
 PASS  profiles: All profile checks passed
 PASS  web_api: All web API checks passed
 PASS  predict_calibration: All flow test checks passed
+PASS  tank: All tank checks passed
 PASS  opv_check: All OPV checks passed
 PASS  install_test: All new install test checks passed
 PASS  whole_firmware_scenario_1: All whole-firmware checks passed
@@ -26,5 +27,6 @@ PASS  whole_firmware_scenario_3: All whole-firmware checks passed
 PASS  whole_firmware_scenario_4: All whole-firmware checks passed
 PASS  whole_firmware_scenario_5: All whole-firmware checks passed
 PASS  whole_firmware_scenario_6: All whole-firmware checks passed
+PASS  whole_firmware_scenario_7: All whole-firmware checks passed
 PASS  web_page_scripts: All page script checks passed
-== 28 suites passed, 0 failed ==
+== 30 suites passed, 0 failed ==

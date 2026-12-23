@@ -126,8 +126,18 @@ int main(int argc, char** argv) {
     CHECK(pinLevels()[pins::kValveRelay] == (relay ? LOW : HIGH), relay ? "valve relay released" : "not fitted: the relay is never driven");
     CHECK(settings::live().preinfusionS == 8, "pre-infusion setting untouched");
     pinInputs()[pins::kDimmerSync] = 1; runLoop(300);
-    CHECK(!shot::brewSwitchOn() && pinLevels()[pins::kValveRelay] == HIGH, "brew switch off: idle, valve closed"); CHECK(decode(e0) == "", "no beeps and no errors during a normal shot"); }
+    CHECK(!shot::brewSwitchOn() && pinLevels()[pins::kValveRelay] == HIGH, "brew switch off: idle, valve closed"); CHECK(decode(e0) == "", "no beeps and no errors during a normal shot");
+    CHECK(settings::active().tankLitres > 2.09f && settings::active().tankLitres < 2.11f && tank::leftG() > 1900 && tank::leftG() < 2095 && has("/tank.json"), "an old settings file: a 2.1 l tank, and the water of this shot is counted and saved"); }
   }
+  }
+  idx++; if (only == 0 || only == idx) {
+  printf("The tank nearly empty at start-up (2026-12-23), Classic selected:\n");
+  { wipe(); put("/config.json", legacy); put("/tank.json", "{\"countedG\":1900,\"rate\":1,\"offsetG\":0}"); bootScenario(); setup(); runLoop(15000);
+    CHECK(tank::low() && web_api::statusJson().find("\"low\":true,\"ask\":false") != String::npos && DimHistory::last() == 0, "200 g left is remembered: low, and nothing happens until a shot");
+    auto sw = [](bool on, uint32_t ms) { for (uint32_t i = 0; i < ms; i++) { fakeNow() += 1; ThermoFake::value() = 93; pinInputs()[pins::kDimmerSync] = on && fakeNow() % 10 != 9 ? 0 : 1; analogValues()[pins::kPressureSensor] = 1000; if (fakeNow() % 100 == 0) load_cell::step(fakeNow()); loop(); } };
+    size_t e0 = edges().size(); sw(true, 5000); CHECK(shot::tankAsk() && DimHistory::last() == 0 && web_api::statusJson().find("\"ask\":true") != String::npos, "brew switch on: the pump waits and the status asks");
+    CHECK(decode(e0) == "ssssss", "six short beeps, for a machine with no screen in sight"); CHECK(faults::current() == FaultCode::kNone, "it is not an error");
+    sw(false, 1000); sw(true, 8000); CHECK(!shot::tankAsk() && DimHistory::last() > 0, "brew switch off and on again: the shot runs"); sw(false, 1000); }
   }
   idx++; if (only == 0 || only == idx) {
   printf("A restart with the brew switch still on (V2.3.17), Classic selected:\n");

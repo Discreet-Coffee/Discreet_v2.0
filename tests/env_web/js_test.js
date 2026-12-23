@@ -146,6 +146,18 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     check(L.profileOrder(['Lever'], []).join('|') === '|Lever', 'an older machine: Classic first');
     const st = L.readStatus(Object.assign({}, status, { brewSwitchOn: true, shotState: 'hold', maintenanceAsk: true }));
     check(st.maintAsk && !st.scaleHold && L.weightLabel(st).text === 'PUMP WAITING', 'a shot in Maintenance: waiting, not zeroing the scale');
+    // the water tank (V2.4.0): in the real status JSON, a shot waiting for an answer, and an older machine without one
+    check(status.tank && status.tank.on === true && L.readStatus(status).tank.sizeL === 2.1 && L.readStatus(status).tank.leftL > 0, 'the tank, from the real status JSON');
+    const tk = L.readStatus(Object.assign({}, status, { brewSwitchOn: true, shotState: 'hold', tank: { on: true, leftL: 0.21, low: true, ask: true } }));
+    check(tk.tank.ask && tk.tank.leftL === 0.21 && !tk.scaleHold && L.weightLabel(tk).text === 'PUMP WAITING', 'the tank may be low: waiting, not zeroing the scale');
+    check(L.readStatus({ settings: {} }).tank.on === false && L.readStatus({ settings: {} }).tank.ask === false, 'an older machine: no tank to watch');
+    { const page = fs.readFileSync(W + 'index.html', 'utf8'), app = fs.readFileSync(W + 'app.js', 'utf8');
+      const ids = [...new Set([...app.matchAll(/\$\('(\w+)'\)/g)].map((m) => m[1]))].filter((id) => !['pageToast', 'btnProfiles2'].includes(id));
+      const missing = ids.filter((id) => !page.includes('id="' + id + '"') && !app.includes(".id = '" + id + "'")); check(missing.length === 0, 'index.html has every part app.js asks for: ' + missing);
+      const card = (id) => { const i = page.indexOf('id="' + id + '"'); return page.slice(i, page.indexOf('<!--', i)); };
+      const parts = (id) => [...card(id).matchAll(/data-left="([\d.]+)"/g)].map((m) => m[1]).join();
+      check(parts('tankOv') === '0.3333,0.5,0.6667' && !/FULL/.test(card('tankOv')), 'the question before a shot: 1/3, 1/2 and 2/3 to tune with, and no FULL');
+      check(parts('sizeOv') === '0,0.3333,0.5,0.6667', 'the size card can also be told that it ran dry'); }
     check(L.readStatus({ settings: {} }).valveRelay === true && L.readStatus({ settings: { valveRelay: false } }).valveRelay === false, 'the relay setting; an older machine counts as fitted');
     [0, 1, 2, 3].forEach((i) => check(L.template(i).temperatureC === 90, 'template ' + i + ' is at 90 C'));
     const files = fs.readdirSync(W + 'profiles').sort();

@@ -83,6 +83,11 @@ main { max-width: 560px; margin: 0 auto; padding: var(--gap); }
 .btn.pm { font-size: 28px; font-weight: 600; min-height: 52px; }
 .btns2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .btns4 { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 8px; }
+.btns3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.btns4.even { grid-template-columns: repeat(4, 1fr); }
+.prof-row .big-btn { font-size: 17px; line-height: 1.15; padding: 0 6px; }      /* PROFILES and TANK REFILLED share a row */
+.prof-row.one { grid-template-columns: 1fr; }                                   /* no tank to watch: PROFILES has it all */
+.prof-row.one .big-btn { font-size: 20px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 
 /* ---- dials (ring with the value in the middle) ---- */
@@ -312,6 +317,8 @@ body.wide .timer { font-size: 44px; margin: 6px 0 2px; color: var(--blue); }
 body.wide .b-timer .sub { font-size: 15px; margin-bottom: 4px; }
 body.wide .info-line { font-size: 15px; line-height: 21px; }
 body.wide .b-btns .big-btn { min-height: 66px; font-size: 26px; }
+body.wide .b-btns #profRow .big-btn { min-height: 66px; font-size: 18px; }
+body.wide .b-btns #profRow.one .big-btn { font-size: 26px; }
 body.wide .b-btns .btns2 { gap: 8px; }
 body.wide .b-btns .btns2 .btn { min-height: 52px; }
 
@@ -330,6 +337,10 @@ body.wide .cal-tile .pw-row { font-size: 15px; line-height: 1.2; }
 body.wide .nav-tile.two-btn { gap: 10px; }
 body.wide .nav-tile.two-btn .big-btn { min-height: 74px; margin-top: auto; }
 .nav-tile.two-btn .big-btn + .big-btn { margin-top: 10px; }
+.opv-tile .btn { margin-top: 10px; min-height: 52px; font-size: 16px; }         /* OPV: a small TEST OPV, then CONFIGURE TANK SIZE */
+body.wide .tile.opv-tile > .btn, body.wide .tile.opv-tile > .btn + .btn { min-height: 52px; margin-top: 10px; }
+body.wide .opv-tile .nav-what { font-size: 16px; }
+.tank-tune { border-top: 1px solid var(--border); padding-top: 14px; }
 body.wide .cal-tile .btns2 { margin-top: auto; grid-template-columns: 90px 1fr; gap: 8px; }
 body.wide .cal-tile .btn { min-height: 52px; font-size: 16px; }
 body.wide .tile { display: flex; flex-direction: column; padding: 12px 14px; }

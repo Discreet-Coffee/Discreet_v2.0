@@ -66,7 +66,7 @@
       }).join('');
     }
     $('unusedNote').classList.toggle('hidden', !shots.some((s) => s.used === false && (s.cupG >= 0 || s.scaleG >= 0)));
-    // the numbers are refitted after every shot that counts (the newest 10), so the fit is what is in use
+    // the numbers are refitted after every shot that counts (the newest 20), so the fit is what is in use
     $('fit').innerHTML = sf.shots ? 'With the numbers in use, the last ' + (sf.shots > 1 ? sf.shots + ' shots are' : 'shot is') +
       ' off by about <b class="ok">' + f1(sf.rmsNowG) + ' g</b>.' : '';
   }

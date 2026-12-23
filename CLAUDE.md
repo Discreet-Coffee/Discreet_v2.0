@@ -21,12 +21,12 @@ A separate **touchscreen** (Waveshare ESP32-S3 7B) talks to this machine over Wi
 
 The libraries are not in this repository, and are not shared as a zip (Skorch can't, 2026-12-10): builders install them manually (versions in README.md).
 
-Module map (details in HANDOVER.md, "Firmware files"): `loop_guard` (heater and pump off if the loop freezes, 2026-12-18), `own_network.h` (what the own network may not see); constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`, `predict` (predicted weight, V2.3.0), `flow_lab` (its calibration: the pump test, test shots, predict.json); `opv_check`, `install_test` (the test for a new machine, V2.3.13); `shot`, `profile`, `control`, `machine_status`; `network`, `wifi_mode` (its own Wi-Fi, V2.2.0), `web_server`, `web_api`, `web_files`, `web_reply.h` (the shared JSON reply helpers, 2026-12-22); `memory_watch` (H7).
+Module map (details in HANDOVER.md, "Firmware files"): `loop_guard` (heater and pump off if the loop freezes, 2026-12-18), `own_network.h` (what the own network may not see); constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`, `predict` (predicted weight, V2.3.0), `flow_lab` (its calibration: the pump test, test shots, predict.json), `tank` (the water left, counted from the pump, 2026-12-23); `opv_check`, `install_test` (the test for a new machine, V2.3.13); `shot`, `profile`, `control`, `machine_status`; `network`, `wifi_mode` (its own Wi-Fi, V2.2.0), `web_server`, `web_api`, `web_files`, `web_reply.h` (the shared JSON reply helpers, 2026-12-22); `memory_watch` (H7).
 
 ## Current status (be honest about this)
 
 - Versions, what is flashed and what is tested: HANDOVER.md (status) and TESTING.md (test results). Together with TODO.md and DECISIONS.md they are the record; keep them current.
-- Builds for the ESP32 with core 2.0.17 and the prototype's library versions (README.md). Flash 64% of the 1.9 MB app slot (V2.4.0's layout, Minimal SPIFFS). **A machine only ever updated over Wi-Fi still has 1.25 MB slots:** once the app is over 1,310,720 bytes it refuses the update (E9), so say in the release notes that it needs one USB flash.
+- Builds for the ESP32 with core 2.0.17 and the prototype's library versions (README.md). Flash 65% of the 1.9 MB app slot (V2.4.0's layout, Minimal SPIFFS). **A machine only ever updated over Wi-Fi still has 1.25 MB slots:** once the app is over 1,310,720 bytes it refuses the update (E9), so say in the release notes that it needs one USB flash.
 - Host-side tests run in WSL on this PC (last run: `tests/test_results.txt`). How to run them from Windows: `wsl bash -lc "cd /mnt/c/.../GIT/Discreet_V2.0 && ARDUINOJSON=/mnt/c/.../libraries/discreet_libraries/ArduinoJson/src bash tests/run_all.sh"` (ArduinoJson 7.4.3, the firmware's own copy, since 2026-12-16).
 - Do not say the firmware "works". Say what was tested and what was not.
 
@@ -49,7 +49,7 @@ Needs Linux (or WSL), g++, node, and ArduinoJson 7.4.3, the firmware's own versi
 ARDUINOJSON=/path/to/ArduinoJson/src bash tests/run_all.sh
 ```
 
-Expect `28 suites passed, 0 failed` (`install_test` added 2026-12-22, `loop_guard` added 2026-12-18, `profiles` added 2026-12-03, `memory_watch` 2026-12-04, `wifi_mode` 2026-12-09, `predicted_weight` and `predict_calibration` (was flow_test_TEMPORARY) 2026-12-11, `opv_check` 2026-12-20). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
+Expect `30 suites passed, 0 failed` (`tank` and a seventh whole-firmware start-up added 2026-12-23, `install_test` added 2026-12-22, `loop_guard` added 2026-12-18, `profiles` added 2026-12-03, `memory_watch` 2026-12-04, `wifi_mode` 2026-12-09, `predicted_weight` and `predict_calibration` (was flow_test_TEMPORARY) 2026-12-11, `opv_check` 2026-12-20). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
 
 ## Branches and commits (Skorch, 2026-12-21)
 
@@ -87,4 +87,4 @@ track a bug down.
 
 Errors: two long beeps, then N short. E1 no pressure, E2 pressure sensor fault, E3 no temperature reading, E4 no Wi-Fi (unused since V2.2.0: own network and H8 instead), E5 no SD card, E6 over-temperature, E7 heater not heating, E8 maximum shot time, E9 update failed, E10 problem with the scale (pump waits; the screen offers Continue). Errors beep once (since 2026-12-03).
 Heads-ups: N short, then one long. H1 Bluetooth scale lost, H2 scale failed the zero check (unused since 2026-12-03), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (V2.1.2, `memory_watch`: once per power-on when the lowest free memory is under 20 KB or any task has under 0.5 KB spare stack; the machine carries on), H8 running its own Wi-Fi "Discreet Coffee" (V2.2.0: couldn't join your Wi-Fi at start-up or lost it for 10 s; no beep when no Wi-Fi is set at all), H9 brew switch on at start-up (V2.3.17: the pump waits until it has been off once).
-Good news: short beeps only. 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready, 5 Maintenance: the pump is waiting for an answer (V2.3.13).
+Good news: short beeps only. 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready, 5 Maintenance: the pump is waiting for an answer (V2.3.13), 6 the water may be low: the pump is waiting (V2.4.0).

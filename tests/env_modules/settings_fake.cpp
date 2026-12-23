@@ -2,7 +2,7 @@
 #include "settings.h"
 namespace settings {
 static Settings s_a; static LiveSettings s_l; static uint32_t s_rev = 0, s_save = 0;
-LoadSource load() { s_a = Settings(); s_a.pidKp = 75; s_a.pidKi = 3; s_a.pidKd = 40; s_a.brewTempC = 90; s_a.tempOffsetC = 8; s_a.steamTempC = 135; s_a.targetWeightG = 36; s_a.weightOffsetG = 1; s_a.loadCellFactor = -642.9802f;
+LoadSource load() { s_a = Settings(); s_a.pidKp = 75; s_a.pidKi = 3; s_a.pidKd = 40; s_a.brewTempC = 90; s_a.tempOffsetC = 8; s_a.steamTempC = 135; s_a.targetWeightG = 36; s_a.weightOffsetG = 1; s_a.tankLitres = 2.1f; s_a.loadCellFactor = -642.9802f;
   s_l.preinfusionS = 8; s_l.bloomS = 0; s_l.extractionPressureBar = 9; s_l.preinfusionPressureBar = 3; return LoadSource::kDefaults; }
 const Settings& saved() { return s_a; } const Settings& active() { return s_a; } const LiveSettings& live() { return s_l; }
 uint32_t revision() { return s_rev; } uint32_t saveCount() { return s_save; }

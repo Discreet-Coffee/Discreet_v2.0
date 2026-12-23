@@ -30,6 +30,9 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
 - **Predicted weight** for machines with no scale: the weight in the cup worked out from the
   pump. Off until you switch it on, and it learns your machine from your first 5 shots
   ([how it works](https://discreetcoffee.co.uk/predicted-weight))
+- **Water tank**: the machine counts the water it uses and asks you to check the tank before a
+  shot when little is left. Tell it once what is really left and it learns your machine. Set
+  your tank's size under Tuning, Advanced (0 = plumbed in)
 - **Tests for a new build**: the new install test checks the pressure, the valve and the
   heater, and the OPV check compares the pressure sensor with your OPV. A new machine starts
   in Maintenance, at 30 °C
@@ -181,7 +184,7 @@ All changes use POST with a JSON body: `GET /api/status`, `POST /api/adjust`,
 `POST /api/command`, `GET`/`POST /api/config`, `GET /api/limits`, `POST /api/calibrate`,
 `GET /api/calibration`, `GET /api/alerts`, `GET /api/profiles`, `GET`/`POST`/`DELETE /api/profile?name=`,
 `POST /api/profiles/select`, `GET /api/files`, `DELETE /api/files?name=`, `POST /upload`
-(also `POST /api/files/upload`), `POST /api/predict`, and `GET`/`POST` on `/api/installtest`,
+(also `POST /api/files/upload`), `POST /api/predict`, `POST /api/tank`, and `GET`/`POST` on `/api/installtest`,
 `/api/opvcheck` and `/api/flowtest` (the pump test and learning).
 
 **Upgrading from version 1:** the version 1 addresses (`/getValues`, `/adjust?var=`,

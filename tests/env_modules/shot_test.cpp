@@ -244,6 +244,28 @@ int main() {
     CHECK(shot::state() == ShotState::kHold && scale::holding() && DimHistory::last() == 0, "with a scale, continue zeroes it first"); run(2500); CHECK(shot::state() != ShotState::kHold && DimHistory::last() > 0, "then the pump starts"); g_switchOn = false; run(200);
     strcpy(m.name, "maintenance 2"); begin(); CHECK(!shot::maintenanceAsk() && DimHistory::last() > 0, "another name does not ask"); g_switchOn = false; run(200); fakeProfile(nullptr); fakeLoadCellValid(true); }
 
+  printf("The water tank may be nearly empty: a shot asks first (2026-12-23):\n");
+  { static bool low; low = true; shot::setWaterCheck([]() { return low; });
+    auto begin = [&]() { freshShot(); settings::fakeActive().weightOn = false; fakeProfile(nullptr); fakeNow() += 60000; g_switchOn = true; run(100); };
+    auto off = []() { g_switchOn = false; run(200); };
+    begin(); CHECK(shot::tankAsk() && !shot::maintenanceAsk() && shot::state() == ShotState::kHold && DimHistory::last() == 0, "brew switch on: it asks, with the pump off");
+    run(120000); CHECK(shot::tankAsk() && DimHistory::last() == 0 && !faults::isActive(FaultCode::kMaxShotTime) && !faults::isActive(FaultCode::kNoPressure), "it waits as long as it takes: no pump, no E1, no E8");
+    shot::continueInMaintenance(); shot::cancelInMaintenance(); run(100); CHECK(shot::tankAsk() && DimHistory::last() == 0, "the Maintenance answers are not answers to this");
+    shot::continueAnyway(); run(100); CHECK(!shot::tankAsk() && DimHistory::last() > 0 && shot::shotSeconds() == 0, "continue: the pump starts, the shot clock from 0");
+    run(3000); CHECK(shot::shotSeconds() == 3 && !shot::tankAsk(), "and the shot runs as normal, with no second question"); off();
+    fakeNow() += 60000; g_switchOn = true; run(100); CHECK(shot::tankAsk(), "still low: the next shot asks again");
+    shot::cancelForTank(); run(5000); CHECK(!shot::tankAsk() && DimHistory::last() == 0 && shot::brewSwitchOn(), "cancel: the pump stays off with the brew switch on");
+    shot::continueAnyway(); run(100); CHECK(DimHistory::last() == 0, "too late to continue"); off();
+    g_switchOn = true; run(100); CHECK(shot::tankAsk() && DimHistory::last() == 0, "after a cancel, straight on again asks again"); off(); CHECK(!shot::tankAsk() && shot::state() == ShotState::kIdle, "the brew switch off closes it");
+    run(3000); g_switchOn = true; run(100); CHECK(!shot::tankAsk() && DimHistory::last() > 0, "off at the question and on again within 10 s: carry on, no touchscreen needed"); run(1000); off();
+    g_switchOn = true; run(100); CHECK(shot::tankAsk(), "that was for one shot only"); off(); run(11000); g_switchOn = true; run(100); CHECK(shot::tankAsk() && DimHistory::last() == 0, "on again after more than 10 s: it asks"); off();
+    fakeNow() += 60000; shot::setFlushMode(true); g_switchOn = true; run(100); CHECK(!shot::tankAsk() && DimHistory::last() > 0, "a flush does not ask"); off(); shot::setFlushMode(false);
+    begin(); shot::setFlushMode(true); run(50); CHECK(!shot::tankAsk() && shot::flushing() && DimHistory::last() > 0, "FLUSH just after the switch: no question, it flushes"); off(); shot::setFlushMode(false);
+    static profile::Profile m; m = profile::Profile(); strcpy(m.name, "Maintenance"); m.temperatureC = 30; m.stepCount = 1; m.steps[0].pressureBar = 9; m.steps[0].seconds = 90;
+    freshShot(); settings::fakeActive().weightOn = false; fakeProfile(&m); fakeNow() += 60000; g_switchOn = true; run(100); CHECK(shot::maintenanceAsk() && !shot::tankAsk(), "in Maintenance, that question comes first");
+    shot::continueInMaintenance(); run(100); CHECK(!shot::maintenanceAsk() && shot::tankAsk() && DimHistory::last() == 0, "then the tank"); shot::continueAnyway(); run(100); CHECK(DimHistory::last() > 0, "then the pump"); off();
+    low = false; begin(); CHECK(!shot::tankAsk() && DimHistory::last() > 0, "plenty of water: no question"); off(); shot::setWaterCheck(nullptr); begin(); CHECK(!shot::tankAsk() && DimHistory::last() > 0, "nothing to check with: no question"); off(); }
+
   printf("No valve relay fitted (V2.4.0): it is never driven, and the pressure is not blanked:\n");
   { freshShot(); fakeLoadCellValid(false); valve::setFitted(false); valve::release(); CHECK(!valve::isReleased(), "release does nothing");
     valve::setFitted(true); valve::release(); CHECK(valve::isReleased(), "fitted: it releases"); valve::setFitted(false); CHECK(!valve::isReleased(), "switched off while released: back to normal"); valve::setFitted(true); fakeLoadCellValid(true); }

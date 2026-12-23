@@ -15,6 +15,9 @@
 //    POST /api/config        save settings (any or all of them)
 //    POST /api/predict       {"cupG":41.0} or {"skip":true}  after a learning shot: what was in the cup
 //                            (/api/status predictAsk.pending; skip also closes a scale report). The numbers are refitted
+//    POST /api/tank          {"action":"refilled"}, {"action":"left","part":0.33}, {"action":"continue"} or
+//                            {"action":"cancel"}: the water tank (tank.h). /api/status has "tank":
+//                            {"on":true,"leftL":1.24,"low":false,"ask":false}
 //    POST /api/calibrate     {"knownWeightG":100}  start load cell calibration
 //    GET  /api/calibration   how that is going
 //    GET  /api/limits        the default, minimum and maximum of every setting (from settings_table.h)

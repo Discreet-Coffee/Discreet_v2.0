@@ -18,6 +18,7 @@
 #include "scale.h"
 #include "settings.h"
 #include "shot.h"
+#include "tank.h"
 #include "temperature.h"
 #include "types.h"
 #include "web_reply.h"
@@ -259,6 +260,38 @@ void handlePredict(WebServer& server) {
   sendJson(server, 200, reply);
 }
 
+// POST /api/tank: the water tank (tank.h, Skorch 2026-12-23).
+//   {"action":"refilled"}               just filled to the MAX line
+//   {"action":"left","part":0.33}       this part of the tank is really left, and no water was added since the last
+//                                       refill: sets the level and teaches the count. A shot waiting to be told starts
+//   {"action":"continue"} or "cancel"   the answers to the question before a shot (/api/status tank.ask)
+void handleTank(WebServer& server) {
+  JsonDocument doc;
+  if (!readBody(server, doc)) return;
+  const char* action = doc["action"] | "";
+  bool saved = true;
+  if (strcmp(action, "continue") == 0) {
+    shot::continueAnyway();
+  } else if (strcmp(action, "cancel") == 0) {
+    shot::cancelForTank();
+  } else if (!tank::watched()) {
+    sendError(server, 409, "Set the tank size first (Tuning, Advanced)");
+    return;
+  } else if (strcmp(action, "refilled") == 0) {
+    saved = tank::refilled();
+  } else if (strcmp(action, "left") == 0) {
+    const float part = doc["part"] | -1.0f;
+    if (!(part >= 0.0f && part < 1.0f)) { sendError(server, 400, "part must be 0 or more, and under 1"); return; }
+    saved = tank::tellLeft(part);
+    if (!tank::low()) shot::continueAnyway();
+  } else {
+    sendError(server, 400, "Unknown action");
+    return;
+  }
+  if (!saved) { sendError(server, 500, "Could not save it on the card"); return; }
+  sendOk(server);
+}
+
 // ---- pressure profiles ----
 void collectProfileName(const char* name, size_t, void* context) {
   static_cast<std::vector<String>*>(context)->push_back(String(name));   // copied: the name buffer is reused
@@ -356,6 +389,11 @@ String statusJson() {
   doc["scaleWaiting"]  = scale::waitingForContinue();   // E10: the pump waits for "continueShot"
   doc["flushMode"]     = shot::flushMode();
   doc["maintenanceAsk"] = shot::maintenanceAsk();       // a shot in Maintenance waits for an answer (V2.4.0)
+  JsonObject water = doc["tank"].to<JsonObject>();      // the water tank (tank.h): an estimate, there is no sensor
+  water["on"]    = tank::watched();                     // false: no size set, or PID only
+  water["leftL"] = roundf(tank::leftG() / 10.0f) / 100.0f;
+  water["low"]   = tank::low();
+  water["ask"]   = shot::tankAsk();                     // a shot waits for an answer (POST /api/tank)
   doc["weightG"]       = s.weightG;
   doc["weightOn"]      = s.settings.weightOn;        // the weight tile's switch (2026-12-11)
   doc["predictedG"]    = s.predictedG;               // predicted weight (predict.h), whatever the source
@@ -394,6 +432,7 @@ String statusJson() {
   set["logShots"]       = s.settings.logShots;
   set["predictLearned"] = s.settings.predictLearned;
   set["valveRelay"]     = s.settings.valveRelay;
+  set["tankLitres"]     = s.settings.tankLitres;
 
   JsonObject live = doc["live"].to<JsonObject>();
   live["preinfusionS"]           = s.live.preinfusionS;
@@ -565,6 +604,7 @@ void registerRoutes(WebServer& server) {
   server.on("/api/config", HTTP_POST, route<handleSaveConfig>);
   server.on("/api/wifi", HTTP_POST, route<handleWifi>);
   server.on("/api/predict", HTTP_POST, route<handlePredict>);
+  server.on("/api/tank", HTTP_POST, route<handleTank>);
   server.on("/api/calibrate", HTTP_POST, route<handleCalibrate>);
   server.on("/api/calibration", HTTP_GET, sendText<calibrationJson>);
   server.on("/api/limits", HTTP_GET, sendText<limitsJson>);

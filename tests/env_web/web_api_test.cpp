@@ -17,6 +17,7 @@
 #include "scale.h"
 #include "settings.h"
 #include "shot.h"
+#include "tank.h"
 #include "temperature.h"
 #include "web_api.h"
 #include "predict.h"
@@ -71,7 +72,7 @@ int main() {
     CHECK(server.request(HTTP_POST, "/api/wifi", {}, "{\"ssid\":\"OpenNet\",\"password\":\"\"}").code == 200, "/api/wifi: no password (an open network) is allowed");
     a = server.request(HTTP_POST, "/api/calibrate", {}, "{\"knownWeightG\":100}"); fakeLoadCellValid(true); CHECK(a.code == 202 || a.code == 409, "calibrate answers 202 started or 409 with a reason");
     a = server.request(HTTP_POST, "/api/calibrate", {}, "{\"knownWeightG\":\"heavy\"}"); CHECK(a.code == 400, "calibrate needs a number");
-    a = server.request(HTTP_GET, "/api/limits"); JsonDocument lim; CHECK(a.code == 200 && !deserializeJson(lim, a.body) && lim["settings"].size() == 17 && lim["live"].size() == 4, "limits: 17 saved (valveRelay V2.4.0, weightOn, predictTrimG and predictTune 2026-12-11, predictOn 2026-12-20, logShots and predictLearned 2026-12-21) and 4 live settings");
+    a = server.request(HTTP_GET, "/api/limits"); JsonDocument lim; CHECK(a.code == 200 && !deserializeJson(lim, a.body) && lim["settings"].size() == 18 && lim["live"].size() == 4, "limits: 18 saved (valveRelay and tankLitres V2.4.0, weightOn, predictTrimG and predictTune 2026-12-11, predictOn 2026-12-20, logShots and predictLearned 2026-12-21) and 4 live settings");
     CHECK(lim["settings"][0]["key"] == "pidKp" && lim["settings"][0]["default"] == 75 && lim["settings"][0]["min"] == 0 && lim["settings"][0]["max"] == 500, "Kp default, min and max come from the table");
     CHECK(lim["settings"][9]["key"] == "loadCellFactor" && lim["settings"][9]["allowZero"] == false && lim["wifi"]["ssidMaxLength"] == 32 && lim["wifi"]["passwordMaxLength"] == 63, "load cell factor may not be zero; Wi-Fi length limits");
     a = server.request(HTTP_GET, "/api/calibration"); JsonDocument c; CHECK(a.code == 200 && !deserializeJson(c, a.body) && !c["state"].isNull() && !c["message"].isNull() && !c["factor"].isNull(), "calibration status");
@@ -205,6 +206,30 @@ int main() {
 
   // MN-05 (V2.4.1): any website open in a browser at home could press the machine's buttons
   printf("Requests sent by other websites:\n");
+  // the water tank (tank.h, 2026-12-23)
+  { WebServer tk; web_api::registerRoutes(tk);
+    auto post = [&](const char* body) { return tk.request(HTTP_POST, "/api/tank", {}, body); };
+    auto water = [&]() { JsonDocument s; deserializeJson(s, tk.request(HTTP_GET, "/api/status").body); return s; };
+    settings::fakeActive().tankLitres = 2.1f; settings::fakeActive().pidOnly = false;
+    storage::end(); CHECK(!storage::isMounted() && post("{\"action\":\"refilled\"}").code == 500 && fabs(tank::leftG() - 2100) < 0.1, "no card: it says it could not be saved, and counts from full all the same");
+    char card[] = "/tmp/tankapiXXXXXX"; const std::string oldRoot = fakeState().root; fakeState().root = mkdtemp(card); fakeState().mountOk = true; storage::begin();
+    { auto s = water(); CHECK(s["tank"]["on"] == true && fabs((float)s["tank"]["leftL"] - 2.1f) < 0.001 && s["tank"]["low"] == false && s["tank"]["ask"] == false && fabs((float)s["settings"]["tankLitres"] - 2.1f) < 0.001, "the tank is in the status, and its size with the settings"); }
+    { auto a = post("{\"action\":\"left\",\"part\":0.1}"); auto s = water(); CHECK(a.code == 200 && fabs((float)s["tank"]["leftL"] - 0.21f) < 0.001 && s["tank"]["low"] == true, "a tenth is left: 0.21 l, low"); }
+    CHECK(post("{\"action\":\"left\",\"part\":1}").code == 400 && post("{\"action\":\"left\",\"part\":-1}").code == 400 && post("{\"action\":\"left\"}").code == 400 && post("{\"action\":\"drain\"}").code == 400 && post("{}").code == 400, "a part outside 0 to 1, none at all, or an unknown action: refused");
+    CHECK(fabs(tank::leftG() - 210) < 1, "and nothing changed");
+    // a shot with the tank low: it asks, and each answer does what it says
+    const bool wasOn = settings::active().weightOn; settings::fakeActive().weightOn = false; tk.request(HTTP_POST, "/api/profiles/select", {}, "{\"name\":\"\"}"); shot::setWaterCheck(tank::low);
+    auto sw = [&](bool on, int ms) { for (int i = 0; i < ms; i++) { fakeNow() += 1; pinInputs()[pins::kDimmerSync] = on ? ((fakeNow() % 10 != 9) ? 0 : 1) : 1; shot::update(fakeNow()); } };
+    sw(false, 300); fakeNow() += 60000; sw(true, 100); CHECK(water()["tank"]["ask"] == true && water()["shotState"] == "hold", "tank low, brew switch on: the status asks");
+    CHECK(post("{\"action\":\"cancel\"}").code == 200, "cancel"); sw(true, 100); CHECK(water()["tank"]["ask"] == false && water()["shotState"] == "aborted", "the shot is off"); sw(false, 300);
+    fakeNow() += 60000; sw(true, 100); CHECK(post("{\"action\":\"continue\"}").code == 200, "continue"); sw(true, 100); CHECK(water()["tank"]["ask"] == false && water()["shotState"] == "preinfusion" && tank::low(), "the shot runs, and the tank still counts as low"); sw(false, 300);
+    fakeNow() += 60000; sw(true, 100); CHECK(post("{\"action\":\"left\",\"part\":0.05}").code == 200, "hardly any left"); sw(true, 100); CHECK(water()["tank"]["ask"] == true, "still low: it goes on asking");
+    CHECK(post("{\"action\":\"left\",\"part\":0.5}").code == 200, "half is left"); sw(true, 100); CHECK(water()["shotState"] == "preinfusion" && fabs(tank::leftG() - 1050) < 1, "half is plenty: the shot starts"); sw(false, 300);
+    CHECK(post("{\"action\":\"refilled\"}").code == 200 && fabs(tank::leftG() - 2100) < 0.1, "refilled: full");
+    settings::fakeActive().tankLitres = 0; CHECK(post("{\"action\":\"refilled\"}").code == 409 && water()["tank"]["on"] == false, "no tank size: nothing to refill"); settings::fakeActive().tankLitres = 2.1f;
+    shot::setWaterCheck(nullptr); settings::fakeActive().weightOn = wasOn;
+    storage::end(); if (system((std::string("rm -rf ") + card).c_str()) != 0) printf("(could not delete the test card folder)\n"); fakeState().root = oldRoot; }
+
   { web_api::registerRoutes(server);                 // the handlers answer on the last server registered: this one again
     const char* keep[] = {"Origin"}; server.collectHeaders(keep, 1);
     const std::map<String, String> bad = {{"Host", "discreet.local"}, {"Origin", "https://bad.example"}};

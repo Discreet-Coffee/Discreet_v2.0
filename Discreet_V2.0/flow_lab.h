@@ -26,7 +26,7 @@
 //     learning on until 5 shots have a cup weight (predictLearned).
 //     Only real shots teach (2026-12-23): under 5 s of pumping is not logged (a flush by
 //     hand); one that ended in an error, or left under 5 g on a scale, is listed but not
-//     used. The newest 10 that teach make the numbers, so new beans soon count.
+//     used. All that teach make the numbers, up to the newest 20 (Skorch).
 //
 //  3. The numbers in use are kept in /predict.json on the card (so an update keeps
 //     them); BUILT-IN deletes it and goes back to Skorch's numbers (config.h). BUILT-IN and

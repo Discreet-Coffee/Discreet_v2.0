@@ -80,6 +80,14 @@ bool maintenanceAsk();
 void continueInMaintenance();
 void cancelInMaintenance();
 
+// The water tank (tank.h, Skorch 2026-12-23): when little may be left, the pump waits the same way and the
+// screens ask the user to check the tank. Turning the brew switch off and on again within 10 s also carries
+// on, so a machine with no touchscreen is never stuck. Flush mode and the tests do not ask.
+void setWaterCheck(bool (*waterIsLow)());
+bool tankAsk();
+void continueAnyway();
+void cancelForTank();
+
 // The cup question (learning, Skorch 2026-12-21): once the brew switch goes off after a logged
 // shot (LOG SHOTS on) with no scale to weigh it (at least 5 s of pumping, no error), the screen and the web
 // page ask what the cup weighed. While learning, predicted weight does not stop the shot. Pending until answered or skipped, or the next shot starts.

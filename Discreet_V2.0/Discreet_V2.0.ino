@@ -39,6 +39,7 @@
 #include "settings.h"
 #include "shot.h"
 #include "storage.h"
+#include "tank.h"
 #include "temperature.h"
 #include "valve.h"
 #include "web_api.h"
@@ -115,6 +116,7 @@ void setup() {
   }
 
   profile::begin();                         // the selected pressure profile (needs the card; before the heater)
+  tank::begin();                            // the water used so far (needs the card)
 
   network::startUpdates();
   web_server::begin();
@@ -127,6 +129,7 @@ void setup() {
   // 4. The machine
   temperature::begin();
   shot::begin();                            // brew switch input, before the dimmer starts
+  shot::setWaterCheck(tank::low);           // little water left: a shot asks first (tank.h)
   pump::begin();
   network::startName();
   scale::begin();
@@ -149,6 +152,7 @@ void loop() {
   flow_lab::update(now);                    // the test shot log (flow_lab.h)
   opv_check::update(now);                   // E2 back on when no OPV check is running (opv_check.h)
   install_test::update(now);                // the new install test's heater part (install_test.h)
+  tank::update(now);                        // the water used: after everything that can run the pump (tank.h)
   memory_watch::update(now);
   buzzer::update();
 

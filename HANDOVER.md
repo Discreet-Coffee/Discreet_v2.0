@@ -12,10 +12,9 @@
   (2026-12-22) tested the pressures, then the machine browned out, most likely on the valve click (TODO.md item 40).
   **Not yet run on the machine:** the rest of that test.
 - **Public release (branch `main`):** machine V2.2.1, screen V1.3.3.
-- **Next:** finish the release (item 42). After it, small releases as V2.4.x (Skorch), working through the review of
-  2026-12-22 with him one point at a time (item 41). The learning shots are done (6, on 2026-12-23). The heater part
-  of the new install test and a real flush are planned for the clean install the same day.
-- **Tests:** 28 suites, run in WSL on Skorch's PC and on GitHub on every push to `main` or `dev`.
+- **Next:** the clean install on his machine and screen, then the release (item 42). After it, small releases as V2.4.x, and the
+  rest of the review of 2026-12-22 with him one point at a time (item 41).
+- **Tests:** 30 suites, run in WSL on Skorch's PC and on GitHub on every push to `main` or `dev`.
 - **Every flashed version:** a CHANGELOG.md entry, a "V2.x.y: ..." commit and a tag (CLAUDE.md).
 
 ## The project documents
@@ -55,6 +54,7 @@ DECISIONS.md, 7 and 8 TESTING.md, and 10 TODO.md. Nothing was dropped.
 | The machine | `temperature`, `pressure`, `pump`, `valve` | Heater and PID, pressure sensor, pump dimmer, release valve relay |
 | Weighing | `load_cell`, `ble_scale`, `scale` | The two scales, and the rules for trusting them |
 | Predicted weight | `predict`; `flow_lab` | The weight in the cup worked out from the pump (2026-12-11). Its calibration: the pump test, learning (every shot logged, the numbers refitted after each cup weight) and `/predict.json` |
+| Water tank | `tank` | How much water is left, counted from what the pump moves since the last TANK REFILLED (2026-12-23). Kept in `/tank.json`. Low: a shot asks first (`shot::setWaterCheck`) |
 | Checks | `opv_check`; `install_test` | The pressure sensor against the OPV. The test for a newly built machine: pressure, valve, heater (V2.3.13) |
 | The shot | `shot`, `control`, `machine_status` | Pre-infusion, bloom, extraction, weight stop. Commands from the buttons. One snapshot of the whole machine |
 | Network | `network`, `web_server`, `web_api`, `web_files` | Wi-Fi and updates, the standard interface (also used by the touchscreen), files |

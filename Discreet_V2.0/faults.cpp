@@ -156,6 +156,7 @@ const char* name(GoodNews code) {
     case GoodNews::kBluetoothScaleConnected:  return "Bluetooth scale connected";
     case GoodNews::kSteamReady:               return "Steam ready";
     case GoodNews::kMaintenanceAsk:           return "Maintenance mode: the pump is waiting";
+    case GoodNews::kTankAsk:                  return "Water may be low: the pump is waiting";
   }
   return "unknown";
 }
