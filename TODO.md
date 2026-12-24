@@ -31,7 +31,7 @@ plugged into the PC.** Claude's exact steps are in the workspace, `tools/release
 - [ ] NEW INSTALL with the pressures listed one by one, the full-screen TURN THE BREW SWITCH OFF, and the new beeps
 - [ ] A real flush: tap FLUSH, then the brew switch straight away
 - [x] The low water question (Skorch, 24 December): EMPTY, then a shot. It would not let him
-- [ ] Does the water count drain at the right rate? Fill to MAX, TANK REFILLED, use it, then top up to MAX from a weighed jug and compare with the count (it counts 10% high on purpose until told what is really left)
+- Does the water count drain at the right rate? Not measured before the release (Skorch, 24 December: most of the water goes in shots, and he will say if it does not work well). To measure it: fill to MAX, TANK REFILLED, use it, then top up to MAX from a weighed jug and compare (it counts 10% high on purpose until told what is really left)
 - [ ] How much does the tank hold, filled to the MAX line? (2.1 l is the shops' figure)
 - [ ] Predicted weight on: a 3 second flush by hand must not be in the list, a real shot must
 - [ ] Predicted weight stopping a shot, which it has never done on a real machine: after the learning, scale off, two shots at 36 g and one at 25 or 45 g, then weigh the cups
