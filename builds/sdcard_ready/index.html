@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <!-- The main web page: the same pages as the touchscreen (Brew, Controls,
-       Tuning, Profiles): a phone layout, or the screen's own layout in a wide
+       Settings, Profiles): a phone layout, or the screen's own layout in a wide
        window (app.js fitLayout), light or dark. Code in app.js,
        look in app.css, alerts in alerts.js. -->
   <title>Discreet Coffee</title>
@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#FFFFFF">
   <link rel="shortcut icon" sizes="152x152" href="/wall.png">
   <link rel="stylesheet" href="app.css">
-  <!-- dark mode before anything is drawn (the switch is on the Tuning page) -->
+  <!-- dark mode before anything is drawn (the switch is on the Settings page) -->
   <script>try { if (localStorage.getItem('discreetDark') === '1') document.documentElement.classList.add('dark'); } catch (e) {}</script>
   <script src="api.js" defer></script>
   <script src="alerts.js" defer></script>
@@ -82,19 +82,19 @@
       <div class="grid2" id="ctlGrid"></div>
     </section>
 
-    <!-- ============ TUNING (tab; called Defaults until 2026-12-20, the same as the screen) ============ -->
+    <!-- ============ SETTINGS (tab; Defaults until 2026-12-20, Tuning until 2026-12-24; its id is still "tuning") ============ -->
     <section id="page-tuning" class="page hidden">
       <div class="grid2 cfg-grid" id="tunGrid"></div>
       <div class="footer-line cfg-info" id="tunInfo"></div>
     </section>
 
-    <!-- ======================= PID (no tab: opened from Tuning) ======================= -->
+    <!-- ======================= PID (no tab: opened from Settings) ======================= -->
     <section id="page-pid" class="page hidden">
       <div class="grid2 cfg-grid" id="pidGrid"></div>
       <div class="footer-line cfg-info" id="pidInfo"></div>
     </section>
 
-    <!-- ======================= ADVANCED (no tab: opened from Tuning) ======================= -->
+    <!-- ======================= ADVANCED (no tab: opened from Settings) ======================= -->
     <section id="page-advanced" class="page hidden">
       <div class="grid2 cfg-grid" id="advGrid"></div>
       <div class="footer-line cfg-info" id="advInfo"></div>
@@ -161,7 +161,7 @@
   <nav class="tabbar">
     <button class="btn" data-tab="brew" type="button">Brew</button>
     <button class="btn" data-tab="controls" type="button">Controls</button>
-    <button class="btn" data-tab="tuning" type="button">Tuning</button>
+    <button class="btn" data-tab="tuning" type="button">Settings</button>
     <button class="btn" data-tab="profiles" type="button">Profiles</button>
   </nav>
 
@@ -287,7 +287,7 @@
     <button class="btn" id="refillNo" type="button">CANCEL</button>
   </div>
 
-  <!-- its size, and the same tuning at any time (Tuning, Advanced) -->
+  <!-- its size, and the same tuning at any time (Settings, Advanced) -->
   <div class="overlay hidden" id="sizeOv">
     <div class="sheet stack">
       <div class="ctitle">WATER TANK SIZE</div>

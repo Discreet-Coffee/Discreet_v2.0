@@ -188,7 +188,7 @@ const char* advice(HeadsUpCode code) {
     case HeadsUpCode::kLoadCellNotResponding: return "No readings from the load cell board. The shot carries on, with predicted weight if it is switched on, otherwise no weight stop. Check its wiring.";
     case HeadsUpCode::kSettingsBackupUsed:    return "config.json could not be read, so the last good copy was used. Check your settings and save them once.";
     case HeadsUpCode::kSettingsReset:         return "No readable settings file on the card. Copy your config.json back, or enter your settings again.";
-    case HeadsUpCode::kMemoryLow:             return "The machine carries on. Please screenshot the bottom of the Tuning page and send it to the developer.";
+    case HeadsUpCode::kMemoryLow:             return "The machine carries on. Please screenshot the bottom of the Settings page and send it to the developer.";
     case HeadsUpCode::kOwnWifi:               return "It could not join your Wi-Fi, so it started its own: Discreet Coffee (password discreetcoffee). Everything still works. It keeps trying your Wi-Fi.";
     case HeadsUpCode::kBrewSwitchOnAtStart:   return "The pump is waiting, so it can't start by itself. Turn the brew switch off, then on when you are ready.";
   }

@@ -358,7 +358,7 @@ void runValve(double bar) {
     char text[200];
     s_valve = Outcome::kFailed;
     snprintf(text, sizeof(text), "The pressure would not go: %.1f bar left after %u clicks. Check the relay's wiring to the 3-way valve. "
-             "If no relay is fitted, switch it off in Tuning, Advanced.", bar, static_cast<unsigned>(s_clicks));
+             "If no relay is fitted, switch it off in Settings, Advanced.", bar, static_cast<unsigned>(s_clicks));
     say(text);
     finish(Phase::kFailed);
   }
@@ -446,9 +446,9 @@ void runHeat() {
   if (inside && s_nowMs - s_insideMs >= config::kInstallSettleMs) { tempDone(); return; }
 
   if (s_nowMs - s_phaseMs >= config::kInstallTempMs) {
-    if (s_reached) snprintf(text, sizeof(text), "The temperature goes too far past %.0f C. Please check your PID values (Tuning, PID). Not sure which to use? "
+    if (s_reached) snprintf(text, sizeof(text), "The temperature goes too far past %.0f C. Please check your PID values (Settings, PID). Not sure which to use? "
                             "Ask on the Discord.", t);
-    else snprintf(text, sizeof(text), "The boiler did not get to %.0f C in 15 minutes. Check your PID values (Tuning, PID), then the heater relay (SSR) "
+    else snprintf(text, sizeof(text), "The boiler did not get to %.0f C in 15 minutes. Check your PID values (Settings, PID), then the heater relay (SSR) "
                   "and its wiring. Not sure? Ask on the Discord.", t);
     heaterFailed(text);
   } else if (s_nowMs - s_lastAskMs >= config::kInstallUnwatchedMs) {

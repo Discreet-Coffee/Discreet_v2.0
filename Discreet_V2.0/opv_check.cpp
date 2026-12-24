@@ -388,7 +388,7 @@ void handlePost() {
     if (shot::brewSwitchOn()) { sendError(*s_server, 409, "Turn the brew switch off first"); return; }
     if (shot::otherTestWaiting(&kRunner)) { sendError(*s_server, 409, "The pump test is waiting for the brew switch: stop it first"); return; }
     if (settings::active().pidOnly) { sendError(*s_server, 409, config::kTestNotInPidOnly); return; }
-    if (!valve::fitted()) { sendError(*s_server, 409, "This test needs the 3-way valve relay: switch it on in Tuning, Advanced"); return; }
+    if (!valve::fitted()) { sendError(*s_server, 409, "This test needs the 3-way valve relay: switch it on in Settings, Advanced"); return; }
     const double opv = doc["opvBar"] | 12.0;
     if (!(opv >= config::kOpvMinBar && opv <= config::kOpvMaxBar)) { sendError(*s_server, 400, "OPV must be 6 to 12 bar"); return; }
     const bool known = doc["known"] | true;

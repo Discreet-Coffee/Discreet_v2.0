@@ -4,13 +4,13 @@
 // Two layouts, chosen by the window's shape (fitLayout): a phone layout for
 // narrow or upright windows, and the touchscreen's own 1024 x 600 layout,
 // scaled to fit, for wide landscape windows (computers, tablets held sideways).
-// Light or dark colours, chosen on the Tuning page and kept by this browser.
+// Light or dark colours, chosen on the Settings page and kept by this browser.
 //
 //   Brew      pressure gauge, weight, temperature, shot timer, live graph, and
 //             PROFILES / BREW / STEAM / TARE / FLUSH
 //   Controls  + and - tiles for the Classic shot settings (greyed out, except
 //             brew temperature, while a pressure profile is in use)
-//   Tuning    saved brew and steam temperature and brew weight, SAVE; the ways into
+//   Settings  saved brew and steam temperature and brew weight, SAVE; the ways into
 //             PID (Kp, Ki, Kd, PID only) and ADVANCED (offsets, graph time, scale
 //             calibration, the OPV check, predicted weight); Wi-Fi and files; dark mode.
 //             The same pages as the touchscreen (2026-12-20), each with BACK
@@ -104,7 +104,7 @@ const discreet = (() => {
     return { text: d.source === 1 ? 'BLE SCALE' : d.source === 2 ? 'LOAD CELL' : d.source === 3 ? 'PREDICT' : 'SCALE', colour: 'green' };
   }
 
-  // the two lines at the bottom of Tuning, PID and Advanced (a third does not fit on a computer):
+  // the two lines at the bottom of Settings, PID and Advanced (a third does not fit on a computer):
   // the machine's version and why it last restarted, then its memory readings (lowest and spare are
   // the worst since the machine started)
   function versionLine(d) {
@@ -649,7 +649,7 @@ const discreet = (() => {
     setProfilesButton($('btnProfiles2'));
   }
 
-  // ============================================ Tuning, PID and Advanced ====
+  // =========================================== Settings, PID and Advanced ====
   // The saved settings these three pages edit (nine, plus the PID ONLY and TUNE PREDICT switches). Save writes them all at once.
   const FIELDS = {
     brewTempC:     { title: 'BREW TEMP °C', step: 1, dec: 0, colour: 'red' },
@@ -721,7 +721,7 @@ const discreet = (() => {
     const c = el('div', 'card tile nav-tile' + (install ? ' two-btn' : ''), grid);
     el('div', 'ctitle', c, install ? 'NEW MACHINE / BACK' : 'BACK');
     if (install) { const a = el('a', 'btn blue big-btn link-btn', c, 'NEW INSTALL'); a.href = '/install.html'; }
-    const b = el('button', 'btn big-btn', c, '‹  TUNING'); b.type = 'button'; b.dataset.go = 'tuning';
+    const b = el('button', 'btn big-btn', c, '‹  SETTINGS'); b.type = 'button'; b.dataset.go = 'tuning';
   }
   function spacer(grid) { el('div', 'tile spacer', grid); }     // an empty slot in the screen's layout
   function switchTile(grid, title, what, key) {
@@ -758,7 +758,7 @@ const discreet = (() => {
   }
   function refreshRelay() { if (relaySwitch && d && Date.now() - relaySentAt > 1500) relaySwitch.checked = d.valveRelay; }
 
-  // TUNING:    Brew temp - Steam temp - Brew weight    - Save
+  // SETTINGS:  Brew temp - Steam temp - Brew weight    - Save
   //            PID >     - ADVANCED > - Wi-Fi + files  - Dark mode
   // PID:       Kp        - Ki         - Kd             - Save
   //            PID only  -            -                - BACK

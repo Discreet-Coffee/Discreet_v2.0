@@ -2,7 +2,7 @@
 //  install_test.h  -  the new install test: does a freshly built machine work?
 //                     (Skorch, 2026-12-22, V2.4.0)
 //
-//  Started from NEW INSTALL (Tuning, Advanced) on the web page (install.html) or the
+//  Started from NEW INSTALL (Settings, Advanced) on the web page (install.html) or the
 //  touchscreen. It runs here, on the machine, so closing the page cannot confuse it.
 //  START selects Maintenance (30 C), so whatever happens next, even a power cut, the
 //  machine comes back cool. The boiler must be under 45 C to start.

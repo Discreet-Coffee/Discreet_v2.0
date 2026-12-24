@@ -275,7 +275,7 @@ void handleTank(WebServer& server) {
   } else if (strcmp(action, "cancel") == 0) {
     shot::cancelForTank();
   } else if (!tank::watched()) {
-    sendError(server, 409, "Set the tank size first (Tuning, Advanced)");
+    sendError(server, 409, "Set the tank size first (Settings, Advanced)");
     return;
   } else if (strcmp(action, "refilled") == 0) {
     saved = tank::refilled();

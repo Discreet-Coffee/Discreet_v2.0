@@ -294,7 +294,7 @@ constexpr double   kPredictTuneMaxErrorG  = 30.0;    // an answer further off th
 constexpr uint32_t kTestSwitchOnMs        = 10000;
 constexpr uint32_t kTestPartWayMs         = 600000;
 constexpr const char* kTestForgotten      = "Brew switch not turned on: the test has been reset. Tap START again";
-constexpr const char* kTestNotInPidOnly   = "PID only is on, so the test cannot control the pump. Switch it off first (Tuning, PID)";
+constexpr const char* kTestNotInPidOnly   = "PID only is on, so the test cannot control the pump. Switch it off first (Settings, PID)";
 
 // The pump test (flow_lab.h, on calibrate.html): open flow at each power, into a jug on a scale
 // The pump test's own list (calibrate.html START): the powers Skorch measured, 10 s each

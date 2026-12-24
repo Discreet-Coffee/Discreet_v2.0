@@ -29,7 +29,7 @@ need each other are named in both.
 - **New:** the new install test (pressure, valve, heater), Maintenance built in (30 C, where new machines start), the OPV check, predicted weight with learning (off until switched on), a switch that turns all weighing off, three starter profiles, "last restart" on the web page.
 - **New: the water tank** (Skorch, 2026-12-23). There is no sensor: the machine counts the water the pump moves since the last TANK REFILLED (a button on the Brew page, with a full-screen question first), in shots, flushes and tests, and keeps the count on the card. It counts a little high under pressure, on purpose: the first warning comes early rather than after the tank is dry, and one answer puts it right.
   - With under 0.3 l left (about 3 shots, each with a flush; a quarter of a small tank), the next shot waits and asks for the tank to be checked: CONTINUE WITH SHOT or CANCEL SHOT. Two short beeps. Turning the brew switch off and on again within 10 s also carries on, so a machine with no touchscreen is never stuck. A flush never asks.
-  - Below that it can be taught: if no water was added since TANK REFILLED, tap what is really left (1/3, 1/2, 2/3). That sets the level and how fast this machine empties its tank (kept until a new pump test, which changes the count). The same is under Tuning, Advanced, with EMPTY for a tank that ran dry with no warning.
+  - Below that it can be taught: if no water was added since TANK REFILLED, tap what is really left (1/3, 1/2, 2/3). That sets the level and how fast this machine empties its tank (kept until a new pump test, which changes the count). The same is under Settings, Advanced, with EMPTY for a tank that ran dry with no warning.
   - CONFIGURE TANK SIZE is there too, in the OPV tile: 2.1 l to start with (Gaggia Classic Evo Pro). 0 = plumbed in, never asks. Not in PID only: the machine does not run the pump then.
   - New: `tank.h`, the setting `tankLitres`, `/tank.json` on the card, `POST /api/tank`, "tank" in `/api/status`.
 - **Beeps you can't mix up** (Skorch, 2026-12-23: "it's impossible to know what the error beeps mean because they just happen so fast"). A beep now only says how serious it is, and the touchscreen and web page say what it is, with the same codes as before (E3, H1...):
@@ -52,7 +52,7 @@ need each other are named in both.
 - **No more load cell that isn't there** (safety question S10). With nothing connected, the load cell's data pin floats on an ESP32 and can look like a load cell that reads 0 g for ever; then predicted weight would never be used, on exactly the machines it is for. Now only a real board can be found. With a load cell fitted nothing changes. (Found by reading the library: whether it ever happened on a real machine is not known.)
 - `/api/status` "wifi" has `homeName`: the Wi-Fi it is on or trying to join (never the password), for the touchscreen's Wi-Fi pages.
 - **The weighing switch** on the web page is in the middle of the weight card, under the target weight (Skorch, 2026-12-23). On a phone it sat on top of the ring.
-- **Changed:** Defaults is now Tuning, with PID and Advanced pages. Themes are gone (light and dark stay).
+- **Changed:** the Defaults page is now called Settings, with PID and Advanced pages of its own (Skorch, 2026-12-24; it was called Tuning in the test versions). Themes are gone (light and dark stay).
 - **More room for the program:** 1.9 MB of the chip instead of 1.25, taken from a file area that was never used (the files are on the SD card). The program was at 97%, now 65%. Skorch, 2026-12-22.
   - Only a USB flash can change a chip's layout, so it comes with the full flash file ("Minimal SPIFFS (1.9MB APP with OTA)").
   - A machine updated over Wi-Fi keeps the old layout and works the same, until a later version is bigger than 1.25 MB.
@@ -70,11 +70,11 @@ need each other are named in both.
 - The learning sum itself is unchanged: tried on every combination of the 13 real shots, the only other one that also suited a
   different machine was half a gram better at most.
 - **Upgrading from V2.2.1, please read:**
-  - **a 3-way valve relay fitted? Switch "3-way valve relay fitted" on (Tuning, Advanced)**, or shots no longer let the pressure go;
+  - **a 3-way valve relay fitted? Switch "3-way valve relay fitted" on (Settings, Advanced)**, or shots no longer let the pressure go;
   - update the touchscreen (V1.5.0) and the web files on the SD card at the same time. Do not copy config.json over your own.
-- Otherwise the code is V2.3.17 (below) with the new version number and two small fixes: on a computer the web page's "Last restart" was cut off (it is now on the first of the two lines at the bottom of Tuning), and H7 names the Tuning page, not Defaults. V2.3.17 was never flashed on its own.
+- Otherwise the code is V2.3.17 (below) with the new version number and two small fixes: on a computer the web page's "Last restart" was cut off (it is now on the first of the two lines at the bottom of Settings), and H7 names the Settings page, not Defaults. V2.3.17 was never flashed on its own.
 - Skorch, 2026-12-22: "it is close enough, release it". Improvements follow as V2.4.x.
-- Tested: 31/31 suites (new: the tank, a start-up with it nearly empty, and the 13 real shots), shot_vs_prototype 0 differences. New checks for the learning, the uploads, other websites, E2, TARE, PID only and forgotten tests. ESP32 build 1,281,145 bytes (65% of the new layout). In the full flash file only the partition table differs from V2.2.1's start-up section.
+- Tested: 31/31 suites (new: the tank, a start-up with it nearly empty, and the 13 real shots), shot_vs_prototype 0 differences. New checks for the learning, the uploads, other websites, E2, TARE, PID only and forgotten tests. ESP32 build 1,281,161 bytes (65% of the new layout). In the full flash file only the partition table differs from V2.2.1's start-up section.
 - **Not tested on a real machine:** the answers above, how closely the water count follows a real tank (the low water question itself was tried by Skorch on 24 December), the learning, failed uploads, a real flush since the V2.3.15 fix, a restart with the brew switch on (H9), the version 2 circuit board, 60 Hz mains.
 - Web files changed since V2.3.16: `index.html`, `app.js`, `api.js`, `app.css`, `upload_page.js`, `calibrate.html`, `calibrate_page.js`, `opv.html`, `opv_page.js`, `install.html`, `install_page.js`. (All 24 are in the release's SD card zip.) Since V2.2.1: nearly all of them.
 

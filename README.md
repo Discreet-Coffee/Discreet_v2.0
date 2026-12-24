@@ -32,7 +32,7 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
   ([how it works](https://discreetcoffee.co.uk/predicted-weight))
 - **Water tank**: the machine counts the water it uses and asks you to check the tank before a
   shot when little is left. Tell it once what is really left and it learns your machine. Set
-  your tank's size under Tuning, Advanced (0 = plumbed in)
+  your tank's size under Settings, Advanced (0 = plumbed in)
 - **Tests for a new build**: the new install test checks the pressure, the valve and the
   heater, and the OPV check compares the pressure sensor with your OPV. A new machine starts
   in Maintenance, at 30 °C
@@ -94,19 +94,19 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
    wipe your Wi-Fi details and settings.
 3. **Start the machine.** With no Wi-Fi set, it runs its own network **Discreet Coffee**
    (password `discreetcoffee`). The touchscreen joins it by itself; set the machine's
-   Wi-Fi on the screen under **Tuning, WI-FI, MACHINE WI-FI** and both move to your
+   Wi-Fi on the screen under **Settings, WI-FI, MACHINE WI-FI** and both move to your
    network. Or join Discreet Coffee on a phone, open `http://192.168.4.1` and use the
    Config page. A normal start sounds 1 short beep. On your Wi-Fi,
    open `http://discreet.local`, or the IP address shown on the serial
    monitor (115200 baud). If it can't join your Wi-Fi it starts Discreet Coffee and
    sounds heads-up H8, and keeps trying yours.
 
-**The web page** has the same pages as the touchscreen (Brew, Controls, Tuning and
+**The web page** has the same pages as the touchscreen (Brew, Controls, Settings and
 Profiles). On a phone, or any narrow or upright window, it is laid out for a phone. On a
 computer, or a tablet held sideways, it switches by itself to the touchscreen's own layout,
 scaled to fit the window (never above twice the screen's size). Dark mode is a switch on the
-Tuning page and is kept by each browser. The Wi-Fi settings and the SD card files are under
-Tuning. Add it to your phone's home screen to use it like an app.
+Settings page and is kept by each browser. The Wi-Fi settings and the SD card files are under
+Settings. Add it to your phone's home screen to use it like an app.
 
 ### What it looks like
 
@@ -120,9 +120,9 @@ the same pages.
 | --- | --- |
 | ![Brew page in dark mode](docs/images/brew_dark.png) | <img src="docs/images/phone_brew.png" alt="Brew page on a phone" width="260"> |
 
-| Controls | Tuning | Advanced |
+| Controls | Settings | Advanced |
 | --- | --- | --- |
-| ![Controls](docs/images/controls.png) | ![Tuning](docs/images/tuning.png) | ![Advanced](docs/images/advanced.png) |
+| ![Controls](docs/images/controls.png) | ![Settings](docs/images/settings.png) | ![Advanced](docs/images/advanced.png) |
 
 | Profiles | Building a profile | Editing a step |
 | --- | --- | --- |
@@ -134,7 +134,7 @@ card, but not `config.json`. If you have the ESP32 developer tools, `builds/Disc
 also goes over Wi-Fi with `espota` (hostname `Discreet`, password `discreet`). The heater and pump
 switch off while an update runs.
 
-**A 3-way valve relay fitted?** Since V2.4.0, switch on **3-way valve relay fitted** (Tuning,
+**A 3-way valve relay fitted?** Since V2.4.0, switch on **3-way valve relay fitted** (Settings,
 Advanced), or shots don't let the pressure go at the end.
 
 ---
