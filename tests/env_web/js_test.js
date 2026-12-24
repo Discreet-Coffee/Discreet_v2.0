@@ -162,6 +162,16 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     const tk = L.readStatus(Object.assign({}, status, { brewSwitchOn: true, shotState: 'hold', tank: { on: true, leftL: 0.21, low: true, ask: true } }));
     check(tk.tank.ask && tk.tank.leftL === 0.21 && !tk.scaleHold && L.weightLabel(tk).text === 'PUMP WAITING', 'the tank may be low: waiting, not zeroing the scale');
     check(L.readStatus({ settings: {} }).tank.on === false && L.readStatus({ settings: {} }).tank.ask === false, 'an older machine: no tank to watch');
+    // the weight line on the graph (Skorch, 2026-12-24): real readings from his machine, where the cup weighs 257.6 g until the scale is zeroed
+    const play = (rows, extra = {}) => { let line = null; return rows.map(([state, s, g, trust]) => { const r = L.weightPoint(L.readStatus(Object.assign({}, status, { brewSwitchOn: true, scaleOn: true, scaleSource: 'loadCell',
+      shotState: state, shotSeconds: Math.max(0, Math.floor(s)), weightG: g, scaleTrust: trust || 'trusted' }, extra)), line, 9e5 + s * 1000); line = r.line; return r.g; }); };
+    const wl = play([['idle', -2.5, 257.6, 'ignored'], ['hold', -2, 257.59, 'checking'], ['hold', -1.5, 257.53, 'checking'], ['hold', -0.5, 0.02, 'checking'], ['extraction', 0.2, 0.05], ['extraction', 3.6, 1.52], ['extraction', 8.4, 18.52], ['extraction', 12.4, 35.59], ['weightReached', 13.2, 42.46]]);
+    check(wl.slice(0, 4).every((v) => v === null) && wl[4] === 0.05, 'the weight line starts at 0 with the pump, never at the weight of the cup'); check(wl[5] === 1.52 && wl[7] === 35.59 && wl[8] === 42.46, 'and then follows the coffee, drips included');
+    check(play([['extraction', 0, 0], ['extraction', 15, 12], ['extraction', 16, -15.6, 'ignored'], ['extraction', 18, 18.1, 'ignored']]).join() === '0,12,,18.1', 'a cup that slides off leaves a gap, not a line to the bottom');
+    check(play([['extraction', 0, 0], ['extraction', 20, 20], ['extraction', 20.5, 75], ['extraction', 21, 71], ['extraction', 21.5, 22]]).join() === '0,20,,,22', 'a knock in mid-shot leaves a gap, not a spike');
+    check(play([['extraction', 0, 0], ['extraction', 20, 20], ['extraction', 20.5, 60], ['extraction', 23, 62], ['extraction', 26, 64]]).join() === '0,20,,,64', 'a weight that stays: the line goes on from there, after a gap');
+    check(play([['extraction', 0, 257.6, 'ignored'], ['extraction', 40, 257.6, 'ignored']], { flushMode: true }).every((v) => v === null) && play([['extraction', 40, 257.6, 'ignored']]).every((v) => v === null), 'a flush, or a scale that was not zeroed: no weight line at all');
+    check(play([['extraction', 10, 24.1]])[0] === 24.1 && play([['preinfusion', 0, 0], ['extraction', 12, 9.5]], { scaleSource: 'predict' }).join() === '0,9.5', 'the page opened in mid-shot, and predicted weight: drawn');
     { const page = fs.readFileSync(W + 'index.html', 'utf8'), app = fs.readFileSync(W + 'app.js', 'utf8');
       const ids = [...new Set([...app.matchAll(/\$\('(\w+)'\)/g)].map((m) => m[1]))].filter((id) => !['pageToast', 'btnProfiles2'].includes(id));
       const missing = ids.filter((id) => !page.includes('id="' + id + '"') && !app.includes(".id = '" + id + "'")); check(missing.length === 0, 'index.html has every part app.js asks for: ' + missing);

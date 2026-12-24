@@ -88,6 +88,7 @@ const discreet = (() => {
       lastRestart: j.lastRestart || '',   // why the machine last restarted (V2.3.12)
     };
     d.scaleHold = brewOn && j.shotState === 'hold' && !d.maintAsk && !d.tank.ask;
+    d.pouring = brewOn && !d.maintAsk && !d.tank.ask && ['preinfusion', 'bloom', 'extraction'].includes(j.shotState);
     d.weightStopOff = brewOn && !d.scaleHold && d.source > 0 && j.scaleTrust === 'ignored';
     if (d.profileName) d.targetWeight = prof.stopAtWeightG || 0;   // a profile's own stop weight
     return d;
@@ -250,7 +251,18 @@ const discreet = (() => {
     return { wide, scale: wide ? Math.min(fit, LAYOUT.maxScale) : 1 };
   }
 
-  const logic = { limits, applyLimits, readStatus, weightLabel, infoLines, versionLine, timerText, tempColour, profileFromJson,
+  // The weight to draw on the graph, or null. The scale reads the cup until it has been zeroed for the shot, and that drew a line
+  // from top to bottom (Skorch, 2026-12-24). So the line starts at 0 with the pump, once the scale has been zeroed, and only goes
+  // where coffee can take it: 8 g a second (the machine's own limit) and 4 g for the scale itself. Anything else (a knock, a cup that
+  // slides off or is lifted) leaves a gap: a jump is never drawn. A flush, or a scale that was not zeroed, draws no weight at all.
+  // The same as the touchscreen. line: this shot's, null until the pump runs, then { draw, g, at }: the last weight drawn, and when.
+  function weightPoint(d, line, now) {
+    if (!line && d.pouring) line = { draw: !d.flushMode && !d.weightStopOff, g: 0, at: now - d.seconds * 1000 };
+    if (!line || !line.draw || !d.scaleOn || d.weight < -3 || Math.abs(d.weight - line.g) > 4 + 8 * (now - line.at) / 1000) return { line, g: null };
+    return { line: { draw: true, g: d.weight, at: now }, g: Math.max(0, d.weight) };
+  }
+
+  const logic = { limits, applyLimits, readStatus, weightLabel, weightPoint, infoLines, versionLine, timerText, tempColour, profileFromJson,
                   profileToJson, stepText, profileSummary, template, stepChange, nameTaken, profileOrder, cleanName, trim, clamp, layoutFor,
                   tempToChart, weightTop };
 
@@ -449,11 +461,14 @@ const discreet = (() => {
   }
   function push(arr, v) { arr.shift(); arr.push(v); }
 
+  let weightLine = null;                       // this shot's (weightPoint)
   function sample(shotActive) {
     if (shotActive) {
       series.wmax = weightTop(d.targetWeight);
       push(series.p, d.pressure * 10);
-      push(series.w, d.scaleOn ? d.weight : null);
+      const wp = weightPoint(d, weightLine, Date.now());
+      weightLine = wp.line;
+      push(series.w, wp.g);
       push(series.wt, d.scaleOn ? d.targetWeight : null);
     }
     series.centre = d.setpoint;                                 // the lines are drawn around the set temperature
@@ -461,7 +476,7 @@ const discreet = (() => {
     push(series.tt, d.setpoint);
     drawChart();
   }
-  function clearShotLines() { ['p', 'w', 'wt'].forEach((k) => series[k].fill(null)); }
+  function clearShotLines() { ['p', 'w', 'wt'].forEach((k) => series[k].fill(null)); weightLine = null; }
 
   function drawChart() {
     const c = $('chart');
@@ -628,9 +643,8 @@ const discreet = (() => {
     profCard = el('div', 'card tile hidden', grid);
     el('div', 'ctitle', profCard, 'PROFILE IN USE');
     el('div', 'dname', profCard, '').id = 'ctlProfName';
-    el('div', 'sub small', profCard, 'It sets the greyed-out tiles. Brew temp still nudges it.');
+    el('div', 'sub small', profCard, 'It sets the greyed-out tiles. Brew temp still nudges it.').style.marginBottom = '10px';
     const pb = el('button', 'btn blue', profCard, 'PROFILES'); pb.type = 'button'; pb.dataset.go = 'profiles'; pb.id = 'btnProfiles2';
-    pb.style.marginTop = '10px';
   }
 
   function updateControls() {
@@ -770,7 +784,7 @@ const discreet = (() => {
     saveCard(tg);
     navTile(tg, 'PID', 'Kp, Ki, Kd and PID only mode', 'PID', 'pid');
     navTile(tg, 'ADVANCED', 'Offsets, valve, load cell, OPV, predicted weight and new install', 'ADVANCED', 'advanced');
-    const wf = el('div', 'card tile nav-tile', tg);
+    const wf = el('div', 'card tile nav-tile wifi-tile', tg);
     el('div', 'ctitle', wf, 'WI-FI AND FILES');
     el('div', 'sub center nav-what', wf, 'The machine\'s Wi-Fi, and the files on its SD card');
     const wb = el('div', 'btns2', wf);
