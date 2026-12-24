@@ -2,7 +2,7 @@
 //  opv_check.h  -  the OPV check: is the pressure sensor right? (Skorch, 2026-12-20)
 //
 //  A post-installation check, run from opv.html (Post-installation checks on the
-//  Defaults page). The OPV (over-pressure valve) opens at a known pressure, 12 bar on
+//  Settings page). The OPV (over-pressure valve) opens at a known pressure, 12 bar on
 //  most machines, so pushing just past it with a blind basket shows whether the
 //  sensor agrees: water from the OPV's pipe by the time the sensor says 1 bar more.
 //  With "Not sure" there is no target: the climb goes on (190 to 3 bar, then 150) until

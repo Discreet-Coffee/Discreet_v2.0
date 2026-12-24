@@ -151,6 +151,11 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     after = () => { deaf = true; }; await send('Other', '', 400); check(sent[0][1].password === '' && nodes.result.textContent.includes('has left this network') && nodes.result.textContent.includes('192.168.4.1'), 'Wi-Fi: the machine leaves this network: what to do, both ways'); deaf = false;
     refuse = 'could not save'; await send('MyNet', 'longenough', 20); check(nodes.result.textContent === 'Not sent: could not save', 'Wi-Fi: the machine\'s own reason'); refuse = '';
     nodes.show.l.click(); check(nodes.password.type === 'text' && nodes.show.textContent === 'HIDE', 'Wi-Fi: SHOW shows the password'); nodes.show.l.click(); check(nodes.password.type === 'password', 'Wi-Fi: and HIDE hides it'); }
+  // ---- no page left behind (Skorch, 2026-12-24): every page on the card is reached from the main page, and every link leads somewhere ----
+  { const pages = fs.readdirSync(W).filter((f) => f.endsWith('.html') && f !== 'index.html'), main = fs.readFileSync(W + 'index.html', 'utf8') + fs.readFileSync(W + 'app.js', 'utf8');
+    const lost = pages.filter((f) => !main.includes("'/" + f + "'") && !main.includes('"/' + f + '"')); check(lost.length === 0, 'every page is reached from the main page: ' + lost);
+    const dead = pages.concat('index.html').flatMap((f) => [...fs.readFileSync(W + f, 'utf8').matchAll(/(?:href|src)="\/?([\w.-]+\.(?:html|js|css|png))"/g)].map((m) => m[1])).filter((f) => !fs.existsSync(W + f)); check(dead.length === 0, 'every link and file leads somewhere: ' + dead);
+    const back = pages.filter((f) => !/href="\/#(advanced|tuning)"[^>]*>BACK</.test(fs.readFileSync(W + f, 'utf8'))); check(back.length === 0, 'BACK goes to the page it was opened from: ' + back); }
   // ---- Maintenance, the profile order and the starter profiles (V2.4.0) ----
   { const ctx = { console, setTimeout: () => 0 }; vm.createContext(ctx); vm.runInContext(fs.readFileSync(W + 'app.js', 'utf8') + ';this.L = discreet.logic;', ctx); const L = ctx.L;
     check(L.profileOrder(['Maintenance', 'Blooming Espresso', 'Turbo Shot'], ['Maintenance']).join('|') === 'Maintenance||Blooming Espresso|Turbo Shot', 'the list: Maintenance, Classic, then the card\'s own');

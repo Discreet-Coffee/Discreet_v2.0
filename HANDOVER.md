@@ -4,10 +4,10 @@
 
 ## Where things stand (24 Dec 2026)
 
-- **The release: machine V2.4.0 and screen V1.5.0**, the first since V2.2.1 and V1.3.3. What it holds is in CHANGELOG.md, and what has
+- **Released on 24 December 2026: machine V2.4.0 and screen V1.5.0**, the first since V2.2.1 and V1.3.3. What it holds is in CHANGELOG.md, and what has
   not been tried on a real machine is in the release notes and TESTING.md.
 - **On Skorch's machine and screen since 24 December:** the released builds. V2.4.0 went on by USB after a full wipe on 23 December. The
-  new install test has passed twice, with the relay on. Two shots were pulled on 24 December (TESTING.md).
+  new install test has passed every time, with the relay on, two shots were pulled, and a shot stopped by itself on the weight (TESTING.md).
 - **After it:** small releases as V2.4.x and V1.5.x. What to do next is in TODO.md: predicted weight stopping real shots, the ideas
   from the Wi-Fi trouble (item 43), and the rest of the review of 22 December, one point at a time (item 41).
 - **Tests:** 31 suites, run in WSL on Skorch's PC and on GitHub on every push to `main` or `dev`.
@@ -25,11 +25,11 @@
 | `HISTORY.md` | The old status paragraphs, newest first |
 | `CLAUDE.md` | The rules for working on the code |
 | `BUILDING.md` | How to build, test and flash with the tools on Skorch's PC |
-| `docs/REVIEW_REPORT.md` | The overnight audit of 2026-12-16 |
-| `docs/CLEANUP-NOTES.md` | The tidy-up of 21 December, and what was left alone on purpose |
 
 Until 2026-12-21 all of this was one HANDOVER.md: its section 1 is now HISTORY.md, sections 4 and 5
-DECISIONS.md, 7 and 8 TESTING.md, and 10 TODO.md. Nothing was dropped.
+DECISIONS.md, 7 and 8 TESTING.md, and 10 TODO.md. Nothing was dropped. Three finished documents left before the release of V2.4.0:
+the audit of 2026-12-16 (`docs/REVIEW_REPORT.md`), the tidy-up notes of 2026-12-21 (`docs/CLEANUP-NOTES.md`) and the first test checklist.
+Their open ideas are TODO item 44; to read one: `git show aa83d4c:docs/REVIEW_REPORT.md`.
 
 ## What is in the repository (Discreet-Coffee/Discreet_v2.0)
 
@@ -63,7 +63,7 @@ DECISIONS.md, 7 and 8 TESTING.md, and 10 TODO.md. Nothing was dropped.
 1. Make a folder `Discreet` and put every file from the firmware list in it.
 2. Use the **same libraries as the prototype**: ArduinoJson 7.4.3 (README; version 7 is needed since 2026-12-18: the code uses its style of call, D-104), DimmableLight (`dimmable_light.h`), MAX6675 (`max6675.h`), PID\_v1, NimBLE-Arduino 2.x (the code uses `NimBLEScanCallbacks`), HX711 (Bogdan Necula). The Wi-Fi, WebServer, SD, SPI, ArduinoOTA and ESPmDNS libraries come with the ESP32 board package.
 3. Choose the partition scheme **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)** (since V2.4.0; before, Default 4MB with spiffs). It has two program slots, which updates over Wi-Fi need. Only an upload by USB changes a chip's layout.
-4. Copy the contents of `sdcard/` to the card, **keeping your own** `chart.js`, `gauge.min.js`, `wall.png`. Delete any old `Theme-*.css`, `themes.html` and `themes_page.js` (themes were removed in V2.3.0). Your old `config.json` is read as it is (old key names accepted) and is rewritten with the new names on the first save.
+4. Copy the contents of `sdcard/` to the card. Updating? Not `config.json`: your own is read as it is (old key names accepted) and is rewritten with the new names on the first save. Files from older versions do no harm; none of the version 1 pages (`chart.js`, `gauge.min.js`, `themes.html`, `Theme-*.css`) are used any more.
 5. Version 1 web pages and the version 1 touchscreen firmware do not work with V2: the old addresses were removed on 2026-12-02. Use the pages in `sdcard/` and the updated touchscreen.
 
 ## Error codes

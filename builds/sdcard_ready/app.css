@@ -270,7 +270,7 @@ body:not(.wide) .info-link { white-space: normal; overflow-wrap: anywhere; line-
 .alert-message.good-news { border-color: var(--green); }
 
 /* ===========================================================================
-   Dark mode (the Defaults page's switch; this browser only). The touchscreen's
+   Dark mode (the Settings page's switch; this browser only). The touchscreen's
    own dark colours.
    ======================================================================== */
 :root.dark {

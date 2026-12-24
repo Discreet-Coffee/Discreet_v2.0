@@ -23,13 +23,13 @@ Run `tests/run_all.sh`. The tests use stand-ins for the Arduino libraries, so th
 | `memory_watch` | H7 sounds once when the lowest free memory drops under 20 KB or any task's spare stack under 0.5 KB, never while memory is healthy, and only once per power-on (added 2026-12-04) |
 | `web_page_scripts` | The real page scripts run against the real JSON the firmware produces |
 
-Last run: **25 suites passed, 0 failed** on 2026-12-16 (the audit branch, with ArduinoJson 7.4.3 in the tests from now on; `REVIEW_REPORT.md`). Before that: 23 on 2026-12-09 (V2.2.0; `wifi_mode` added, and the whole-firmware scenario for no Wi-Fi now checks the own network, H8, the retry, the question and switching back). Before that: 22 on 2026-12-04 (V2.1.2; `memory_watch` added) (see `test_results.txt`). The `profiles` suite was added on 2026-12-03, and `web_api` and `web_page_scripts` check the version number and memory readings since V2.1.1.
+Last run: **31 suites passed, 0 failed** on 2026-12-24 (V2.4.0, on GitHub; `test_results.txt`). It was 22 on 2026-12-04 (V2.1.2).
 
 Two problems the tests found and that are fixed: settings recovery wrote a truncated file (the JSON library was editing the text in place); and the hold state from one shot leaked into the next.
 
 The tests run in WSL on Skorch's PC (command in CLAUDE.md).
 
-### On the machine (`docs/machine_test_checklist.html`)
+### On the machine
 
 Built with ESP32 core 2.0.17 and the prototype's libraries. V2.1.2: flash 1,208,449 bytes (92% of the 1.2 MB app slot), globals 77,848 bytes (first V2 build: 1,193,853 and 61,320; prototype: 1,172,605 and 61,072). Flashed by USB on 2026-12-01, updated over Wi-Fi since.
 
