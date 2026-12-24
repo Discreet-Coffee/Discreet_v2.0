@@ -355,6 +355,7 @@ constexpr uint32_t kInstallBumpMs         = 3000;    // TUNE
 constexpr uint32_t kInstallGiveUpMs       = 5000;    // at the most power for this long, and still not there: that is its limit
 constexpr uint32_t kInstallHoldMs         = 2000;    // pump off at each step (Skorch: a couple of seconds)
 constexpr double   kInstallLeakBar        = 1.5;     // losing more than this in that time is a leak. TUNE
+constexpr double   kInstallRiseBar        = 1.0;     // climbing more than this in that time: the pump has not stopped. TUNE (0.3 on Skorch's machine)
 constexpr double   kInstallCutBar         = 11.5;    // never past this: the reading is not trusted above it
 constexpr uint32_t kInstallDryMs          = 15000;   // still under kInstallDryBar after this: no water, or no reading
 constexpr double   kInstallDryBar         = 1.0;

@@ -13,11 +13,25 @@
   const colour = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
   const show = (id, on) => $(id).classList.toggle('hidden', !on);
 
+  // One for each pressure, the same way: it passes once it has held for 2 s with the pump off, and says what it held.
+  function barCells(j) {
+    const held = j.held || [], at = held.findIndex((h) => !(h > 0));      // the one it is on, or stopped at
+    return !j.held ? [] : (j.bars || []).map((b, i) => {
+      const name = b + ' bar';
+      if (held[i] > 0) return [name, 'OK, held ' + held[i].toFixed(1), 'ok'];
+      if (j.pressure === 'ok') return [name, 'OK', 'ok'];                  // (the machine restarted since)
+      if (i !== at) return [name, '-', ''];
+      if (j.pressure === 'failed') return [name, 'FAILED', 'bad'];
+      if (j.pressure === 'warning') return [name, 'NOT REACHED', 'warn'];
+      return j.phase === 'climb' ? [name, 'CLIMBING...', 'warn'] : j.phase === 'hold' ? [name, 'HOLDING...', 'warn'] : [name, '-', ''];
+    });
+  }
+
   // One line for each check: [name, what happened, class]
   function checkLines(j) {
     const done = { ok: ['OK', 'ok'], warning: ['CHECK IT', 'warn'], skipped: ['SKIPPED', 'warn'], failed: ['FAILED', 'bad'] };
     const line = (name, result, now) => [name].concat(done[result] || [now ? 'TESTING...' : '-', now ? 'warn' : '']);
-    const lines = [line('Pressure, 3 to 10 bar', j.pressure, j.phase === 'climb' || j.phase === 'hold'),
+    const lines = [line('Pressure, held for 2 s at each', j.pressure, j.phase === 'climb' || j.phase === 'hold'),
       line('3-way valve', j.valve, j.phase === 'release' || j.phase === 'reopen')];
     (j.temps || []).forEach((t, i) => {
       const name = 'Heater, ' + t.c + ' °C';
@@ -70,9 +84,19 @@
     }
     const box = $('checks');
     box.textContent = '';
-    checkLines(j).forEach(([name, text, cls]) => {
-      const li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('b');
-      s.textContent = name; b.textContent = text; b.className = cls; li.append(s, b); box.append(li);
+    const row = (tag, [name, text, cls]) => {
+      const r = document.createElement(tag), s = document.createElement('span'), b = document.createElement('b');
+      s.textContent = name; b.textContent = text; b.className = cls; r.append(s, b);
+      return r;
+    };
+    const cells = barCells(j);
+    checkLines(j).forEach((line, i) => {
+      box.append(row('li', line));
+      if (i || !cells.length) return;
+      const li = document.createElement('li');                             // under "Pressure": 3 to 10 bar, one by one
+      li.className = 'bars';
+      cells.forEach((c) => li.append(row('div', c)));
+      box.append(li);
     });
     $('now').textContent = 'Brew switch ' + (j.brewSwitchOn ? 'on' : 'off') + '   ' + j.temperatureC.toFixed(1) + ' °C' +
       (PUMP.includes(j.phase) ? '   ' + j.pressureBar.toFixed(1) + ' bar   pump ' + j.pumpPower : '');

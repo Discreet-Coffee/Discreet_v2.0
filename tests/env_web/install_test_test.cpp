@@ -31,6 +31,9 @@ static int failures = 0;
 static double g_bar = 0, g_opv = 12, g_leakPerS = 0, g_capPerPower = 0;      // cap: bar per unit of pump power (0 = none)
 static double g_leftAfterClick = 0.02;                                        // of the pressure (12 bar to 0 on Skorch's machine)
 static bool g_relayWorks = true, g_groupEmpty = false, g_dry = false;
+static bool g_pumpStuck = false;                                              // the dimmer is shorted: full power, whatever it is told
+static double g_coast = 0;                                                    // bar it still climbs once the pump is stopped
+static int g_lastLv = 0;
 // The boiler: the element has some lag, so it overshoots, and it cools slowly.
 static double g_c = 25, g_element = 0, g_heatPerS = 1.0, g_lagS = 4;
 static bool g_ssrStuck = false, g_heaterDead = false, g_noThermo = false;
@@ -39,7 +42,9 @@ static uint32_t g_dt = 1;
 static void tick(bool brewOn) {
   fakeNow() += g_dt; const uint32_t now = fakeNow(); const double dt = g_dt / 1000.0;
   pinInputs()[pins::kDimmerSync] = brewOn ? ((now % 10 != 9) ? 0 : 1) : 1;
-  const int lv = brewOn ? DimHistory::last() : 0;
+  const int lv = brewOn ? (g_pumpStuck ? 255 : DimHistory::last()) : 0;
+  if (brewOn && lv == 0 && g_lastLv > 0) g_bar += g_coast;
+  g_lastLv = lv;
   const bool valveOpen = brewOn && !(valve::isReleased() && g_relayWorks);
   if (!valveOpen) g_groupEmpty = true;
   else {
@@ -74,9 +79,10 @@ int main() {
   auto file = [&](const char* n) { std::string f; FILE* fp = fopen((fakeState().root + n).c_str(), "r"); static char b[65536];
                                    size_t k = fp ? fread(b, 1, sizeof(b), fp) : 0; if (fp) fclose(fp); f.assign(b, k); return f; };
   auto cool = [&]() { g_c = 25; g_element = 0; g_bar = 0; g_opv = 12; g_leakPerS = 0; g_capPerPower = 0; g_relayWorks = true; g_leftAfterClick = 0.02; g_dry = false; g_groupEmpty = false;
-                      g_ssrStuck = g_heaterDead = g_noThermo = false; g_dt = 1; faults::begin(); run(1500, false); post("reset"); };
+                      g_ssrStuck = g_heaterDead = g_noThermo = g_pumpStuck = false; g_coast = 0; g_dt = 1; faults::begin(); run(1500, false); post("reset"); };
   auto relay = [&](bool on) { settings::setValveRelay(on); };
   // The brew switch on until the pump part is over (or ms).
+  auto held = [&](int i) { return get()["held"][i].as<double>(); };              // the pressure after the hold (0 = not passed)
   struct Trace { std::vector<double> holds; int clicks = 0; int maxPower = 0; double maxBar = 0; bool e2 = false; bool heated = false; };
   auto pumpPart = [&](long ms) {
     Trace t; bool wasReleased = false; std::string last;
@@ -117,6 +123,8 @@ int main() {
     CHECK(t.holds.size() == 8, "it holds at 3, 4, 5, 6, 7, 8, 9 and 10 bar");
     bool near = t.holds.size() == 8; for (size_t i = 0; near && i < 8; i++) near = t.holds[i] >= 3.0 + i - 0.05 && t.holds[i] <= 3.4 + i;
     CHECK(near, "each hold is at its pressure");
+    bool passes = get()["held"].size() == 8 && get()["bars"].size() == 8; for (int i = 0; i < 8; i++) passes = passes && fabs(held(i) - t.holds[i]) < 0.1;
+    CHECK(passes, "every step has its own result: the pressure it held (Skorch, 2026-12-24)");
     CHECK(t.maxPower == 150, "150 was enough, so the power never went up");
     CHECK(t.maxBar < 11 && !t.e2, "never far past 10 bar, and no E2");
     CHECK(t.clicks == 1, "one click of the valve is enough");
@@ -131,8 +139,21 @@ int main() {
     CHECK(fabs(temperature::targetDisplayC() - 30) < 0.01 && std::string(profile::activeName()) == "Maintenance", "afterwards back to 30 C, still in Maintenance");
     CHECK(d["graph"] == "temperature" && d["rowCount"].as<int>() > 10 && d["rows"].size() <= 40, "the temperature graph has rows, 40 at a time at most");
     const std::string p = file("/installtest_pressure.csv"), h = file("/installtest_temperature.csv");
+    CHECK(p.find("# 3 bar: held at 3.") != std::string::npos && p.find("# 10 bar: held at 10.") != std::string::npos && p.find("not passed") == std::string::npos, "the file has each step too");
     CHECK(p.find("seconds,pressureBar,pumpPower") != std::string::npos && h.find("# 90 C:") != std::string::npos && h.find("passed") != std::string::npos, "both files are on the card");
-    CHECK(post("reset") == 200 && phase() == "idle" && get()["rowCount"] == 0, "reset clears it"); }
+    CHECK(post("reset") == 200 && phase() == "idle" && get()["rowCount"] == 0 && held(0) == 0 && held(7) == 0, "reset clears it"); }
+
+  printf("Each pressure step passes only once it has held (Skorch, 2026-12-24):\n");
+  { cool(); relay(false); post("start"); long i = 0;
+    for (; i < 60000 && !(phase() == "hold" && get()["step"] == 1); i++) tick(true);
+    CHECK(held(0) > 2.9 && held(1) == 0, "holding at 4 bar: 3 bar has passed, 4 bar has not yet");
+    run(1800, true); CHECK(held(1) == 0 && phase() == "hold", "nor after 1.8 s of the hold"); run(400, true); CHECK(held(1) > 3.9 && phase() == "climb", "after 2 s it has, and only then does it climb on");
+    post("stop"); run(500, false); }
+  { cool(); relay(false); g_coast = 0.6; post("start"); pumpPart(200000);
+    CHECK(get()["pressure"] == "ok" && held(0) > 3.5 && held(0) < 3.8, "going 0.6 bar over and staying there passes, and the result shows it"); post("stop"); run(500, false); }
+  { cool(); relay(true); g_pumpStuck = true; post("start"); Trace t = pumpPart(200000); auto d = get();
+    CHECK(phase() == "failed" && d["pressure"] == "failed" && held(0) == 0 && std::string(d["message"].as<const char*>()).find("kept climbing") != std::string::npos, "a pump that does not stop fails at the first step, and it says so");
+    CHECK(t.maxBar < 5, "within about 1 bar, long before the 11.5 bar cut"); g_pumpStuck = false; run(500, false); }
 
   printf("No relay:\n");
   { cool(); relay(false); CHECK(post("start") == 200, "it can still run");
@@ -155,6 +176,7 @@ int main() {
   { cool(); relay(true); g_opv = 9.3; post("start"); Trace t = pumpPart(300000); auto d = get();
     CHECK(d["pressure"] == "warning" && std::string(d["warning"].as<const char*>()).find("9 bar OPV") != std::string::npos, "it says you probably have a 9 bar OPV");
     CHECK(t.maxPower == 190 && t.holds.size() == 7, "after trying up to 190 power");
+    CHECK(held(6) > 8.9 && held(7) == 0, "3 to 9 bar passed, 10 did not");
     CHECK(d["valve"] == "ok" && phase() == "switchOff", "and carries on to the valve");
     heatPart(3600000); d = get(); CHECK(d["phase"] == "passed" && std::string(d["message"].as<const char*>()).find("something to check") != std::string::npos, "the end says there is something to check"); }
 
@@ -166,7 +188,7 @@ int main() {
   { cool(); relay(true); g_opv = 6.4; post("start"); pumpPart(300000); auto d = get();
     CHECK(phase() == "failed" && d["pressure"] == "failed" && std::string(d["message"].as<const char*>()).find("6.4 bar") != std::string::npos, "stuck at 6.4 bar: it fails and says so"); run(500, false); }
   { cool(); g_dry = true; post("start"); pumpPart(100000); CHECK(phase() == "failed" && std::string(get()["message"].as<const char*>()).find("No pressure") != std::string::npos, "a dry pump: No pressure, inside 15 s or so"); run(500, false); }
-  { cool(); g_leakPerS = 0.8; post("start"); pumpPart(200000); CHECK(phase() == "failed" && std::string(get()["message"].as<const char*>()).find("leaking") != std::string::npos, "a leak is found at the first hold"); run(500, false); }
+  { cool(); g_leakPerS = 0.8; post("start"); pumpPart(200000); CHECK(phase() == "failed" && std::string(get()["message"].as<const char*>()).find("leaking") != std::string::npos && held(0) == 0, "a leak is found at the first hold, which does not pass"); run(500, false); }
 
   printf("Stopping the pump part:\n");
   { cool(); relay(true); post("start"); run(2000, true); CHECK(DimHistory::last() == 150, "climbing"); run(400, false);

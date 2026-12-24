@@ -9,7 +9,9 @@
 //
 //    1. PRESSURE, with cold water and a blind basket. The brew switch goes on. The pump
 //       runs at 150 to 3 bar, stops for 2 s, then 4, 5 ... 10 bar. A step not reached in
-//       10 s gets 5 more power every 3 s, up to 190. Losing 1.5 bar in the 2 s is a leak.
+//       10 s gets 5 more power every 3 s, up to 190. Losing 1.5 bar in the 2 s is a leak, and
+//       climbing 1 bar more is a pump that has not stopped. Each step passes after its 2 s, one
+//       line each on the page and the touchscreen (Skorch, 2026-12-24).
 //       Stuck at 8 bar or more: most likely a 9 bar OPV, a warning, and the test goes on.
 //       First, because it proves there is water in the boiler before the heater works, and
 //       a leak is cold water.

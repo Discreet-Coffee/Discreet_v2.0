@@ -182,6 +182,15 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     const wait = () => new Promise((r) => setTimeout(r, 15)), poll = async (o) => { now = Object.assign({}, base, o); tick(); await wait(); };
     run(['api.js', 'install_page.js'], ctx); await wait();
     check(nodes.checks.kids.length === 6, 'install: pressure, valve and four temperatures listed');
+    // each pressure on its own (Skorch, 2026-12-24): what the cells under "Pressure" say
+    const bars = async (o) => { nodes.checks.kids.length = 0; await poll(o); const g = nodes.checks.kids[1]; return g && g.className === 'bars' ? g.kids.map((c) => c.kids.map((k) => k.textContent).join(': ')) : []; };
+    const some = (n) => [3.1, 4.05, 5.2, 6, 7.1, 8, 9.1, 10.2].map((h, i) => (i < n ? h : 0));
+    let b = await bars({ phase: 'climb', running: true, step: 0, held: some(0) }); check(b.length === 8 && b[0] === '3 bar: CLIMBING...' && b[1] === '4 bar: -' && b[7] === '10 bar: -', 'install: 3 to 10 bar listed one by one');
+    b = await bars({ phase: 'hold', running: true, step: 2, held: some(2) }); check(b[0] === '3 bar: OK, held 3.1' && b[1] === '4 bar: OK, held ' + (4.05).toFixed(1) && b[2] === '5 bar: HOLDING...' && b[3] === '6 bar: -', 'install: a pressure passes only once it has held, with what it held');
+    b = await bars({ phase: 'failed', pressure: 'failed', step: 3, held: some(3) }); check(b[2].startsWith('5 bar: OK') && b[3] === '6 bar: FAILED' && b[4] === '7 bar: -', 'install: the pressure that failed is marked');
+    b = await bars({ phase: 'heat', running: true, pressure: 'warning', step: 0, held: some(6), graph: 'temperature' }); check(b[5].startsWith('8 bar: OK') && b[6] === '9 bar: NOT REACHED' && b[7] === '10 bar: -', 'install: a 9 bar OPV: the first one it could not reach, also while it heats');
+    b = await bars({ phase: 'failed', pressure: 'ok', valve: 'failed', held: some(0) }); check(b.every((t) => t.endsWith(': OK')), 'install: passed before a restart: OK, with no numbers');
+    b = await bars({ phase: 'idle', held: some(0) }); check(b.length === 8 && b.every((t) => t.endsWith(': -')), 'install: nothing before it starts'); nodes.checks.kids.length = 0; await poll({});
     nodes.start.l.click(); await wait(); check(nodes.relayOv.hid === false && sent.length === 0, 'install: relay off: START asks first'); nodes.relayOn.l.click(); await wait();
     check(sent.length === 2 && sent[0][1].command === 'valveRelayOn' && sent[1][0] === '/api/installtest' && sent[1][1].action === 'start', 'install: TURN ON switches the relay on, then starts');
     await poll({ phase: 'climb', running: true, step: 2, message: 'Climbing to 5 bar', rowCount: 2, rows: [[0, 0, 150], [0.25, 0.4, 150]] }); check(nodes.status.textContent === 'Climbing to 5 bar', 'install: the machine\'s message');

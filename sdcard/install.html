@@ -22,6 +22,8 @@
     .checks { list-style: none; margin: 0; padding: 0; font-size: 15px; }
     .checks li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border, #DADFE6); }
     .checks li:last-child { border: 0; }
+    .checks li.bars { display: grid; grid-auto-flow: column; grid-template: repeat(4, auto) / 1fr 1fr; gap: 7px 22px; padding-left: 12px; }
+    .bars div { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; font-size: 14px; }
     .checks b.ok { color: var(--green); } .checks b.bad { color: var(--red); } .checks b.warn { color: var(--amber); } .checks b { white-space: nowrap; }
     .note { font-size: 15px; line-height: 1.45; } .note.bad { color: var(--red); } .note.warn { color: var(--amber); }
   </style>
@@ -58,8 +60,8 @@
       <div class="sub small" id="now"></div>
     </div>
 
-    <div class="sub small">The pressure is tested first, with cold water: 3 to 10 bar, one bar at a time. Then the
-      3-way valve, then the heater: 40, 60, 80 and 90 &deg;C. The heater part takes a few minutes. Stay with the
+    <div class="sub small">The pressure is tested first, with cold water: 3 to 10 bar, one bar at a time. The
+      pump stops at each one, and it passes if the pressure then stays there for 2 seconds. Then the 3-way valve, then the heater: 40, 60, 80 and 90 &deg;C. The heater part takes a few minutes. Stay with the
       machine, and keep this page open. If anything looks,
       sounds or smells wrong, switch off at the wall.</div>
   </main>

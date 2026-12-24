@@ -79,6 +79,7 @@ uint8_t  s_power = 0;
 uint32_t s_bumpMs = 0;                // when the power last went up
 uint8_t  s_over = 0;                  // readings in a row at or over the step
 double   s_holdFromBar = 0;
+int16_t  s_held100[config::kInstallBarCount];   // the pressure after the hold, x 100: the step passed (0 = not yet)
 double   s_topBar = 0;                // the highest reading
 uint8_t  s_topPower = 0;
 uint8_t  s_clicks = 0;
@@ -176,6 +177,11 @@ void writeFile() {
     snprintf(line, sizeof(line), "# highest %.2f bar, most power %u, %u valve clicks, %.2f bar left\n", s_topBar,
              static_cast<unsigned>(s_topPower), static_cast<unsigned>(s_clicks), s_emptyBar);
     storage::writeString(f, line);
+    for (uint8_t i = 0; i < config::kInstallBarCount; i++) {
+      if (s_held100[i]) snprintf(line, sizeof(line), "# %.0f bar: held at %.2f\n", config::kInstallBars[i], s_held100[i] / 100.0);
+      else              snprintf(line, sizeof(line), "# %.0f bar: not passed\n", config::kInstallBars[i]);
+      storage::writeString(f, line);
+    }
   }
   storage::writeString(f, s_heatRows ? "seconds,temperatureC,targetC\n" : "seconds,pressureBar,pumpPower\n");
   for (uint16_t i = 0; i < s_rowCount; i++) {
@@ -283,6 +289,7 @@ void runClimb(double bar) {
   if (s_over >= 2) {                                  // two in a row: one can be noise
     pump::stop();
     s_holdFromBar = bar;
+    s_over = 0;                                       // from here: readings in a row that are still climbing
     toPhase(Phase::kHold);
     char text[60];
     snprintf(text, sizeof(text), "Holding %.0f bar", target);
@@ -307,7 +314,16 @@ void runClimb(double bar) {
   }
 }
 
+// The pump is off, so the pressure should stay where it is: not climbing (Skorch, 2026-12-24) and not falling.
 void runHold(double bar) {
+  s_over = bar - s_holdFromBar > config::kInstallRiseBar ? s_over + 1 : 0;
+  if (s_over >= 2) {
+    char text[200];
+    snprintf(text, sizeof(text), "The pressure kept climbing after the pump was stopped, from %.1f to %.1f bar. Turn the brew switch off now, "
+             "then check the dimmer and its wiring.", s_holdFromBar, bar);
+    pressureFailed(text);
+    return;
+  }
   if (s_nowMs - s_phaseMs < config::kInstallHoldMs) return;
   if (s_holdFromBar - bar > config::kInstallLeakBar) {
     char text[160];
@@ -316,6 +332,7 @@ void runHold(double bar) {
     pressureFailed(text);
     return;
   }
+  s_held100[s_step] = static_cast<int16_t>(bar * 100.0 + 0.5);
   if (s_step + 1 < config::kInstallBarCount) climbTo(static_cast<uint8_t>(s_step + 1));
   else pressureDone(Outcome::kOk);
 }
@@ -521,6 +538,8 @@ void handleGet() {
   doc["topBar"] = s_topBar;
   JsonArray bars = doc["bars"].to<JsonArray>();
   for (double b : config::kInstallBars) bars.add(b);
+  JsonArray held = doc["held"].to<JsonArray>();           // for each of them, the pressure after the hold (0 = not passed yet)
+  for (int16_t h : s_held100) held.add(h / 100.0);
   JsonArray temps = doc["temps"].to<JsonArray>();
   for (uint8_t i = 0; i < config::kInstallTempCount; i++) {
     JsonObject o = temps.add<JsonObject>();
@@ -551,6 +570,7 @@ void clearResults() {
   s_topBar = s_emptyBar = 0;
   s_topPower = s_clicks = 0;
   memset(s_temps, 0, sizeof(s_temps));
+  memset(s_held100, 0, sizeof(s_held100));
 }
 
 void startTest() {
