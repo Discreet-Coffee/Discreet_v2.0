@@ -8,7 +8,7 @@ until 2026-12-21.
 
 ## At the machine, next (Skorch, 2026-12-23)
 
-**Before the release (Skorch, 23 December, evening): two real shots, then his go-ahead, then merge dev into main and publish.** Predicted weight
+**Before the release (Skorch, 24 December): the install test with the pressures listed, one shot that stops by itself at 36 g, then his go-ahead.** Predicted weight
 stays as it is, off by default and marked as not tested in the release notes; he will try it now and then. The rest of this list is worth doing but does not hold
 the release.
 

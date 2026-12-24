@@ -1,6 +1,6 @@
 # Discreet ☕
 
-> **Latest release: V2.4.0 (22 Dec 2026),** for touchscreen [V1.5.0](https://github.com/Discreet-Coffee/Screen_Discreet/releases/tag/v1.5.0). It is safer than V2.2.1, so please update. What has not been tried on a real machine yet is listed in the [release notes](https://github.com/Discreet-Coffee/Discreet_v2.0/releases/latest). Report anything odd on the [Discord](https://discreetcoffee.co.uk/discord).
+> **Latest release: V2.4.0 (24 Dec 2026),** for touchscreen [V1.5.0](https://github.com/Discreet-Coffee/Screen_Discreet/releases/tag/v1.5.0). It is safer than V2.2.1, so please update. What has not been tried on a real machine yet is listed in the [release notes](https://github.com/Discreet-Coffee/Discreet_v2.0/releases/latest). Report anything odd on the [Discord](https://discreetcoffee.co.uk/discord).
 
 A free ESP32 espresso machine controller: PID temperature control, pressure
 profiling, pre-infusion and bloom, a weight stop with a Bluetooth scale or a load cell,
@@ -33,8 +33,8 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
 - **Water tank**: the machine counts the water it uses and asks you to check the tank before a
   shot when little is left. Tell it once what is really left and it learns your machine. Set
   your tank's size under Settings, Advanced (0 = plumbed in)
-- **Tests for a new build**: the new install test checks the pressure, the valve and the
-  heater, and the OPV check compares the pressure sensor with your OPV. A new machine starts
+- **Tests for a new build**: the new install test checks the pressure one bar at a time, then the valve
+  and the heater, and the OPV check compares the pressure sensor with your OPV. A new machine starts
   in Maintenance, at 30 °C
 - **Its own Wi-Fi** when it can't reach yours, so it always works
 - **Web interface** from the SD card at `http://discreet.local`: live graph, settings,
@@ -88,15 +88,15 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
    [`builds/sdcard_ready/`](builds/sdcard_ready) to the root of the card. You don't
    need to edit anything: the Wi-Fi name and password in `config.json` are left empty.
    (You can type them in there if you like: `"wifiSsid": "MyWifi"`, `"wifiPassword": "..."`.)
-   The other values are the built-in defaults; change them later from the Config page.
+   The other values are the built-in defaults; change them later on the Settings page.
    A version 1 `config.json` also works as it is (use it in place of this one).
    **When you update the web pages later, do not copy `config.json` again**: it would
    wipe your Wi-Fi details and settings.
 3. **Start the machine.** With no Wi-Fi set, it runs its own network **Discreet Coffee**
    (password `discreetcoffee`). The touchscreen joins it by itself; set the machine's
    Wi-Fi on the screen under **Settings, WI-FI, MACHINE WI-FI** and both move to your
-   network. Or join Discreet Coffee on a phone, open `http://192.168.4.1` and use the
-   Config page. A normal start sounds 1 short beep. On your Wi-Fi,
+   network. Or join Discreet Coffee on a phone, open `http://192.168.4.1`, tap
+   **Settings, WI-FI**, save your Wi-Fi there and restart the machine. A normal start sounds 1 short beep. On your Wi-Fi,
    open `http://discreet.local`, or the IP address shown on the serial
    monitor (115200 baud). If it can't join your Wi-Fi it starts Discreet Coffee and
    sounds heads-up H8, and keeps trying yours.

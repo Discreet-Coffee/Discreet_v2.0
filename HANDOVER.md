@@ -2,17 +2,14 @@
 
 *Machine firmware and web pages, rewritten from the prototype into separate modules. Read this before you flash anything.*
 
-## Where things stand (22 Dec 2026)
+## Where things stand (24 Dec 2026)
 
-- **Being released: machine V2.4.0 and screen V1.5.0** (Skorch, 2026-12-22: "it is close enough, release it"). Both are built
-  and pass the tests on the PC. Before they go public they must be flashed to his machine and screen and seen to start,
-  because this exact firmware has never run. What is left is in TODO.md item 42.
-- **On Skorch's machine:** V2.4.0 since 2026-12-23, by USB after a full wipe, and screen V1.5.0 (branch `dev`, not tagged until the
-  release). The whole new install test passed that evening, with the relay on, one valve click and no restart. Then changed and
-  flashed again: the three beeps, how the heater part passes, and the full-screen brew switch message. **Still to run:** TODO.md, top.
-- **Public release (branch `main`):** machine V2.2.1, screen V1.3.3.
-- **Next:** the clean install on his machine and screen, then the release (item 42). After it, small releases as V2.4.x, and the
-  rest of the review of 2026-12-22 with him one point at a time (item 41).
+- **The release: machine V2.4.0 and screen V1.5.0**, the first since V2.2.1 and V1.3.3. What it holds is in CHANGELOG.md, and what has
+  not been tried on a real machine is in the release notes and TESTING.md.
+- **On Skorch's machine and screen since 24 December:** the released builds. V2.4.0 went on by USB after a full wipe on 23 December. The
+  new install test has passed twice, with the relay on. Two shots were pulled on 24 December (TESTING.md).
+- **After it:** small releases as V2.4.x and V1.5.x. What to do next is in TODO.md: predicted weight stopping real shots, the ideas
+  from the Wi-Fi trouble (item 43), and the rest of the review of 22 December, one point at a time (item 41).
 - **Tests:** 31 suites, run in WSL on Skorch's PC and on GitHub on every push to `main` or `dev`.
 - **Every flashed version:** a CHANGELOG.md entry, a "V2.x.y: ..." commit and a tag (CLAUDE.md).
 
@@ -29,6 +26,7 @@
 | `CLAUDE.md` | The rules for working on the code |
 | `BUILDING.md` | How to build, test and flash with the tools on Skorch's PC |
 | `docs/REVIEW_REPORT.md` | The overnight audit of 2026-12-16 |
+| `docs/CLEANUP-NOTES.md` | The tidy-up of 21 December, and what was left alone on purpose |
 
 Until 2026-12-21 all of this was one HANDOVER.md: its section 1 is now HISTORY.md, sections 4 and 5
 DECISIONS.md, 7 and 8 TESTING.md, and 10 TODO.md. Nothing was dropped.

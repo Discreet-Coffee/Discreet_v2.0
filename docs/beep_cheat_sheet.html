@@ -83,7 +83,7 @@
       <td class="what"><b>Heater not heating</b><span>Heater full on for 5 min, under 5 &deg;C rise. Heater locked off until switched off.</span></td>
       <td>Check the heater relay (SSR), its wiring, and the boiler thermostat or thermal fuse. Switch off and on to retry.</td></tr>
     <tr><td class="code">E8</td>
-      <td class="what"><b>Shot too long</b><span>90 s reached. Shot stopped, pressure released.</span></td>
+      <td class="what"><b>Maximum shot time</b><span>90 s reached. Shot stopped, pressure released.</span></td>
       <td>Turn the brew switch off. Check the grind, dose and scale if it happens on a normal shot.</td></tr>
     <tr><td class="code">E9</td>
       <td class="what"><b>Update failed</b><span>A Wi-Fi update did not finish. The old firmware keeps running. Sounds once.</span></td>
@@ -103,14 +103,14 @@
       <td class="what"><b>Scale failed the zero check</b><span>No longer used (since 3 Dec 2026 this is error E10).</span></td>
       <td>Keep hands and cup still at the start of the shot. Check nothing touches the scale.</td></tr>
     <tr><td class="code">H3</td>
-      <td class="what"><b>Brew by weight disabled</b><span>Unexpected weight on the scale: it climbed faster than 8 g a second, or dropped. No weight stop for the rest of this shot; the shot carries on.</span></td>
+      <td class="what"><b>Scale reading not believable</b><span>Unexpected weight on the scale: it climbed faster than 8 g a second, or dropped. No weight stop for the rest of this shot; the shot carries on.</span></td>
       <td>Check the cup is not being knocked and the load cell is not touching anything.</td></tr>
     <tr><td class="code">H4</td>
       <td class="what"><b>Load cell not responding</b><span>No readings from the load cell board during a shot. No weight stop for this shot.</span></td>
       <td>Check the load cell board wiring.</td></tr>
     <tr><td class="code">H5</td>
-      <td class="what"><b>Settings backup used</b><span>config.json could not be read. The last good copy was used.</span></td>
-      <td>Check your settings on the Config page and save them once.</td></tr>
+      <td class="what"><b>Settings file damaged, backup used</b><span>config.json could not be read. The last good copy was used.</span></td>
+      <td>Check the Settings page and save it once.</td></tr>
     <tr><td class="code">H6</td>
       <td class="what"><b>Settings reset to defaults</b><span>No readable settings file on the card.</span></td>
       <td>Copy your config.json back onto the card, or enter your settings again.</td></tr>

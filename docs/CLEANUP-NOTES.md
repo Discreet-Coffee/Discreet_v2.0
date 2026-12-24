@@ -1,12 +1,7 @@
 # Overnight cleanup, 21-22 Dec 2026 (branch `cleanup-overnight`)
 
-Skorch asked for a tidy-only pass on this repository overnight: behaviour stays exactly the same, and settings,
-timings, pins, temperatures and profiles are left alone. Nothing was merged into dev or main, and nothing was
-flashed or uploaded to the machine.
-
-- **To keep the cleanup:** merge `cleanup-overnight` into `dev`, or cherry-pick single commits. Then build and flash
-  as normal.
-- **To drop it:** delete the branch.
+A tidy-only pass on this repository, asked for by Skorch: behaviour stays exactly the same, and settings, timings, pins,
+temperatures and profiles are left alone. It was merged into dev on 22 December and is part of V2.4.0.
 
 The screen and the website were not touched.
 

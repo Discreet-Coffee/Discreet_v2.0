@@ -14,7 +14,7 @@ need each other are named in both.
 
 ---
 
-## V2.4.0 (2026-12-23) - public release
+## V2.4.0 (2026-12-24) - public release
 
 **Everything since the last public release, V2.2.1 (9 December).** Works with touchscreen V1.5.0. The detail is in the entries below.
 
@@ -128,7 +128,7 @@ need each other are named in both.
 ## V2.3.13 (2026-12-22) - flashed 2026-12-22
 
 **The new install test, Maintenance built in, and a setting for the 3-way valve relay.** Screen V1.4.14. TODO item 39.
-Part of the public V2.4.0 (comments in the code say V2.4.0). Includes the overnight tidy-up (CLEANUP-NOTES.md).
+Part of the public V2.4.0 (comments in the code say V2.4.0). Includes the overnight tidy-up (docs/CLEANUP-NOTES.md).
 
 - **New install test** (`install_test`, `/api/installtest`, `install.html`; NEW INSTALL on Tuning, Advanced). Pressure first, with cold water and a blind basket: 3 to 10 bar, one bar at a time, the pump at 150, 5 more power when a step takes over 10 s (190 at most). Then the valve: three clicks or more, and the boiler must read empty. Then the heater: 40, 60, 80, 90 C, within 2 C for 30 s. A pressure that stops at 8 bar or more is a warning (a 9 bar OPV). Every failure says what to check.
 - It stops, back at 30 C, on STOP, the brew switch going off early, 11.5 bar, a leak, E3, E6, E7, 20 C past a target, 15 minutes on one temperature, or nobody watching for 5 minutes. START needs the boiler under 45 C, and selects Maintenance, so a power cut also comes back cool.
@@ -136,7 +136,7 @@ Part of the public V2.4.0 (comments in the code say V2.4.0). Includes the overni
 - **A shot in Maintenance asks first:** the pump waits, 5 short beeps, and the page and screen offer CANCEL SHOT or CONTINUE ANYWAY. Flush mode and the tests do not ask.
 - **"3-way valve relay fitted"** (`valveRelay`, off on new installs; the commands `valveRelayOn` and `valveRelayOff`). Off: the relay is never driven, predicted weight stays off, and the OPV test is refused with the reason. **Upgrading with a relay fitted: switch it on** (done by itself if predicted weight was on), or shots no longer let the pressure go.
 - Profiles are listed Maintenance, Classic, then alphabetical. The card files now include Blooming Espresso, Spring Lever and Turbo Shot. They, Classic and the templates are all at 90 C.
-- Fixed: choosing a profile when the card could not be written kept the old profile's temperature (CLEANUP-NOTES.md).
+- Fixed: choosing a profile when the card could not be written kept the old profile's temperature (docs/CLEANUP-NOTES.md).
 - Why: Skorch, 2026-12-22: a blind basket trips E2 in a normal shot, so a new builder had no safe way to check a machine.
 - Tested: 28/28 suites (new: `install_test`, a simulated machine with leaks, a 9 bar OPV, a tired pump, no water, a dead relay, a stuck and a dead heater, bad PID values), shot_vs_prototype 0 differences. ESP32 build 1,271,961 bytes (97%). On the machine: flashed, 7 web files byte-identical, idle at 30 C in Maintenance, the relay on, no alerts. The pages were looked at in a browser with made-up readings.
 - **Not tested: the new install test has never run on a real machine**, nor the Maintenance question. The heater limits (10 C over, 15 minutes) are guesses until a real run.

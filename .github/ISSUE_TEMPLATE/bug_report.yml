@@ -13,7 +13,7 @@ body:
     id: firmware
     attributes:
       label: Machine firmware version
-      description: At the bottom of the web page's Tuning tab, for example V2.4.0
+      description: At the bottom of the web page's Settings tab, for example V2.4.0
       placeholder: V2.4.0
     validations:
       required: true
@@ -21,7 +21,7 @@ body:
     id: screen
     attributes:
       label: Touchscreen version (if you have one)
-      description: On the screen's Tuning page, for example V1.5.0
+      description: At the bottom of the screen's Settings page, for example V1.5.0
       placeholder: V1.5.0, or no screen
   - type: textarea
     id: what
@@ -40,7 +40,7 @@ body:
     id: restart
     attributes:
       label: Last restart
-      description: Under the version at the bottom of the web page's Tuning tab, "Last restart:" (for example "switched on" or "crashed")
+      description: Under the version at the bottom of the web page's Settings tab, "Last restart:" (for example "switched on" or "crashed")
   - type: input
     id: beeps
     attributes:
