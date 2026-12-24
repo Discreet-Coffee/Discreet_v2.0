@@ -21,11 +21,13 @@ void begin();                       // after settings::load()
 
 // Switches the heater relay off immediately. Safe to call before begin(): used at
 // the very start of setup() so the pin is never left floating, and when a Wi-Fi
-// update starts (the main loop stops during the update).
+// update or a file upload starts (the main loop stops while either runs).
 void heaterOff();
+// For the loop guard (loop_guard.h), from its own task: the relay off, nothing else changed,
+// so the loop sets it again at its next PID step once it carries on.
+void heaterOffNow();
 void update(uint32_t nowMs);        // every pass of the main loop
 
-double sensorC();                   // 0 until the first reading
 double displayC();
 double targetSensorC();             // what the heater is aiming for now
 double targetDisplayC();
@@ -43,5 +45,11 @@ void steam(bool on);
 // A profile was selected (or Classic): the brew target goes to its temperature
 // (the +/- buttons can still nudge it). Steam mode is left alone.
 void useBrewDefault();
+
+// The new install test (install_test.h) holds the boiler at its own target (as displayed). Until it
+// is cleared, saves, the +/- buttons, Steam and profiles do not move the heater. Clearing goes back
+// to the brew target. Every safety check (E3, E6, E7) works the same.
+void setTestTarget(double displayC);
+void clearTestTarget();
 
 }  // namespace temperature

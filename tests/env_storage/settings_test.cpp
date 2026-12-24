@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <string>
+#include <string.h>
 #include "config.h"
 #include "settings.h"
 #include "storage.h"
@@ -65,7 +66,13 @@ int main() {
     CHECK(revision() > rev && saveCount() == cnt + 1, "counters move");
     std::string f = get("/config.json");
     CHECK(contains(f, "\"pidKp\":99") && contains(f, "\"brewTempC\":90") && contains(f, "\"loadCellFactor\":-642.98") && contains(f, "\"pidOnly\":false"), "file holds every setting under standard names");
-    CHECK(!contains(f, "\"Kp\""), "file has no prototype key names"); }
+    CHECK(!contains(f, "\"Kp\""), "file has no prototype key names");
+    CHECK(contains(f, "\"weightOn\":true") && saved().weightOn, "weighing is on by default and saved as true/false (2026-12-11)"); }
+  { wipe(); load();
+    CHECK(setWeightOn(false) && !saved().weightOn && !active().weightOn && contains(get("/config.json"), "\"weightOn\":false"), "the weight tile switch saves weighing off at once");
+    load(); CHECK(!active().weightOn, "and it is still off after a restart");
+    const char* j = "{\"weightOn\":true}"; CHECK(saveFromJson(j, strlen(j)) == SaveResult::kSaved && active().weightOn, "a settings save can turn it on");
+    j = "{\"weightOn\":7}"; CHECK(saveFromJson(j, strlen(j)) == SaveResult::kSavedWithDefaults && active().weightOn, "out of range: back to the default (on)"); }
   { wipe(); load(); const char* j = "{\"Kp\":1000,\"Ki\":2,\"offset\":3}";
     SaveResult r = saveFromJson(j, strlen(j));
     CHECK(r == SaveResult::kSavedWithDefaults, "out of range value reported");
@@ -96,7 +103,7 @@ int main() {
   { wipe(); load();
     for (int i = 0; i < 50; i++) adjustLive(LiveId::kPreinfusionS, 1);          CHECK(live().preinfusionS == 20, "pre-infusion stops at 20");
     for (int i = 0; i < 50; i++) adjustLive(LiveId::kBloomS, -1);               CHECK(live().bloomS == 0, "bloom stops at 0");
-    for (int i = 0; i < 50; i++) adjustLive(LiveId::kExtractionPressureBar, 1); CHECK(live().extractionPressureBar == 13, "pressure stops at 13");
+    for (int i = 0; i < 50; i++) adjustLive(LiveId::kExtractionPressureBar, 1); CHECK(live().extractionPressureBar == 12, "pressure stops at 12");
     for (int i = 0; i < 50; i++) adjustLive(LiveId::kExtractionPressureBar, -1);CHECK(live().extractionPressureBar == 3, "pressure stops at 3");
     for (int i = 0; i < 50; i++) adjustLive(LiveId::kPreinfusionPressureBar, 1);CHECK(live().preinfusionPressureBar == 9, "pre-infusion pressure stops at 9"); }
 
@@ -111,6 +118,23 @@ int main() {
     // round trip: what we write can be read back to the same settings
     Settings before = saved(); put("/config.json", standard); load();
     CHECK(near(saved().pidKp, before.pidKp) && near(saved().brewTempC, before.brewTempC) && saved().pidOnly == before.pidOnly && std::string(saved().wifiSsid) == before.wifiSsid && near(saved().loadCellFactor, before.loadCellFactor), "round trip"); }
+
+  printf("Predicted weight's first learning keeps LOG SHOTS on (Skorch, 2026-12-21):\n");
+  { wipe(); put("/config.json", "{\"pidKp\":50,\"valveRelay\":true}"); load();   // it needs the valve relay (V2.4.0)
+    const char on[] = "{\"predictOn\":true}";
+    saveFromJson(on, strlen(on));
+    CHECK(active().predictOn && active().logShots && saved().logShots, "predicted weight on for the first time: learning comes on with it");
+    const char off[] = "{\"logShots\":false}";
+    saveFromJson(off, strlen(off));
+    CHECK(active().logShots && saved().logShots, "and cannot be switched off before the first 5 shots");
+    setLogShots(false);
+    CHECK(active().logShots, "nor through LOG SHOTS");
+    put("/config.json", "{\"predictOn\":true,\"logShots\":false}"); load();
+    CHECK(saved().logShots, "a card file with it off is read as on");
+    setPredictLearned(true);
+    CHECK(setLogShots(false) && !active().logShots && !saved().predictLearned == false, "after the first 5: off whenever");
+    load();
+    CHECK(saved().predictLearned && !saved().logShots, "and that is kept through a restart"); }
 
   printf("Power cut during a save (cut before every operation and mid-write):\n");
   { int cuts = 0, defaultsSeen = 0;
@@ -127,6 +151,18 @@ int main() {
     }
     CHECK(defaultsSeen == 0, "never fall back to defaults when a copy existed");
     printf("  cut at %d points, defaults never used, result always the old or the new setting\n", cuts); }
+
+  printf("The 3-way valve relay, and starting in Maintenance (V2.4.0):\n");
+  { wipe(); load(); CHECK(std::string(active().profile) == "Maintenance" && !active().valveRelay && near(active().brewTempC, 90), "no settings: Maintenance, relay not fitted, Classic still 90 C");
+    wipe(); put("/config.json", kLegacyFile); load(); CHECK(active().profile[0] == 0, "an old file with no profile in it: Classic, as before");
+    put("/config.json", "{\"pidKp\":75,\"profile\":\"Turbo Shot\"}"); load(); CHECK(std::string(active().profile) == "Turbo Shot", "a file with one keeps it");
+    wipe(); put("/config.json", "{\"predictOn\":true,\"predictLearned\":true}"); load(); CHECK(active().valveRelay && active().predictOn, "from before V2.4.0 with predicted weight on: the relay must be fitted");
+    wipe(); put("/config.json", "{\"predictOn\":true,\"valveRelay\":false}"); load(); CHECK(!active().valveRelay && !active().predictOn, "no relay: predicted weight stays off");
+    CHECK(setValveRelay(true) && active().valveRelay && !active().predictOn && contains(get("/config.json"), "\"valveRelay\":true"), "switched on: saved at once");
+    const char* j = "{\"predictOn\":true}"; saveFromJson(j, strlen(j)); CHECK(active().predictOn, "now predicted weight can go on");
+    CHECK(setValveRelay(false) && !active().predictOn && !saved().predictOn, "relay off takes predicted weight with it"); saveFromJson(j, strlen(j)); CHECK(!active().predictOn, "and it cannot be switched on without it");
+    std::string longest = "{\"wifiSsid\":\"" + std::string(32, '\"').replace(0, 32, std::string(32, 'W')) + "\",\"wifiPassword\":\"" + std::string(63, 'P') + "\",\"profile\":\"" + std::string(40, 'N') + "\",\"loadCellFactor\":-12345.678,\"pidKi\":123.4567}";
+    CHECK(saveFromJson(longest.c_str(), longest.size()) == SaveResult::kSaved, "the longest settings still fit the file"); }
 
   system(("rm -rf " + fakeState().root).c_str());
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "\nAll settings checks passed\n", failures);

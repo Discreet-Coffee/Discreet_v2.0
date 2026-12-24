@@ -2,9 +2,9 @@
 //  control.h  -  the commands from the screen and web pages
 //
 //  Every + and - button, and every Brew, Steam, Tare, Flush and Continue button,
-//  ends up here. Both web interfaces (the new one and the old /adjust links) call
-//  these same functions, so a button does exactly the same thing whichever way it
-//  was pressed.
+//  ends up here. The touchscreen and the web page both call these same functions
+//  (through /api/command and /api/adjust), so a button does exactly the same thing
+//  whichever way it was pressed.
 // ============================================================================
 #pragma once
 
@@ -33,6 +33,12 @@ enum class Command : uint8_t {
   kFlushOff,
   kWifiUseHome,    // your Wi-Fi is back: yes, close its own network (wifi_mode.h)
   kWifiStayOwn,    // no, stay on its own network
+  kWeightOn,       // weighing on: scale, or predicted weight (the weight tile switch, 2026-12-11). Saved.
+  kWeightOff,      // weighing off: no zeroing and no weight stop. Ignored while the brew switch is on
+  kValveRelayOn,   // the 3-way valve relay is fitted (V2.4.0). Saved. Ignored while the brew switch is on
+  kValveRelayOff,  // it is not: never driven, and predicted weight goes off
+  kMaintenanceContinue,   // a shot in Maintenance: carry on (shot.h)
+  kMaintenanceCancel,
 };
 
 void adjust(Parameter parameter, int delta);

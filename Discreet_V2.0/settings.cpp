@@ -36,6 +36,14 @@ float getValue(const Settings& s, Id id) {
     case Id::kWeightOffsetG:  return s.weightOffsetG;
     case Id::kPidOnly:        return s.pidOnly ? 1.0f : 0.0f;
     case Id::kLoadCellFactor: return s.loadCellFactor;
+    case Id::kWeightOn:       return s.weightOn ? 1.0f : 0.0f;
+    case Id::kPredictTrimG:   return s.predictTrimG;
+    case Id::kPredictTune:    return s.predictTune ? 1.0f : 0.0f;
+    case Id::kPredictOn:      return s.predictOn ? 1.0f : 0.0f;
+    case Id::kLogShots:       return s.logShots ? 1.0f : 0.0f;
+    case Id::kPredictLearned: return s.predictLearned ? 1.0f : 0.0f;
+    case Id::kValveRelay:     return s.valveRelay ? 1.0f : 0.0f;
+    case Id::kTankLitres:     return s.tankLitres;
     case Id::kCount:          break;
   }
   return 0.0f;
@@ -53,11 +61,22 @@ void setValue(Settings& s, Id id, float v) {
     case Id::kWeightOffsetG:  s.weightOffsetG = v; break;
     case Id::kPidOnly:        s.pidOnly = (v != 0.0f); break;
     case Id::kLoadCellFactor: s.loadCellFactor = v; break;
+    case Id::kWeightOn:       s.weightOn = (v != 0.0f); break;
+    case Id::kPredictTrimG:   s.predictTrimG = v; break;
+    case Id::kPredictTune:    s.predictTune = (v != 0.0f); break;
+    case Id::kPredictOn:      s.predictOn = (v != 0.0f); break;
+    case Id::kLogShots:       s.logShots = (v != 0.0f); break;
+    case Id::kPredictLearned: s.predictLearned = (v != 0.0f); break;
+    case Id::kValveRelay:     s.valveRelay = (v != 0.0f); break;
+    case Id::kTankLitres:     s.tankLitres = v; break;
     case Id::kCount:          break;
   }
 }
 
 Id idAt(uint8_t i) { return static_cast<Id>(i); }
+
+// The on/off settings, kept as true/false in the file.
+bool isSwitch(Id id) { return id == Id::kPidOnly || id == Id::kWeightOn || id == Id::kPredictTune || id == Id::kPredictOn || id == Id::kLogShots || id == Id::kPredictLearned || id == Id::kValveRelay; }
 
 bool numberAcceptable(const Spec& spec, float v) {
   return !isnan(v) && !isinf(v) && v >= spec.minValue && v <= spec.maxValue &&
@@ -69,7 +88,10 @@ Settings makeDefaults() {
   for (uint8_t i = 0; i < kSpecCount; i++) setValue(s, idAt(i), kSpecs[i].defaultValue);
   s.wifiSsid[0] = 0;
   s.wifiPassword[0] = 0;
-  s.profile[0] = 0;                       // Classic
+  // No readable settings: a new machine, or a dead card. It starts in Maintenance (30 C), so a
+  // machine nobody has checked yet is never hot (Skorch, V2.4.0). See also load().
+  strncpy(s.profile, config::kMaintenanceName, kProfileNameMaxLen);
+  s.profile[kProfileNameMaxLen] = 0;
   return s;
 }
 
@@ -102,7 +124,7 @@ void applyDocument(const JsonDocument& doc, Settings& target, bool* fixed) {
 
     float value = spec.defaultValue;
     bool accepted = false;
-    if (idAt(i) == Id::kPidOnly && v.is<bool>()) {
+    if (isSwitch(idAt(i)) && v.is<bool>()) {
       value = v.as<bool>() ? 1.0f : 0.0f;
       accepted = true;
     } else if (v.is<float>()) {
@@ -140,7 +162,7 @@ void applyDocument(const JsonDocument& doc, Settings& target, bool* fixed) {
 
 // True if the text is a JSON object holding at least one setting we know.
 bool isUsableSettingsText(const char* text, size_t length) {
-  DynamicJsonDocument doc(config::kConfigJsonBytes);
+  JsonDocument doc;
   if (deserializeJson(doc, text, length)) return false;
   if (!doc.is<JsonObject>()) return false;
   for (uint8_t i = 0; i < kSpecCount; i++) {
@@ -153,13 +175,13 @@ bool isUsableSettingsText(const char* text, size_t length) {
 //  JSON out, and the safe write to the card
 // ---------------------------------------------------------------------------
 size_t buildJson(const Settings& s, char* out, size_t outSize, bool legacyKeys) {
-  DynamicJsonDocument doc(config::kConfigJsonBytes);
+  JsonDocument doc;
   for (uint8_t i = 0; i < kSpecCount; i++) {
     const Spec& spec = kSpecs[i];
     const char* key = legacyKeys ? spec.legacyKey : spec.key;
     if (key == nullptr) continue;                                // the prototype had no such setting
     float v = getValue(s, idAt(i));
-    if (idAt(i) == Id::kPidOnly) doc[key] = (v != 0.0f);
+    if (isSwitch(idAt(i))) doc[key] = (v != 0.0f);
     else if (v == floorf(v) && fabsf(v) < 1000000.0f) doc[key] = static_cast<long>(v);
     else doc[key] = v;
   }
@@ -188,6 +210,15 @@ bool writeSavedToCard() {
 // ---------------------------------------------------------------------------
 //  Start-up
 // ---------------------------------------------------------------------------
+// Predicted weight's first learning (Skorch, 2026-12-21): switching predicted weight on for the
+// first time switches learning (LOG SHOTS) on, and it stays on until 5 shots have a cup weight
+// (predictLearned). After that, learning can be switched on and off freely.
+// Predicted weight also needs the valve relay (V2.4.0): without it, it stays off.
+static void keepConsistent(Settings& s) {
+  if (!s.valveRelay) s.predictOn = false;
+  if (s.predictOn && !s.predictLearned) s.logShots = true;
+}
+
 LoadSource load() {
   s_saved = makeDefaults();
   s_live = makeLiveDefaults();
@@ -199,11 +230,15 @@ LoadSource load() {
     char buffer[config::kConfigJsonBytes];
     uint8_t used = 0;
     if (storage::readFirstValid(paths, 3, isUsableSettingsText, buffer, sizeof(buffer), &used)) {
-      DynamicJsonDocument doc(config::kConfigJsonBytes);
+      JsonDocument doc;
       // Parse from a const pointer so the text is copied. Parsing a writable buffer would
       // change it in place, and the buffer is written back to the card below.
       deserializeJson(doc, static_cast<const char*>(buffer));
       applyDocument(doc, s_saved, nullptr);
+      if (doc[kProfileKey].isNull()) s_saved.profile[0] = 0;       // a file from before profiles: Classic, as it always was
+      // A file from before V2.4.0 has no valveRelay. Predicted weight on means the relay is fitted (it needs it).
+      if (doc[spec(Id::kValveRelay).key].isNull() && s_saved.predictOn) s_saved.valveRelay = true;
+      keepConsistent(s_saved);
 
       if (used == 0) {
         source = LoadSource::kMainFile;
@@ -240,7 +275,7 @@ uint32_t            saveCount() { return s_saveCount; }
 //  Saving
 // ---------------------------------------------------------------------------
 SaveResult saveFromJson(const char* json, size_t length) {
-  DynamicJsonDocument doc(config::kConfigJsonBytes);
+  JsonDocument doc;
   if (json == nullptr || deserializeJson(doc, json, length) || !doc.is<JsonObject>()) {
     return SaveResult::kInvalidJson;
   }
@@ -250,6 +285,8 @@ SaveResult saveFromJson(const char* json, size_t length) {
   applyDocument(doc, newSaved, &fixed);
   Settings newActive = s_active;
   applyDocument(doc, newActive, nullptr);    // same values, so the same fixes
+  keepConsistent(newSaved);
+  keepConsistent(newActive);
 
   s_saved  = newSaved;
   s_active = newActive;
@@ -266,6 +303,46 @@ bool setLoadCellFactor(float factor) {
   s_active.loadCellFactor = factor;
   s_revision++;
   return writeSavedToCard();     // false if the card could not be written; the factor stays in force until power-off
+}
+
+bool setPredictTrimG(float g) {
+  if (!numberAcceptable(spec(Id::kPredictTrimG), g)) return false;
+  s_saved.predictTrimG  = g;
+  s_active.predictTrimG = g;
+  s_revision++;
+  return writeSavedToCard();
+}
+
+bool setLogShots(bool on) {
+  s_saved.logShots  = on;
+  s_active.logShots = on;
+  keepConsistent(s_saved);
+  keepConsistent(s_active);
+  s_revision++;
+  return writeSavedToCard();
+}
+
+bool setPredictLearned(bool done) {
+  s_saved.predictLearned  = done;
+  s_active.predictLearned = done;
+  s_revision++;
+  return writeSavedToCard();
+}
+
+bool setValveRelay(bool fitted) {
+  s_saved.valveRelay  = fitted;
+  s_active.valveRelay = fitted;
+  keepConsistent(s_saved);
+  keepConsistent(s_active);
+  s_revision++;
+  return writeSavedToCard();
+}
+
+bool setWeightOn(bool on) {
+  s_saved.weightOn  = on;
+  s_active.weightOn = on;
+  s_revision++;
+  return writeSavedToCard();
 }
 
 size_t toJson(char* out, size_t outSize, bool legacyKeys) {

@@ -4,6 +4,7 @@
 #include <max6675.h>
 #include "ble_scale.h"
 #include "control.h"
+#include "pins.h"
 #include "pump.h"
 #include "scale.h"
 #include "shot.h"
@@ -24,6 +25,9 @@ int main() {
   control::adjust(Parameter::kBrewTempC, 2); CHECK(temperature::targetDisplayC() == 92, "brew temp +2 = 92");
   control::run(Command::kSteamOn); CHECK(temperature::steamMode(), "steam on"); control::run(Command::kSteamOff); CHECK(!temperature::steamMode(), "steam off");
   int l0 = fakeLoadCellTares(), b0 = fakeBleTares(); control::run(Command::kTare); CHECK(fakeLoadCellTares() == l0 + 1 && fakeBleTares() == b0 + 1, "tare zeroes both scales");
+  { auto pass = [](int level, int ms) { for (int i = 0; i < ms; i++) { fakeNow() += 1; pinInputs()[pins::kDimmerSync] = level; shot::update(fakeNow()); } };   // the brew switch (LOW = on)
+    pass(1, 200); pass(0, 5); CHECK(shot::brewSwitchOn(), "a shot"); const int l1 = fakeLoadCellTares(), b1 = fakeBleTares(); control::run(Command::kTare);
+    CHECK(fakeLoadCellTares() == l1 && fakeBleTares() == b1, "TARE during a shot does nothing: it would look like a knocked cup (Skorch, 2026-12-23)"); pass(1, 200); control::run(Command::kTare); CHECK(fakeLoadCellTares() == l1 + 1, "and works again after it"); }
   Parameter p; Command c;
   CHECK(!control::parseCommand("pumpPause", &c) && !control::parseCommand("pumpResume", &c), "pumpPause and pumpResume are gone (removed 2026-12-03)");
   CHECK(control::parseParameter("targetWeightG", &p) && p == Parameter::kTargetWeightG && !control::parseParameter("targetweight", &p), "standard names only (the version 1 names were removed with the old addresses)");

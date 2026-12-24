@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <!-- The main web page: the same pages as the touchscreen (Brew, Controls,
-       Defaults, Profiles): a phone layout, or the screen's own layout in a wide
+       Settings, Profiles): a phone layout, or the screen's own layout in a wide
        window (app.js fitLayout), light or dark. Code in app.js,
        look in app.css, alerts in alerts.js. -->
   <title>Discreet Coffee</title>
@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#FFFFFF">
   <link rel="shortcut icon" sizes="152x152" href="/wall.png">
   <link rel="stylesheet" href="app.css">
-  <!-- dark mode before anything is drawn (the switch is on the Defaults page) -->
+  <!-- dark mode before anything is drawn (the switch is on the Settings page) -->
   <script>try { if (localStorage.getItem('discreetDark') === '1') document.documentElement.classList.add('dark'); } catch (e) {}</script>
   <script src="api.js" defer></script>
   <script src="alerts.js" defer></script>
@@ -37,7 +37,8 @@
         </div>
         <div class="card b-weight">
           <div class="ctitle-row"><div class="ctitle">BREW WEIGHT</div><div class="src" id="weightSrc">DISABLED</div></div>
-          <div class="ring" id="weightRing"><div class="ring-mid"><div class="big" id="weightVal">--</div><div class="sub" id="weightSub">target --</div></div></div>
+          <div class="ring" id="weightRing"><div class="ring-mid"><div class="big" id="weightVal">--</div><div class="sub" id="weightSub">target --</div></div>
+            <button class="wtoggle on" id="weightToggle" role="switch" aria-checked="true" aria-label="Weighing on or off"><span class="knob"></span></button></div>
         </div>
         <div class="card b-temp">
           <div class="ctitle">TEMPERATURE</div>
@@ -60,7 +61,10 @@
           <canvas class="chart" id="chart"></canvas>
         </div>
         <div class="card wide stack b-btns">
-          <button class="btn blue big-btn" id="btnProfiles" data-go="profiles" type="button">PROFILES</button>
+          <div class="btns2 prof-row" id="profRow">
+            <button class="btn blue big-btn" id="btnProfiles" data-go="profiles" type="button">PROFILES</button>
+            <button class="btn big-btn" id="btnTank" type="button">TANK REFILLED</button>
+          </div>
           <div class="btns2">
             <button class="btn green" id="btnBrew" data-command="steamOff" type="button">BREW</button>
             <button class="btn" id="btnSteam" data-command="steamOn" type="button">STEAM</button>
@@ -78,34 +82,22 @@
       <div class="grid2" id="ctlGrid"></div>
     </section>
 
-    <!-- ======================= DEFAULTS ======================= -->
-    <section id="page-defaults" class="page hidden">
-      <div class="grid2" id="defGrid"></div>
-      <div class="card stack d-cal">
-        <div class="ctitle">SCALE CALIBRATION (load cell)</div>
-        <div class="info-line">1&nbsp;&nbsp; Empty the scale, then tap TARE<br>2&nbsp;&nbsp; Put exactly 400 g on it (a mug of water)<br>3&nbsp;&nbsp; Wait 3 seconds, then tap CALIBRATE</div>
-        <div class="small" id="calStatus"></div>
-        <div class="btns2">
-          <button class="btn blue" id="calTare" type="button">TARE</button>
-          <button class="btn green" id="calGo" type="button">CALIBRATE</button>
-        </div>
-      </div>
-      <div class="card stack d-wifi">
-        <div class="ctitle">WI-FI AND FILES</div>
-        <div class="sub small">The Wi-Fi name and password, and the files on the SD card.</div>
-        <div class="btns2">
-          <a class="btn link-btn" href="/config.html">WI-FI</a>
-          <a class="btn link-btn" href="/upload.html">FILES</a>
-        </div>
-      </div>
-      <div class="footer-line" id="defInfo"></div>
+    <!-- ============ SETTINGS (tab; Defaults until 2026-12-20, Tuning until 2026-12-24; its id is still "tuning") ============ -->
+    <section id="page-tuning" class="page hidden">
+      <div class="grid2 cfg-grid" id="tunGrid"></div>
+      <div class="footer-line cfg-info" id="tunInfo"></div>
     </section>
 
-    <!-- ======================= TUNING (no tab: opened from Defaults) ======================= -->
-    <section id="page-tuning" class="page hidden">
-      <button class="btn plain back-btn" data-go="defaults" type="button">&lsaquo; DEFAULTS</button>
-      <div class="grid2" id="tunGrid"></div>
-      <div class="footer-line" id="tunInfo"></div>
+    <!-- ======================= PID (no tab: opened from Settings) ======================= -->
+    <section id="page-pid" class="page hidden">
+      <div class="grid2 cfg-grid" id="pidGrid"></div>
+      <div class="footer-line cfg-info" id="pidInfo"></div>
+    </section>
+
+    <!-- ======================= ADVANCED (no tab: opened from Settings) ======================= -->
+    <section id="page-advanced" class="page hidden">
+      <div class="grid2 cfg-grid" id="advGrid"></div>
+      <div class="footer-line cfg-info" id="advInfo"></div>
     </section>
 
     <!-- ======================= PROFILES ======================= -->
@@ -169,7 +161,7 @@
   <nav class="tabbar">
     <button class="btn" data-tab="brew" type="button">Brew</button>
     <button class="btn" data-tab="controls" type="button">Controls</button>
-    <button class="btn" data-tab="defaults" type="button">Defaults</button>
+    <button class="btn" data-tab="tuning" type="button">Settings</button>
     <button class="btn" data-tab="profiles" type="button">Profiles</button>
   </nav>
 
@@ -203,6 +195,47 @@
   </div>
 
   <!-- start from a template -->
+  <!-- predicted weight switched on (Skorch, 2026-12-20; learning 2026-12-21): a warning first -->
+  <div class="overlay hidden" id="predictOv">
+    <div class="sheet stack">
+      <div class="ctitle" style="color:var(--amber)">PREDICTED WEIGHT: USE WITH CAUTION</div>
+      <div class="sub">With no scale, shots stop at a weight worked out from the pump. First it has to
+        learn your machine.</div>
+      <ol class="steps-list pw-steps">
+        <li>It needs the pressure release valve (version 2 board).</li>
+        <li><b>Learning</b> comes on with it. While learning, predicted weight does not stop the shot:
+          stop it with the brew switch, then weigh what is in the cup and enter it.</li>
+        <li>After 5 shots you can switch learning off, and predicted weight stops your shots. Up to
+          about 5 g either way is normal.</li>
+        <li>Check it with scales every few weeks. If it is way off, switch learning on and weigh your
+          shots until it is back in line.</li>
+        <li>Got a Bluetooth scale or the load cell? It weighs each shot for you.</li>
+        <li>Tap <b>SAVE</b> to keep it.</li>
+      </ol>
+      <button class="btn green big-btn" id="predictOk" type="button">OK</button>
+    </div>
+  </div>
+
+  <!-- after a learning shot (Skorch, 2026-12-21): what did the cup weigh? Or, weighed by a scale,
+       what it weighed against what was predicted -->
+  <div class="overlay hidden" id="tuneOv">
+    <div class="sheet stack">
+      <div class="ctitle" id="tuneTitle">PREDICTED WEIGHT</div>
+      <div class="sub center" id="tuneAim">I predicted 36 g. What was in the cup?</div>
+      <div class="tune-row" id="tuneRow">
+        <button class="btn" id="tuneMinus" type="button">&minus;</button>
+        <input id="tuneCup" type="number" step="0.1" min="0" inputmode="decimal" aria-label="What was in the cup, in grams">
+        <span class="sub">g</span>
+        <button class="btn" id="tunePlus" type="button">+</button>
+      </div>
+      <div class="center tune-diff" id="tuneDiff">On target</div>
+      <div class="sub small" id="tuneNote"></div>
+      <button class="btn green big-btn" id="tuneSave" type="button">SAVE</button>
+      <button class="btn blue hidden" id="tuneDone" type="button">I'M HAPPY: STOP LEARNING</button>
+      <button class="btn plain" id="tuneSkip" type="button">SKIP THIS SHOT</button>
+    </div>
+  </div>
+
   <div class="overlay hidden" id="tplOv">
     <div class="sheet stack">
       <div class="ctitle">START FROM A TEMPLATE</div>
@@ -214,10 +247,80 @@
     </div>
   </div>
 
+  <!-- a shot in Maintenance (V2.4.0): the pump waits for an answer -->
+  <div class="overlay hidden" id="maintOv">
+    <div class="sheet stack">
+      <div class="ctitle" style="color:var(--amber)">MAINTENANCE MODE</div>
+      <div>The water is only about 30 &deg;C, and the pump is waiting.</div>
+      <div class="sub">Making coffee? Cancel, turn the brew switch off, and choose another profile.</div>
+      <button class="btn red big-btn" id="maintCancel" type="button">CANCEL SHOT</button>
+      <button class="btn" id="maintGo" type="button">CONTINUE ANYWAY</button>
+    </div>
+  </div>
+
+  <!-- the water tank (Skorch, V2.4.0): by the count there is little left, so the pump waits. The lower half
+       is for teaching the count, only if no water was added since the last TANK REFILLED -->
+  <div class="overlay hidden" id="tankOv">
+    <div class="sheet stack">
+      <div class="ctitle" style="color:var(--amber)">CHECK THE WATER TANK</div>
+      <div>By the machine's count the water is low, so the pump is waiting. Please check the tank before the shot.</div>
+      <div class="sub">Filled it and not told the machine? Then the count is wrong: continue, and tap TANK REFILLED afterwards.</div>
+      <button class="btn green big-btn" id="tankGo" type="button">CONTINUE WITH SHOT</button>
+      <button class="btn red" id="tankCancel" type="button">CANCEL SHOT</button>
+      <div class="ctitle tank-tune">TUNING</div>
+      <div class="sub">A third or more still left, and <b>no water added</b> since you last tapped TANK REFILLED? Tap how much: it learns
+        how fast your tank empties, and starts the shot. Less than a third left? Then the count is right: just continue.</div>
+      <div class="btns3">
+        <button class="btn" data-left="0.3333" type="button">1/3</button>
+        <button class="btn" data-left="0.5" type="button">1/2</button>
+        <button class="btn" data-left="0.6667" type="button">2/3</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TANK REFILLED: a full-screen question first, so a slip of the finger can't reset the count -->
+  <div class="flush hidden" id="refillOv">
+    <h1>TANK REFILLED?</h1>
+    <p>Only confirm if you have just filled the tank to its MAX line.<br>The machine counts the water from there.</p>
+    <div class="sub" id="refillNow"></div>
+    <button class="btn green" id="refillYes" type="button">YES, THE TANK IS FULL</button>
+    <button class="btn" id="refillNo" type="button">CANCEL</button>
+  </div>
+
+  <!-- its size, and the same tuning at any time (Settings, Advanced) -->
+  <div class="overlay hidden" id="sizeOv">
+    <div class="sheet stack">
+      <div class="ctitle">WATER TANK SIZE</div>
+      <div class="sub center" id="sizeNow"></div>
+      <div class="tune-row">
+        <button class="btn" id="sizeMinus" type="button">&minus;</button>
+        <input id="sizeL" type="number" step="0.1" min="0" max="20" inputmode="decimal" aria-label="Tank size in litres">
+        <span class="sub">litres</span>
+        <button class="btn" id="sizePlus" type="button">+</button>
+      </div>
+      <div class="sub small">The standard Gaggia Classic Evo Pro tank holds 2.1 litres. Plumbed in? Set it to 0, and the machine stops watching the water.</div>
+      <button class="btn green big-btn" id="sizeSave" type="button">SAVE</button>
+      <div id="sizeTune" class="stack">
+        <div class="ctitle tank-tune">TUNING</div>
+        <div class="sub small">Did it warn too early, or run dry with no warning? If you have <b>added no water</b> since you last tapped
+          TANK REFILLED, tap how much is really left: it learns how fast your tank empties. Under a third, but not empty? Leave it:
+          that is close enough.</div>
+        <div class="btns4 even">
+          <button class="btn" data-left="0" type="button">EMPTY</button>
+          <button class="btn" data-left="0.3333" type="button">1/3</button>
+          <button class="btn" data-left="0.5" type="button">1/2</button>
+          <button class="btn" data-left="0.6667" type="button">2/3</button>
+        </div>
+      </div>
+      <button class="btn plain" id="sizeClose" type="button">CLOSE</button>
+    </div>
+  </div>
+
   <!-- flush mode -->
   <div class="flush hidden" id="flushOv">
-    <h1>FLUSH MODE ON</h1>
-    <p>Turn the brew switch on to flush the group head.<br>The pump runs until you turn it off.<br>No scale, no profile and no shot checks while this is on.</p>
+    <h1 id="flushTitle">FLUSH MODE ON</h1>
+    <p id="flushWait" class="hidden">Leave the brew switch off until this says FLUSH MODE ON.</p>
+    <p id="flushGo">Turn the brew switch on to flush the group head.<br>The pump runs until you turn it off.<br>No scale, no profile and no shot checks while this is on.</p>
     <div class="state" id="flushState"></div>
     <button class="btn red" id="flushStop" type="button">STOP FLUSH MODE</button>
   </div>

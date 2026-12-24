@@ -3,7 +3,8 @@
 //
 //  Owns the server and joins the route lists of the other web files:
 //    web_api.cpp     the standard /api/... interface
-//    web_files.cpp   pages, file manager and themes
+//    web_files.cpp   pages and the file manager (any other address: a file on the card)
+//    flow_lab.cpp    /api/flowtest, calibrating predicted weight (pump test, learning)
 // ============================================================================
 #pragma once
 

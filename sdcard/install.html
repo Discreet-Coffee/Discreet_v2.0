@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- The new install test (install_test.h on the machine): pressure with cold water, the 3-way
+       valve, then the heater. The same look as the main page (app.css). Code in install_page.js. -->
+  <title>Discreet Coffee - New install</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="shortcut icon" sizes="152x152" href="/wall.png">
+  <link rel="stylesheet" href="app.css">
+  <script>try { if (localStorage.getItem('discreetDark') === '1') document.documentElement.classList.add('dark'); } catch (e) {}</script>
+  <script src="api.js" defer></script>
+  <script src="alerts.js" defer></script>
+  <script src="install_page.js" defer></script>
+  <style>
+    body { padding-bottom: 24px; }
+    #chart { width: 100%; height: auto; display: block; }
+    .status { font-size: 17px; font-weight: 700; text-align: center; min-height: 1.3em; }
+    .status.go { color: var(--green); font-size: 19px; }
+    .steps { margin: 0; padding-left: 22px; font-size: 15px; line-height: 1.45; }
+    .steps li { margin: 4px 0; }
+    .checks { list-style: none; margin: 0; padding: 0; font-size: 15px; }
+    .checks li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border, #DADFE6); }
+    .checks li:last-child { border: 0; }
+    .checks li.bars { display: grid; grid-auto-flow: column; grid-template: repeat(4, auto) / 1fr 1fr; gap: 7px 22px; padding-left: 12px; }
+    .bars div { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; font-size: 14px; }
+    .checks b.ok { color: var(--green); } .checks b.bad { color: var(--red); } .checks b.warn { color: var(--amber); } .checks b { white-space: nowrap; }
+    .note { font-size: 15px; line-height: 1.45; } .note.bad { color: var(--red); } .note.warn { color: var(--amber); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img class="logo" src="logo.png" alt="">Discreet Coffee</div>
+    <a class="btn plain link-btn" href="/#advanced" style="min-height:40px;padding:0 16px">BACK</a>
+  </header>
+  <div id="alertStrip" class="alert-strip hidden"></div>
+
+  <main class="page">
+    <div class="card stack">
+      <div class="ctitle">NEW INSTALL TEST</div>
+      <ol class="steps" id="steps">
+        <li>Fill the water tank.</li>
+        <li>Put the <b>blind basket</b> in and lock it in firmly.</li>
+        <li>Tap START, then turn the brew switch on within 10 seconds.</li>
+      </ol>
+      <div class="btns2">
+        <button class="btn green big-btn" id="start" type="button">START</button>
+        <button class="btn outline-red big-btn" id="stop" type="button">STOP</button>
+      </div>
+      <div class="status" id="status"></div>
+      <div class="note hidden" id="note"></div>
+    </div>
+
+    <div class="card stack">
+      <ul class="checks" id="checks"></ul>
+    </div>
+
+    <div class="card stack">
+      <canvas id="chart" width="560" height="260"></canvas>
+      <div class="sub small" id="now"></div>
+    </div>
+
+    <div class="sub small">The pressure is tested first, with cold water: 3 to 10 bar, one bar at a time. The
+      pump stops at each one, and it passes if the pressure then stays there for 2 seconds. Then the 3-way valve, then the heater: 40, 60, 80 and 90 &deg;C. The heater part takes a few minutes. Stay with the
+      machine, and keep this page open. If anything looks,
+      sounds or smells wrong, switch off at the wall.</div>
+  </main>
+
+  <!-- the 3-way valve relay is switched off in the settings -->
+  <div class="overlay hidden" id="relayOv">
+    <div class="sheet stack">
+      <div class="ctitle" style="color:var(--amber)">3-WAY VALVE CONTROL IS OFF</div>
+      <div>Have you fitted the relay for the 3-way valve? If so, turn it on, so the test can check it and let the pressure out.</div>
+      <div class="sub">If not, you can still run the test, but it can't check the valve. You can change this later in Settings, Advanced, 3-way valve / load cell.</div>
+      <button class="btn green big-btn" id="relayOn" type="button">IT'S FITTED: TURN ON</button>
+      <button class="btn" id="relayNo" type="button">NOT FITTED: CONTINUE</button>
+      <button class="btn plain" id="relayCancel" type="button">CANCEL</button>
+    </div>
+  </div>
+
+  <!-- the pressure part is done: full screen, so it is not missed (Skorch, 2026-12-23). Goes away by itself. -->
+  <div class="flush hidden" id="switchOv">
+    <h1>TURN THE BREW SWITCH OFF</h1>
+    <p>The pressure test is done.<br>Next is the temperature test: 40, 60, 80 and 90 &deg;C.<br>It starts by itself when the brew switch goes off.<br>Stay with the machine.</p>
+    <button class="btn red" id="switchStop" type="button">STOP THE TEST</button>
+  </div>
+
+  <!-- the end -->
+  <div class="overlay hidden" id="passOv">
+    <div class="sheet stack">
+      <div class="ctitle" id="passTitle" style="color:var(--green)">ALL TESTS PASSED</div>
+      <div class="note warn hidden" id="passWarn"></div>
+      <div>Your machine is ready. Switch to Classic and start making coffee? Take the blind basket out first.</div>
+      <div class="sub">New machines come with every profile set to 90 &deg;C, a good middle ground. Try about 93 &deg;C for light roasts and 88 &deg;C for dark.</div>
+      <button class="btn green big-btn" id="toClassic" type="button">SWITCH TO CLASSIC</button>
+      <button class="btn" id="stay" type="button">STAY IN MAINTENANCE</button>
+    </div>
+  </div>
+</body>
+</html>

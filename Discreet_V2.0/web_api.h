@@ -7,14 +7,22 @@
 //    GET  /api/status        everything the screen shows (also "firmware", the version from config.h, "built", and "memory", the free heap and spare stack)
 //    POST /api/adjust        {"parameter":"preinfusionS","delta":1}
 //    POST /api/command       {"command":"tare"}   (steamOn, steamOff, tare, continueShot, flushOn, flushOff,
-//                                                 wifiUseHome, wifiStayOwn)
+//                                                 wifiUseHome, wifiStayOwn,
+//                                                 weightOn, weightOff, valveRelayOn, valveRelayOff,
+//                                                 maintenanceContinue, maintenanceCancel)
 //    POST /api/wifi          {"ssid":"MyNet","password":"..."}  new Wi-Fi details: saved, then tried at once (V2.2.1)
 //    GET  /api/config        the saved settings
 //    POST /api/config        save settings (any or all of them)
+//    POST /api/predict       {"cupG":41.0} or {"skip":true}  after a learning shot: what was in the cup
+//                            (/api/status predictAsk.pending; skip also closes a scale report). The numbers are refitted
+//    POST /api/tank          {"action":"refilled"}, {"action":"left","part":0.33}, {"action":"continue"} or
+//                            {"action":"cancel"}: the water tank (tank.h). /api/status has "tank":
+//                            {"on":true,"leftL":1.24,"low":false,"ask":false}
 //    POST /api/calibrate     {"knownWeightG":100}  start load cell calibration
 //    GET  /api/calibration   how that is going
 //    GET  /api/limits        the default, minimum and maximum of every setting (from settings_table.h)
-//    GET  /api/profiles      {"selected":"Bloom 10 to 7","profiles":["Bloom 10 to 7",...]} ("" = Classic)
+//    GET  /api/profiles      {"selected":"Turbo Shot","profiles":["Maintenance","Spring Lever",...],
+//                             "builtIn":["Maintenance"]} ("" = Classic, which is not listed)
 //    GET  /api/profile?name= one profile (layout in profile.h)
 //    POST /api/profile       save a profile (the JSON; its "name" is its file name)
 //    DELETE /api/profile?name=  delete one (Classic is selected if it was in use)
@@ -31,7 +39,7 @@
 //                            error's id is the event that raised it, so a display can
 //                            remember which ones it has already shown.
 //
-//  The file and theme routes are in web_files.cpp.
+//  The file routes are in web_files.cpp.
 //  Names in the JSON are the standard ones (camelCase), see settings_table.h.
 // ============================================================================
 #pragma once
@@ -41,6 +49,9 @@
 namespace web_api {
 
 void registerRoutes(WebServer& server);
+
+// Why the machine last restarted (2026-12-21, set once at start-up): shown as "lastRestart" in the status.
+void setLastRestart(const char* why);
 
 // The texts behind the routes, public so they can be tested.
 String statusJson();

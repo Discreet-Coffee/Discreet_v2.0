@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Discreet Beep Codes</title>
+<title>Discreet beeps and codes</title>
 <style>
   /* Printable A4 reference. Long beep = bar, short beep = dot. Single light look on purpose (it is for paper). */
   :root {
@@ -33,7 +33,6 @@
        text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 6px; border-bottom: 1px solid var(--rule); }
   td { padding: 4px 6px; border-bottom: 1px solid var(--rule); vertical-align: top; }
   tr { break-inside: avoid; }
-  td.pat { white-space: nowrap; width: 33mm; }
   td.code { font-weight: 700; width: 11mm; font-size: 11pt; }
   td.what { width: 52mm; }
   td.what b { display: block; }
@@ -42,7 +41,6 @@
   .l, .s { display: inline-block; vertical-align: middle; background: var(--ink); border-radius: 2px; }
   .l { width: 18px; height: 6px; margin-right: 3px; }
   .s { width: 6px; height: 6px; border-radius: 50%; margin-right: 3px; }
-  .gap { display: inline-block; width: 7px; }
   .note { margin-top: 10px; font-size: 9pt; color: var(--dim); border-top: 1px solid var(--rule); padding-top: 6px; }
   .note p { margin: 2px 0; }
   .wrap { overflow-x: auto; }
@@ -52,91 +50,95 @@
 <body>
 <div class="page">
   <header>
-    <h1>Discreet beep codes</h1>
-    <p>Firmware V2 &middot; long beep <span class="l"></span> &nbsp; short beep <span class="s"></span></p>
+    <h1>Discreet beeps and codes</h1>
+    <p>From V2.4.0 &middot; the beep says how serious it is, the touchscreen or web page says what it is</p>
   </header>
 
   <div class="legend">
-    <div class="e"><b><span class="l"></span><span class="l"></span> then shorts = ERROR</b>Count the short beeps after the two long ones. Sounds once; the screen keeps showing it while the problem is there.</div>
-    <div class="h"><b>Shorts then <span class="l"></span> = HEADS-UP</b>Count the short beeps before the long one. Sounds once. The machine carries on.</div>
-    <div class="g"><b>Shorts only = GOOD NEWS</b>Count the short beeps. Sounds once.</div>
+    <div class="e"><b><span class="l"></span><span class="l"></span> 2 long = SOMETHING IS WRONG</b>An error, E1 to E10. The screen keeps showing it while the problem is there.</div>
+    <div class="h"><b><span class="s"></span><span class="s"></span> 2 short = LOOK AT THE SCREEN</b>A heads-up, H1 to H9, or the machine is waiting for you.</div>
+    <div class="g"><b><span class="s"></span> 1 short = JUST SO YOU KNOW</b>Nothing to do.</div>
   </div>
 
-  <h2 class="e">Errors</h2>
+  <h2 class="e">Errors: 2 long beeps</h2>
   <div class="wrap"><table>
-    <tr><th>Beeps</th><th>Code</th><th>Meaning / what the machine does</th><th>What to do</th></tr>
-    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span></td><td class="code">E1</td>
+    <tr><th>Code</th><th>Meaning / what the machine does</th><th>What to do</th></tr>
+    <tr><td class="code">E1</td>
       <td class="what"><b>No pressure</b><span>Pump running 4 s with almost no pressure. Shot stopped.</span></td>
       <td>Check the water tank and that the portafilter is locked in. Normal if you flush the group with no portafilter. Clears when the brew switch goes off.</td></tr>
-    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span></td><td class="code">E2</td>
-      <td class="what"><b>Pressure sensor fault</b><span>During a shot, pressure still about 12 bar after 2 s. Shot stopped.</span></td>
-      <td>Check the brew solenoid opens, and the pressure sensor plug and wiring. Clears when the brew switch goes off. (12 bar between shots is normal.)</td></tr>
-    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E3</td>
+    <tr><td class="code">E2</td><td class="what"><b>Too much pressure at the start</b></td><td>The pressure went to about 12 bar in the first 3 seconds of a shot, and stayed there. The shot stops.</td><td>Is a blind basket still in? If not, check that the brew solenoid opens, and check the pressure sensor plug and wiring. Clears when the brew switch goes off. (12 bar between shots, or later in a shot, is not an error.)</td></tr>
+    <tr><td class="code">E3</td>
       <td class="what"><b>No temperature reading</b><span>Thermocouple not reading. Heater off.</span></td>
       <td>Check the thermocouple and its board. Clears after 5 s of good readings.</td></tr>
-    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E4</td>
+    <tr><td class="code">E4</td>
       <td class="what"><b>No Wi-Fi</b><span>Not used since V2.2.0: the machine starts its own Wi-Fi instead (H8).</span></td>
       <td>-</td></tr>
-    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E5</td>
+    <tr><td class="code">E5</td>
       <td class="what"><b>No SD card</b><span>Built-in settings used. Sounds once.</span></td>
       <td>Reseat the card (FAT32). The Wi-Fi details are on the card, so the machine also runs its own Wi-Fi, Discreet Coffee.</td></tr>
-    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E6</td>
+    <tr><td class="code">E6</td>
       <td class="what"><b>Over-temperature</b><span>Above 170 &deg;C. Heater locked off until the machine is switched off.</span></td>
       <td><b>Switch off and let it cool.</b> Check for a stuck-on heater relay (SSR) or a loose thermocouple before using again.</td></tr>
-    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E7</td>
+    <tr><td class="code">E7</td>
       <td class="what"><b>Heater not heating</b><span>Heater full on for 5 min, under 5 &deg;C rise. Heater locked off until switched off.</span></td>
       <td>Check the heater relay (SSR), its wiring, and the boiler thermostat or thermal fuse. Switch off and on to retry.</td></tr>
-    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E8</td>
-      <td class="what"><b>Shot too long</b><span>90 s reached. Shot stopped, pressure released.</span></td>
+    <tr><td class="code">E8</td>
+      <td class="what"><b>Maximum shot time</b><span>90 s reached. Shot stopped, pressure released.</span></td>
       <td>Turn the brew switch off. Check the grind, dose and scale if it happens on a normal shot.</td></tr>
-    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E9</td>
+    <tr><td class="code">E9</td>
       <td class="what"><b>Update failed</b><span>A Wi-Fi update did not finish. The old firmware keeps running. Sounds once.</span></td>
       <td>Try the update again, with the machine close to the router.</td></tr>
-    <tr><td class="pat"><span class="l"></span><span class="l"></span><span class="gap"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">E10</td>
+    <tr><td class="code">E10</td>
       <td class="what"><b>Problem with the scale</b><span>The scale would not settle at zero before the shot, or stopped answering. The pump waits.</span></td>
       <td>Turn the brew switch off and check the scale (nothing touching it, cup still, wiring). Or tap Continue with shot on the screen: the shot runs with no weight stop.</td></tr>
   </table></div>
 
-  <h2 class="h">Heads-ups</h2>
+  <h2 class="h">Heads-ups: 2 short beeps</h2>
   <div class="wrap"><table>
-    <tr><th>Beeps</th><th>Code</th><th>Meaning</th><th>What to do</th></tr>
-    <tr><td class="pat"><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H1</td>
+    <tr><th>Code</th><th>Meaning</th><th>What to do</th></tr>
+    <tr><td class="code">H1</td>
       <td class="what"><b>Bluetooth scale lost</b><span>No weight stop until it reconnects.</span></td>
-      <td>Check the scale is on and charged. You hear good news 3 when it reconnects.</td></tr>
-    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H2</td>
+      <td>Check the scale is on and charged. You hear 1 short beep when it reconnects.</td></tr>
+    <tr><td class="code">H2</td>
       <td class="what"><b>Scale failed the zero check</b><span>No longer used (since 3 Dec 2026 this is error E10).</span></td>
       <td>Keep hands and cup still at the start of the shot. Check nothing touches the scale.</td></tr>
-    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H3</td>
-      <td class="what"><b>Brew by weight disabled</b><span>Unexpected weight on the scale: it climbed faster than 8 g a second, or dropped. No weight stop for the rest of this shot; the shot carries on.</span></td>
+    <tr><td class="code">H3</td>
+      <td class="what"><b>Scale reading not believable</b><span>Unexpected weight on the scale: it climbed faster than 8 g a second, or dropped. No weight stop for the rest of this shot; the shot carries on.</span></td>
       <td>Check the cup is not being knocked and the load cell is not touching anything.</td></tr>
-    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H4</td>
+    <tr><td class="code">H4</td>
       <td class="what"><b>Load cell not responding</b><span>No readings from the load cell board during a shot. No weight stop for this shot.</span></td>
       <td>Check the load cell board wiring.</td></tr>
-    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H5</td>
-      <td class="what"><b>Settings backup used</b><span>config.json could not be read. The last good copy was used.</span></td>
-      <td>Check your settings on the Config page and save them once.</td></tr>
-    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H6</td>
+    <tr><td class="code">H5</td>
+      <td class="what"><b>Settings file damaged, backup used</b><span>config.json could not be read. The last good copy was used.</span></td>
+      <td>Check the Settings page and save it once.</td></tr>
+    <tr><td class="code">H6</td>
       <td class="what"><b>Settings reset to defaults</b><span>No readable settings file on the card.</span></td>
       <td>Copy your config.json back onto the card, or enter your settings again.</td></tr>
-    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H7</td>
+    <tr><td class="code">H7</td>
       <td class="what"><b>Memory low</b><span>The machine is running short of memory. It carries on as normal; this is an early warning.</span></td>
-      <td>Screenshot the bottom of the Defaults page and send it to the developer.</td></tr>
-    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span><span class="gap"></span><span class="l"></span></td><td class="code">H8</td>
+      <td>Screenshot the bottom of the Settings page and send it to the developer.</td></tr>
+    <tr><td class="code">H8</td>
       <td class="what"><b>Running its own Wi-Fi</b><span>Could not join your Wi-Fi (10 s), or lost it, so it started its own network, Discreet Coffee (password discreetcoffee). Everything still works.</span></td>
       <td>A phone can join Discreet Coffee and open 192.168.4.1. Check the Wi-Fi details in config.json and the router. It keeps trying and asks before switching back.</td></tr>
+    <tr><td class="code">H9</td>
+      <td class="what"><b>Brew switch was on at start-up</b><span>The pump is waiting, so it can't start by itself after a restart or a power cut.</span></td>
+      <td>Turn the brew switch off, then on when you are ready.</td></tr>
   </table></div>
 
-  <h2 class="g">Good news</h2>
+  <h2 class="h">The pump is waiting for you: 2 short beeps</h2>
   <div class="wrap"><table>
-    <tr><th>Beeps</th><th>No.</th><th>Meaning</th><th></th></tr>
-    <tr><td class="pat"><span class="s"></span></td><td class="code">1</td><td class="what"><b>SD card found</b></td><td>At start-up.</td></tr>
-    <tr><td class="pat"><span class="s"></span><span class="s"></span></td><td class="code">2</td><td class="what"><b>Wi-Fi connected</b></td><td>At start-up.</td></tr>
-    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">3</td><td class="what"><b>Bluetooth scale connected</b></td><td>When the scale pairs.</td></tr>
-    <tr><td class="pat"><span class="s"></span><span class="s"></span><span class="s"></span><span class="s"></span></td><td class="code">4</td><td class="what"><b>Steam ready</b></td><td>Steam temperature reached.</td></tr>
+    <tr><th>What</th><th>What to do</th></tr>
+    <tr><td class="what"><b>Maintenance mode</b></td><td>The water is only about 30 &deg;C. Cancel or continue on the screen or web page.</td></tr>
+    <tr><td class="what"><b>Water may be low</b></td><td>Check the tank, then continue or cancel on the screen or web page, or turn the brew switch off and on again to brew anyway.</td></tr>
+    <tr><td class="what"><b>A test</b></td><td>It wants something: turn the brew switch off, or answer its question.</td></tr>
   </table></div>
+
+  <h2 class="g">Just so you know: 1 short beep</h2>
+  <p>SD card found, Wi-Fi connected, Bluetooth scale connected, steam ready, a test passed.</p>
 
   <div class="note">
-    <p><b>A normal start-up:</b> 2 short (Wi-Fi), then 1 short (SD card). Then 3 short when the Bluetooth scale connects.</p>
+    <p><b>A normal start-up:</b> 1 short beep, and 1 more when a Bluetooth scale connects.</p>
+    <p><b>No touchscreen?</b> Open the machine's web page on your phone: it shows the same codes.</p>
     <p><b>Locked until switched off:</b> E6 and E7 only. Everything else clears by itself or when the brew switch goes off.</p>
   </div>
 </div>

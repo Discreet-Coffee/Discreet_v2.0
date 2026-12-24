@@ -108,6 +108,15 @@ int main() {
     CHECK(profile::active() == nullptr, "its file vanished: Classic is used at the next start");
     CHECK(profile::select("") == nullptr && std::string(settings::active().profile) == "", "selecting \"\" chooses Classic"); }
 
+  printf("Maintenance is built in (V2.4.0):\n");
+  { wipe(); settings::load(); profile::begin(); CHECK(std::string(profile::activeName()) == "Maintenance" && profile::active()->temperatureC == 30 && profile::active()->stopAtWeightG == 0 && profile::active()->steps[0].pressureBar == 11, "an empty card starts in it: 30 C, 11 bar, no stop weight");
+    CHECK(profile::select("") == nullptr && profile::active() == nullptr && profile::select("maintenance") == nullptr && std::string(profile::activeName()) == "Maintenance", "it can be left and chosen again, whatever the case");
+    char json[512]; CHECK(profile::toJson(*profile::active(), json, sizeof(json)) > 0 && profile::parse(json, strlen(json), p) == nullptr, "it is a valid profile");
+    const std::string mine = "{\"name\":\"Maintenance\",\"temperatureC\":95,\"steps\":[{\"pressureBar\":6,\"seconds\":9}]}"; CHECK(profile::save(mine.c_str(), mine.size(), nullptr) != nullptr, "it cannot be saved over"); CHECK(!profile::remove("Maintenance") && std::string(profile::activeName()) == "Maintenance", "or deleted");
+    FILE* f = fopen((fakeState().root + "/profiles/Maintenance.json").c_str(), "w"); fputs(mine.c_str(), f); fclose(f);
+    CHECK(names().empty(), "a file of that name is not listed"); CHECK(profile::load("Maintenance", p) == nullptr && p.temperatureC == 30, "nor used");
+    fakeState().mountOk = false; storage::end(); storage::begin(); settings::load(); profile::begin(); CHECK(std::string(profile::activeName()) == "Maintenance", "with no card at all: Maintenance"); CHECK(profile::select("") != nullptr && profile::active() == nullptr, "Classic can be used then, though it cannot be saved"); fakeState().mountOk = true; storage::begin(); }
+
   system(("rm -rf " + fakeState().root).c_str());
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All profile checks passed\n", failures); return failures ? 1 : 0;
 }

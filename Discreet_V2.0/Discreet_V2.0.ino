@@ -11,18 +11,27 @@
 //    temperature pressure pump valve             the machine
 //    load_cell ble_scale scale                   weighing
 //    shot profile control machine_status         the shot, pressure profiles and the commands
-//    memory_watch                                 warns (H7) if memory runs low
-//    network web_server web_api web_files        Wi-Fi and the web pages
+//    predict                                     predicted weight with no scale (flow_lab: its calibration)
+//    opv_check install_test                      the OPV check, and the test for a new machine
+//    memory_watch                                warns (H7) if memory runs low
+//    loop_guard                                  heater and pump off if the loop freezes
+//    network wifi_mode web_server web_api        Wi-Fi (yours, or its own) and the web pages
+//    web_files web_reply
 //
 //  Arduino IDE: keep all of these files in this sketch folder.
 // ============================================================================
 #include <Arduino.h>
+#include <esp_system.h>
 
 #include "buzzer.h"
 #include "config.h"
 #include "faults.h"
+#include "flow_lab.h"
+#include "install_test.h"
+#include "loop_guard.h"
 #include "memory_watch.h"
 #include "network.h"
+#include "opv_check.h"
 #include "pressure.h"
 #include "profile.h"
 #include "pump.h"
@@ -30,8 +39,10 @@
 #include "settings.h"
 #include "shot.h"
 #include "storage.h"
+#include "tank.h"
 #include "temperature.h"
 #include "valve.h"
+#include "web_api.h"
 #include "web_files.h"
 #include "web_server.h"
 
@@ -40,11 +51,15 @@ namespace {
 uint32_t s_loopPasses = 0;
 uint32_t s_lastLoopReportMs = 0;
 
+// True once periodMs has passed. A function, so that a period of 0 in config.h
+// (report off) does not make the compiler warn "comparison is always true".
+bool periodPassed(uint32_t elapsedMs, uint32_t periodMs) { return elapsedMs >= periodMs; }
+
 // Prints how many times the main loop ran per second, if switched on in config.h.
 void reportLoopRate(uint32_t nowMs) {
   if (config::kLoopRateReportMs == 0) return;
   s_loopPasses++;
-  if (nowMs - s_lastLoopReportMs >= config::kLoopRateReportMs) {
+  if (periodPassed(nowMs - s_lastLoopReportMs, config::kLoopRateReportMs)) {
     Serial.printf("Loop: %lu passes/s\n", static_cast<unsigned long>(s_loopPasses * 1000UL / (nowMs - s_lastLoopReportMs)));
     s_loopPasses = 0;
     s_lastLoopReportMs = nowMs;
@@ -53,12 +68,31 @@ void reportLoopRate(uint32_t nowMs) {
 
 }  // namespace
 
+// Why the chip last restarted, in plain words (2026-12-21: an unexplained restart after a shot).
+const char* restartReason() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:   return "switched on";
+    case ESP_RST_SW:        return "restarted by the firmware (update or restart button)";
+    case ESP_RST_PANIC:     return "crashed (a firmware fault)";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:       return "watchdog (the firmware froze)";
+    case ESP_RST_BROWNOUT:  return "brownout (the power supply dipped)";
+    case ESP_RST_DEEPSLEEP: return "woke from sleep";
+    case ESP_RST_EXT:       return "reset pin";
+    default:                return "unknown";
+  }
+}
+
 void setup() {
   valve::begin();                           // first of all, so the relay can never pulse on at start-up
   temperature::heaterOff();                 // and the heater is driven off, not left floating during Wi-Fi
   Serial.begin(config::kSerialBaud);
   delay(config::kBootSettleMs);
   Serial.println("Discreet V2, built " __DATE__ " " __TIME__);
+  const char* why = restartReason();
+  web_api::setLastRestart(why);
+  Serial.printf("Last restart: %s\n", why);
 
   buzzer::begin();
   faults::begin();
@@ -82,31 +116,43 @@ void setup() {
   }
 
   profile::begin();                         // the selected pressure profile (needs the card; before the heater)
+  tank::begin();                            // the water used so far (needs the card)
 
   network::startUpdates();
   web_server::begin();
+  const esp_reset_reason_t reason = esp_reset_reason();
+  install_test::afterRestart(reason == ESP_RST_POWERON ? install_test::Restart::kSwitchedOn
+                             : reason == ESP_RST_BROWNOUT ? install_test::Restart::kPowerDipped : install_test::Restart::kOther);
   web_files::setUploadBlocker(shot::brewSwitchOn);   // no uploads during a shot
+  web_files::setUploadStarting(temperature::heaterOff);   // the loop stops while a file arrives: heater off, as for updates
 
   // 4. The machine
   temperature::begin();
   shot::begin();                            // brew switch input, before the dimmer starts
+  shot::setWaterCheck(tank::low);           // little water left: a shot asks first (tank.h)
   pump::begin();
   network::startName();
   scale::begin();
 
   delay(config::kReadyDelayMs);             // pause before anything starts happening
+  loop_guard::begin();                      // from now on: heater and pump off if the loop ever freezes
 }
 
 void loop() {
   const uint32_t now = millis();
+  loop_guard::alive(now);                   // tells the guard this pass happened (loop_guard.h)
 
   network::update();
   web_server::handleClient();
   scale::update(now);
   pressure::update(shot::pressureReadable(), now);
   temperature::update(now);
+  valve::setFitted(settings::active().valveRelay);   // the 3-way valve relay setting (V2.4.0)
   shot::update(now);
-  faults::update(now);
+  flow_lab::update(now);                    // the test shot log (flow_lab.h)
+  opv_check::update(now);                   // E2 back on when no OPV check is running (opv_check.h)
+  install_test::update(now);                // the new install test's heater part (install_test.h)
+  tank::update(now);                        // the water used: after everything that can run the pump (tank.h)
   memory_watch::update(now);
   buzzer::update();
 

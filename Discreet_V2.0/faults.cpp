@@ -13,7 +13,6 @@ namespace faults {
 namespace {
 
 uint16_t s_active = 0;          // bit N = error number N is active
-uint32_t s_nextRepeatMs = 0;
 uint32_t s_raisedAtMs[kHighestFaultCode + 1] = {}; // when each active error was raised (index = error number)
 uint32_t s_raisedId[kHighestFaultCode + 1] = {};   // the history id of the event that raised each active error
 
@@ -34,11 +33,6 @@ uint32_t record(BeepKind kind, uint8_t number) {
 
 uint16_t bitFor(FaultCode code) { return static_cast<uint16_t>(1u << static_cast<uint8_t>(code)); }
 
-// Errors that sound once and are not repeated.
-bool soundsOnce(FaultCode code) {
-  return code == FaultCode::kNoWifi || code == FaultCode::kNoSdCard || code == FaultCode::kUpdateFailed;
-}
-
 }  // namespace
 
 bool isLatched(FaultCode code) {
@@ -47,7 +41,6 @@ bool isLatched(FaultCode code) {
 
 void begin() {
   s_active = 0;
-  s_nextRepeatMs = 0;
   portENTER_CRITICAL(&s_historyLock);
   s_lastId = 0;
   portEXIT_CRITICAL(&s_historyLock);
@@ -61,7 +54,6 @@ void raise(FaultCode code) {
   Serial.printf("[fault] E%u raised: %s\n", static_cast<unsigned>(code), name(code));
   buzzer::play(beepFor(code));
   s_raisedId[static_cast<uint8_t>(code)] = record(BeepKind::kError, static_cast<uint8_t>(code));
-  s_nextRepeatMs = millis() + config::kErrorRepeatMs;
 }
 
 void clear(FaultCode code) {
@@ -81,20 +73,6 @@ FaultCode current() {
 }
 
 uint16_t activeMask() { return s_active; }
-
-void update(uint32_t nowMs) {
-  // Errors beep once when raised and are not repeated (Skorch, 2026-12-03: repeating
-  // was annoying). The screen and web page keep showing them while they are active.
-  (void)nowMs;
-  return;
-  if (s_active == 0) return;
-  if (static_cast<int32_t>(nowMs - s_nextRepeatMs) < 0) return;
-  s_nextRepeatMs = nowMs + config::kErrorRepeatMs;
-  for (uint8_t n = 1; n <= kHighestFaultCode; n++) {
-    FaultCode code = static_cast<FaultCode>(n);
-    if ((s_active & bitFor(code)) && !soundsOnce(code)) buzzer::play(beepFor(code));
-  }
-}
 
 void headsUp(HeadsUpCode code) {
   if (code == HeadsUpCode::kNone) return;
@@ -141,7 +119,7 @@ const char* name(FaultCode code) {
   switch (code) {
     case FaultCode::kNone:              return "none";
     case FaultCode::kNoPressure:        return "No pressure";
-    case FaultCode::kPressureSensor:    return "Pressure sensor fault";
+    case FaultCode::kPressureSensor:    return "Too much pressure at the start";
     case FaultCode::kNoTemperature:     return "No temperature reading";
     case FaultCode::kNoWifi:            return "No Wi-Fi";
     case FaultCode::kNoSdCard:          return "No SD card";
@@ -165,6 +143,7 @@ const char* name(HeadsUpCode code) {
     case HeadsUpCode::kSettingsReset:         return "Settings reset to defaults";
     case HeadsUpCode::kMemoryLow:             return "Memory low";
     case HeadsUpCode::kOwnWifi:               return "Running its own Wi-Fi";
+    case HeadsUpCode::kBrewSwitchOnAtStart:   return "Brew switch was on at start-up";
   }
   return "unknown";
 }
@@ -176,6 +155,8 @@ const char* name(GoodNews code) {
     case GoodNews::kWifiConnected:            return "Wi-Fi connected";
     case GoodNews::kBluetoothScaleConnected:  return "Bluetooth scale connected";
     case GoodNews::kSteamReady:               return "Steam ready";
+    case GoodNews::kMaintenanceAsk:           return "Maintenance mode: the pump is waiting";
+    case GoodNews::kTankAsk:                  return "Water may be low: the pump is waiting";
   }
   return "unknown";
 }
@@ -185,7 +166,7 @@ const char* advice(FaultCode code) {
   switch (code) {
     case FaultCode::kNone:              return "";
     case FaultCode::kNoPressure:        return "The pump ran 4 s with almost no pressure, so the shot was stopped. Check the water tank and that the portafilter is locked in. Normal when flushing with no portafilter.";
-    case FaultCode::kPressureSensor:    return "Pressure still read about 12 bar 2 s into the shot, so it was stopped. Either the brew solenoid did not open to release the boiler pressure, or the pressure sensor is stuck. Check the solenoid, and the sensor plug and wiring.";
+    case FaultCode::kPressureSensor:    return "The pressure went to about 12 bar in the first seconds of the shot, so it was stopped. Is a blind basket still in? If not, the brew solenoid did not open, or the pressure sensor is faulty. Check the solenoid, and the sensor plug and wiring.";
     case FaultCode::kNoTemperature:     return "The thermocouple is not reading, so the heater is off. Check the thermocouple and its board.";
     case FaultCode::kNoWifi:            return "Could not connect at start-up. Check the Wi-Fi name and password in config.json, then restart.";
     case FaultCode::kNoSdCard:          return "Built-in settings are in use. Reseat the SD card (FAT32).";
@@ -193,7 +174,7 @@ const char* advice(FaultCode code) {
     case FaultCode::kHeaterNotHeating:  return "Heater full on for 5 minutes with under 5 C rise: the heater is locked off. Check the heater relay (SSR), its wiring and the boiler thermostat, then switch off and on.";
     case FaultCode::kMaxShotTime:       return "90 s reached: the shot was stopped and the pressure released. Turn the brew switch off.";
     case FaultCode::kUpdateFailed:      return "A Wi-Fi update did not finish. The old firmware keeps running. Try the update again.";
-    case FaultCode::kScaleProblem:      return "The scale would not settle at zero, or stopped answering, so the pump is waiting. Turn off the brew switch and check the scale, or continue the shot without a weight stop.";
+    case FaultCode::kScaleProblem:      return "The scale would not settle at zero, or stopped answering, so the pump is waiting. Turn off the brew switch and check the scale, or continue the shot (with predicted weight if it is switched on, otherwise no weight stop).";
   }
   return "";
 }
@@ -201,14 +182,15 @@ const char* advice(FaultCode code) {
 const char* advice(HeadsUpCode code) {
   switch (code) {
     case HeadsUpCode::kNone:                  return "";
-    case HeadsUpCode::kBluetoothScaleLost:    return "No weight stop until it reconnects. Check the scale is on and charged.";
+    case HeadsUpCode::kBluetoothScaleLost:    return "A shot running now carries on with predicted weight if it is switched on, otherwise no weight stop until it reconnects. Check the scale is on and charged.";
     case HeadsUpCode::kScaleFailedZeroCheck:  return "Weight not steady at zero at the start of the shot. No weight stop for this shot.";
-    case HeadsUpCode::kScaleNotBelievable:    return "Brew by weight disabled: unexpected weight on the scale. The shot carries on.";
-    case HeadsUpCode::kLoadCellNotResponding: return "No readings from the load cell board. No weight stop for this shot. Check its wiring.";
+    case HeadsUpCode::kScaleNotBelievable:    return "Unexpected weight on the scale. The shot carries on, with predicted weight if it is switched on, otherwise no weight stop.";
+    case HeadsUpCode::kLoadCellNotResponding: return "No readings from the load cell board. The shot carries on, with predicted weight if it is switched on, otherwise no weight stop. Check its wiring.";
     case HeadsUpCode::kSettingsBackupUsed:    return "config.json could not be read, so the last good copy was used. Check your settings and save them once.";
     case HeadsUpCode::kSettingsReset:         return "No readable settings file on the card. Copy your config.json back, or enter your settings again.";
-    case HeadsUpCode::kMemoryLow:             return "The machine carries on. Please screenshot the bottom of the Defaults page and send it to the developer.";
+    case HeadsUpCode::kMemoryLow:             return "The machine carries on. Please screenshot the bottom of the Settings page and send it to the developer.";
     case HeadsUpCode::kOwnWifi:               return "It could not join your Wi-Fi, so it started its own: Discreet Coffee (password discreetcoffee). Everything still works. It keeps trying your Wi-Fi.";
+    case HeadsUpCode::kBrewSwitchOnAtStart:   return "The pump is waiting, so it can't start by itself. Turn the brew switch off, then on when you are ready.";
   }
   return "";
 }

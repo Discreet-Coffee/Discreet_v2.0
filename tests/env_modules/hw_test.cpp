@@ -49,6 +49,8 @@ int main() {
       } }
     CHECK(mismatches == 0, "pump brightness and stored power identical to the prototype on every tick");
     printf("  %ld ticks compared, %ld differences\n", compared, mismatches); }
+  { auto at = [](double target, double bar) { pump::startAt(target); fakeNow() += 100; pump::regulate(bar, fakeNow()); return DimHistory::last(); };   // the overpressure cut
+    CHECK(at(9, 9.2) > 0 && at(9, 9.4) == 0, "9 bar: cut above 9.3"); CHECK(at(12, 12.0) > 0, "12 bar: the pump keeps going at the sensor's top, the OPV holds it (Skorch, 2026-12-23)"); pump::stop(); }
   { pump::startAt(9); CHECK(pump::power() == 160 && DimHistory::last() == 160, "startAt applies the table power (9 bar = 160)");
     pump::boost(); CHECK(pump::power() == 255 && DimHistory::last() == 255, "boost is 255");
     pump::stop(); CHECK(pump::power() == 0 && DimHistory::last() == 0, "stop is 0");
@@ -83,14 +85,15 @@ int main() {
     CHECK(faults::isActive(FaultCode::kPressureSensor), "stays raised until the reading has been good for 2 seconds");
     for (uint32_t t = 3900; t < 4400; t++) pressure::update(true, t0 + t);
     CHECK(!faults::isActive(FaultCode::kPressureSensor), "cleared after 2 good seconds");
-    analogValues()[pins::kPressureSensor] = 4095; for (uint32_t t = 4400; t < 5000; t++) pressure::update(true, t0 + t); analogValues()[pins::kPressureSensor] = 100;
-    for (uint32_t t = 5000; t < 5100; t++) pressure::update(true, t0 + t); analogValues()[pins::kPressureSensor] = 4095; for (uint32_t t = 5100; t < 6900; t++) pressure::update(true, t0 + t);
-    CHECK(!faults::isActive(FaultCode::kPressureSensor), "a short blip resets the 2 second count");
-    // stuck again, raised, then the shot ends (brew switch off): E2 clears even though the reading is still 12 bar
-    for (uint32_t t = 6900; t < 9500; t++) pressure::update(true, t0 + t);
-    CHECK(faults::isActive(FaultCode::kPressureSensor), "raised again");
-    pressure::update(false, t0 + 9500);
-    CHECK(!faults::isActive(FaultCode::kPressureSensor), "the shot ends: E2 clears at once");
+    // later in the shot (Skorch, 2026-12-23): a 12 bar profile gets there slowly, and the OPV holds it
+    analogValues()[pins::kPressureSensor] = 4095; for (uint32_t t = 4400; t < 9500; t++) pressure::update(true, t0 + t);
+    CHECK(!faults::isActive(FaultCode::kPressureSensor), "12 bar reached later in a shot, for 5 seconds: not an error");
+    pressure::update(false, t0 + 9500); t0 += 9500;
+    auto shotFrom = [&](uint32_t topAt, uint32_t untilMs) { pressure::update(false, t0); for (uint32_t t = 1; t < untilMs; t++) { analogValues()[pins::kPressureSensor] = t < topAt ? 1000 : 4095; pressure::update(true, t0 + t); } t0 += untilMs; };
+    shotFrom(2800, 4700); CHECK(!faults::isActive(FaultCode::kPressureSensor), "a new shot, at the top after 2.8 seconds: not raised at once..."); shotFrom(2800, 5200); CHECK(faults::isActive(FaultCode::kPressureSensor), "...but after 2 seconds there: a blind basket left in");
+    pressure::update(false, t0); CHECK(!faults::isActive(FaultCode::kPressureSensor), "the shot ends: E2 clears at once");
+    shotFrom(3300, 9000); CHECK(!faults::isActive(FaultCode::kPressureSensor), "at the top after 3.3 seconds: not an error");
+    shotFrom(1000, 2000); { for (uint32_t t = 0; t < 200; t++) { analogValues()[pins::kPressureSensor] = 1000; pressure::update(true, t0 + t); } } CHECK(!faults::isActive(FaultCode::kPressureSensor), "a short blip at the start is not one either"); analogValues()[pins::kPressureSensor] = 4095; t0 -= 9500;
     for (uint32_t t = 9500; t < 30000; t++) pressure::update(false, t0 + t);
     CHECK(!faults::isActive(FaultCode::kPressureSensor), "and stays clear between shots at 12 bar"); }
 

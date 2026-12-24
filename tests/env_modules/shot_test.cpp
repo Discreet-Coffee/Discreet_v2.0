@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <dimmable_light.h>
+#include <vector>
 #include "ble_scale.h"
 #include "config.h"
 #include "faults.h"
@@ -14,6 +15,7 @@
 namespace settings { Settings& fakeActive(); LiveSettings& fakeLive(); }
 void fakeLoadCellSample(float); void fakeLoadCellValid(bool); void fakeLoadCellReset(); void fakeBle(bool, float);
 void fakeProfile(const profile::Profile* p);
+std::vector<HeadsUpCode>& fakeHeadsUps();
 static int failures = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s  (line %d)\n", msg, __LINE__); failures++; } } while (0)
 namespace C = config;
@@ -24,12 +26,22 @@ static void pass() {   // one pass of the real main loop, 1 ms
   fakeNow() = ++T; uint32_t now = fakeNow();
   pinInputs()[pins::kDimmerSync] = (g_switchOn && T % 10 != 9) ? 0 : 1;
   if (T % 100 == 50) fakeLoadCellSample(g_weight);
-  scale::update(now); pressure::update(shot::pressureReadable(), now); shot::update(now); faults::update(now);
+  scale::update(now); pressure::update(shot::pressureReadable(), now); shot::update(now);
 }
 static void run(long ms) { for (long i = 0; i < ms; i++) pass(); }
 static void freshShot() { g_switchOn = false; run(300); faults::begin(); settings::load(); fakeLoadCellReset(); fakeBle(false, 0); fakeLoadCellSample(0); g_weight = 0; setPressure(5.0); pump::begin(); pressure::begin(); valve::begin(); }
 int main() {
   settings::load(); shot::begin(); pump::begin(); pressure::begin(); valve::begin();
+
+  printf("Start-up with the brew switch on (V2.3.17):\n");
+  { auto h9 = []() { int n = 0; for (HeadsUpCode c : fakeHeadsUps()) if (c == HeadsUpCode::kBrewSwitchOnAtStart) n++; return n; };
+    fakeLoadCellValid(false); g_switchOn = true; fakeHeadsUps().clear(); run(500); CHECK(!shot::brewSwitchOn() && DimHistory::last() == 0 && h9() == 0, "nothing starts");
+    run(120000); CHECK(!shot::brewSwitchOn() && DimHistory::last() == 0 && h9() == 1, "however long: no pump, and H9 once");
+    shot::setFlushMode(true); run(500); CHECK(!shot::flushing() && DimHistory::last() == 0, "nor does FLUSH start it"); shot::setFlushMode(false);
+    g_switchOn = false; run(200); CHECK(!shot::brewSwitchOn(), "switch off"); g_switchOn = true; run(50); CHECK(shot::brewSwitchOn() && shot::state() == ShotState::kPreinfusion && DimHistory::last() > 0, "and on: a normal shot");
+    g_switchOn = false; run(200); shot::begin(); fakeHeadsUps().clear(); run(150); g_switchOn = true; run(50); CHECK(shot::brewSwitchOn() && h9() == 0, "started with it off: ready 0.15 s later, nothing said"); g_switchOn = false; run(200);
+    shot::begin(); pump::stop(); settings::fakeActive().pidOnly = true; g_switchOn = true; run(3000); CHECK(h9() == 1 && !shot::brewSwitchOn() && DimHistory::last() == 0, "PID only: H9 too, and no pump until the switch has been off once"); g_switchOn = false; run(200); CHECK(DimHistory::last() == 255, "then it is ready at full power");
+    settings::fakeActive().pidOnly = false; run(50); fakeLoadCellValid(true); }
 
   printf("Load cell shot: hold, then pump, with the shot clock restarting:\n");
   { freshShot(); g_switchOn = true; run(50);
@@ -69,6 +81,17 @@ int main() {
     shot::setFlushMode(false); run(50); CHECK(DimHistory::last() == 0 && pump::power() == 0, "stopping flush mode mid-flush stops the pump");
     g_switchOn = false; run(200); CHECK(!shot::brewSwitchOn(), "brew switch off ends it");
     g_switchOn = true; run(50); CHECK(shot::state() == ShotState::kHold, "flush mode off: the next shot is a normal one (scale hold)"); g_switchOn = false; run(200); }
+
+  printf("FLUSH tapped, but the brew switch got there first (V2.3.15):\n");
+  { freshShot(); g_switchOn = true; setPressure(0.9); run(1000); CHECK(shot::state() == ShotState::kHold && !shot::flushing(), "it started as a shot, zeroing the scale");
+    shot::setFlushMode(true); run(50); CHECK(shot::flushing() && shot::state() == ShotState::kExtraction && !scale::holding() && DimHistory::last() > 0 && shot::shotSeconds() == 0, "FLUSH arrives: it is a flush, the pump on, counting from 0");
+    run(100000); CHECK(DimHistory::last() > 0 && !faults::isActive(FaultCode::kNoPressure) && !faults::isActive(FaultCode::kMaxShotTime), "a real flush: no E1, no 90 s limit");
+    shot::setFlushMode(false); run(50); CHECK(DimHistory::last() == 0, "and STOP stops it"); g_switchOn = false; run(200); CHECK(!shot::flushing(), "over"); }
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); g_switchOn = true; setPressure(0.9); run(2000); CHECK(shot::state() == ShotState::kPreinfusion, "already pumping");
+    shot::setFlushMode(true); run(50); CHECK(shot::flushing(), "still becomes a flush"); shot::setFlushMode(false); g_switchOn = false; run(200); }
+  { freshShot(); g_switchOn = true; setPressure(5.0); run(6000); shot::setFlushMode(true); run(500); CHECK(!shot::flushing() && shot::state() != ShotState::kIdle, "over 5 s into a shot: the shot carries on");
+    g_switchOn = false; run(200); g_switchOn = true; run(50); CHECK(shot::flushing(), "and the next one is a flush"); g_switchOn = false; run(200); shot::setFlushMode(false); }
+  { freshShot(); shot::setFlushMode(true); run(20); shot::setFlushMode(false); g_switchOn = true; run(50); CHECK(!shot::flushing() && shot::state() == ShotState::kHold, "on and off again before the switch: a normal shot"); g_switchOn = false; run(200); fakeLoadCellValid(true); }
 
   printf("E1 no pressure:\n");
   { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); g_switchOn = true; setPressure(0.2); settings::fakeLive().preinfusionS = 0;
@@ -112,7 +135,9 @@ int main() {
     CHECK(ends == 0, "the zero-cross pulses while the switch is on never end the shot"); g_switchOn = false; run(200); }
 
   printf("PID only mode:\n");
-  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); settings::fakeActive().pidOnly = true; g_switchOn = true; run(1000); CHECK(!shot::brewSwitchOn() && shot::state() == ShotState::kIdle, "no shot starts in PID only mode"); settings::fakeActive().pidOnly = false; g_switchOn = false; run(200); }
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); settings::fakeActive().pidOnly = true; g_switchOn = true; run(1000); CHECK(!shot::brewSwitchOn() && shot::state() == ShotState::kIdle, "no shot starts in PID only mode");
+    CHECK(DimHistory::last() == 255, "the pump has full power, so the brew switch works it as on a standard machine (Skorch, 2026-12-23)"); pump::offNow(); run(5); CHECK(DimHistory::last() == 255, "and gets it back after the loop guard cut it");
+    g_switchOn = false; run(200); settings::fakeActive().pidOnly = false; run(5); CHECK(DimHistory::last() == 0, "PID only off again: the pump stops, and shots have it back"); g_switchOn = true; run(100); CHECK(shot::brewSwitchOn(), "a normal shot"); g_switchOn = false; run(200); }
 
   printf("Pre-infusion override no longer changes the setting:\n");
   { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); settings::fakeLive().preinfusionS = 3; settings::fakeLive().bloomS = 4; g_switchOn = true; setPressure(6.0); run(6000);
@@ -204,6 +229,49 @@ int main() {
     CHECK(shot::state() == ShotState::kExtraction && !valve::isReleased(), "no stop weight in the profile: 60 g in the cup and still brewing");
     g_switchOn = false; run(200); }
   fakeProfile(nullptr);
+
+  printf("A shot in Maintenance asks first (V2.4.0):\n");
+  { static profile::Profile m; m = profile::Profile(); strcpy(m.name, "Maintenance"); m.temperatureC = 30; m.stepCount = 1; m.steps[0].pressureBar = 9; m.steps[0].seconds = 90;
+    auto begin = [&]() { freshShot(); settings::fakeActive().weightOn = false; fakeProfile(&m); g_switchOn = true; run(100); };
+    begin(); CHECK(shot::maintenanceAsk() && shot::state() == ShotState::kHold && DimHistory::last() == 0, "brew switch on: it asks, with the pump off");
+    run(120000); CHECK(shot::maintenanceAsk() && DimHistory::last() == 0 && !faults::isActive(FaultCode::kMaxShotTime) && !faults::isActive(FaultCode::kNoPressure), "it waits as long as it takes: no pump, no E1, no E8");
+    shot::continueInMaintenance(); run(100); CHECK(!shot::maintenanceAsk() && DimHistory::last() > 0 && shot::shotSeconds() == 0 && shot::usingProfile(), "continue: the pump starts, the shot clock from 0");
+    run(3000); CHECK(shot::shotSeconds() == 3 && !faults::isActive(FaultCode::kMaxShotTime), "and the shot runs as normal"); g_switchOn = false; run(200);
+    begin(); shot::cancelInMaintenance(); run(5000); CHECK(!shot::maintenanceAsk() && DimHistory::last() == 0 && shot::brewSwitchOn(), "cancel: the pump stays off with the brew switch on");
+    shot::continueInMaintenance(); run(100); CHECK(DimHistory::last() == 0, "too late to continue"); g_switchOn = false; run(200); CHECK(shot::state() == ShotState::kIdle, "switch off: idle");
+    g_switchOn = true; run(100); CHECK(shot::maintenanceAsk(), "the next shot asks again"); g_switchOn = false; run(200); CHECK(!shot::maintenanceAsk() && DimHistory::last() == 0, "the brew switch off answers it too");
+    freshShot(); fakeLoadCellValid(false); fakeProfile(&m); shot::setFlushMode(true); g_switchOn = true; run(100); CHECK(!shot::maintenanceAsk() && DimHistory::last() > 0, "flush mode does not ask"); g_switchOn = false; run(200); shot::setFlushMode(false);
+    begin(); shot::setFlushMode(true); run(50); CHECK(!shot::maintenanceAsk() && shot::flushing() && DimHistory::last() > 0, "FLUSH just after the switch: no question, it flushes"); g_switchOn = false; run(200); shot::setFlushMode(false);
+    begin(); shot::cancelInMaintenance(); shot::setFlushMode(true); run(500); CHECK(!shot::flushing() && DimHistory::last() == 0, "cancelled, then FLUSH: the pump stays off until the switch has gone off"); g_switchOn = false; run(200); shot::setFlushMode(false);
+    freshShot(); fakeProfile(&m); g_switchOn = true; run(100); shot::continueInMaintenance(); run(20);
+    CHECK(shot::state() == ShotState::kHold && scale::holding() && DimHistory::last() == 0, "with a scale, continue zeroes it first"); run(2500); CHECK(shot::state() != ShotState::kHold && DimHistory::last() > 0, "then the pump starts"); g_switchOn = false; run(200);
+    strcpy(m.name, "maintenance 2"); begin(); CHECK(!shot::maintenanceAsk() && DimHistory::last() > 0, "another name does not ask"); g_switchOn = false; run(200); fakeProfile(nullptr); fakeLoadCellValid(true); }
+
+  printf("The water tank may be nearly empty: a shot asks first (2026-12-23):\n");
+  { static bool low; low = true; shot::setWaterCheck([]() { return low; });
+    auto begin = [&]() { freshShot(); settings::fakeActive().weightOn = false; fakeProfile(nullptr); fakeNow() += 60000; g_switchOn = true; run(100); };
+    auto off = []() { g_switchOn = false; run(200); };
+    begin(); CHECK(shot::tankAsk() && !shot::maintenanceAsk() && shot::state() == ShotState::kHold && DimHistory::last() == 0, "brew switch on: it asks, with the pump off");
+    run(120000); CHECK(shot::tankAsk() && DimHistory::last() == 0 && !faults::isActive(FaultCode::kMaxShotTime) && !faults::isActive(FaultCode::kNoPressure), "it waits as long as it takes: no pump, no E1, no E8");
+    shot::continueInMaintenance(); shot::cancelInMaintenance(); run(100); CHECK(shot::tankAsk() && DimHistory::last() == 0, "the Maintenance answers are not answers to this");
+    shot::continueAnyway(); run(100); CHECK(!shot::tankAsk() && DimHistory::last() > 0 && shot::shotSeconds() == 0, "continue: the pump starts, the shot clock from 0");
+    run(3000); CHECK(shot::shotSeconds() == 3 && !shot::tankAsk(), "and the shot runs as normal, with no second question"); off();
+    fakeNow() += 60000; g_switchOn = true; run(100); CHECK(shot::tankAsk(), "still low: the next shot asks again");
+    shot::cancelForTank(); run(5000); CHECK(!shot::tankAsk() && DimHistory::last() == 0 && shot::brewSwitchOn(), "cancel: the pump stays off with the brew switch on");
+    shot::continueAnyway(); run(100); CHECK(DimHistory::last() == 0, "too late to continue"); off();
+    g_switchOn = true; run(100); CHECK(shot::tankAsk() && DimHistory::last() == 0, "after a cancel, straight on again asks again"); off(); CHECK(!shot::tankAsk() && shot::state() == ShotState::kIdle, "the brew switch off closes it");
+    run(3000); g_switchOn = true; run(100); CHECK(!shot::tankAsk() && DimHistory::last() > 0, "off at the question and on again within 10 s: carry on, no touchscreen needed"); run(1000); off();
+    g_switchOn = true; run(100); CHECK(shot::tankAsk(), "that was for one shot only"); off(); run(11000); g_switchOn = true; run(100); CHECK(shot::tankAsk() && DimHistory::last() == 0, "on again after more than 10 s: it asks"); off();
+    fakeNow() += 60000; shot::setFlushMode(true); g_switchOn = true; run(100); CHECK(!shot::tankAsk() && DimHistory::last() > 0, "a flush does not ask"); off(); shot::setFlushMode(false);
+    begin(); shot::setFlushMode(true); run(50); CHECK(!shot::tankAsk() && shot::flushing() && DimHistory::last() > 0, "FLUSH just after the switch: no question, it flushes"); off(); shot::setFlushMode(false);
+    static profile::Profile m; m = profile::Profile(); strcpy(m.name, "Maintenance"); m.temperatureC = 30; m.stepCount = 1; m.steps[0].pressureBar = 9; m.steps[0].seconds = 90;
+    freshShot(); settings::fakeActive().weightOn = false; fakeProfile(&m); fakeNow() += 60000; g_switchOn = true; run(100); CHECK(shot::maintenanceAsk() && !shot::tankAsk(), "in Maintenance, that question comes first");
+    shot::continueInMaintenance(); run(100); CHECK(!shot::maintenanceAsk() && shot::tankAsk() && DimHistory::last() == 0, "then the tank"); shot::continueAnyway(); run(100); CHECK(DimHistory::last() > 0, "then the pump"); off();
+    low = false; begin(); CHECK(!shot::tankAsk() && DimHistory::last() > 0, "plenty of water: no question"); off(); shot::setWaterCheck(nullptr); begin(); CHECK(!shot::tankAsk() && DimHistory::last() > 0, "nothing to check with: no question"); off(); }
+
+  printf("No valve relay fitted (V2.4.0): it is never driven, and the pressure is not blanked:\n");
+  { freshShot(); fakeLoadCellValid(false); valve::setFitted(false); valve::release(); CHECK(!valve::isReleased(), "release does nothing");
+    valve::setFitted(true); valve::release(); CHECK(valve::isReleased(), "fitted: it releases"); valve::setFitted(false); CHECK(!valve::isReleased(), "switched off while released: back to normal"); valve::setFitted(true); fakeLoadCellValid(true); }
 
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All shot checks passed\n", failures); return failures ? 1 : 0;
 }

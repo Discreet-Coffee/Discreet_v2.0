@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- The OPV check (opv_check.h on the machine): is the pressure sensor right, and
+       which OPV spring is fitted? The same look as the main page (app.css). Code in opv_page.js. -->
+  <title>Discreet Coffee - Pressure sensor / OPV</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="shortcut icon" sizes="152x152" href="/wall.png">
+  <link rel="stylesheet" href="app.css">
+  <script>try { if (localStorage.getItem('discreetDark') === '1') document.documentElement.classList.add('dark'); } catch (e) {}</script>
+  <script src="api.js" defer></script>
+  <script src="alerts.js" defer></script>
+  <script src="opv_page.js" defer></script>
+  <style>
+    body { padding-bottom: 24px; }
+    .btn.sel { background: var(--blue); color: #fff; }
+    .opv-row { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; align-items: center; }
+    .opv-val { text-align: center; font-size: 34px; font-weight: 700; }
+    .opv-val small { font-size: 15px; color: var(--dim); font-weight: 600; }
+    #chart { width: 100%; height: auto; display: block; }
+    .status { font-size: 15px; font-weight: 700; text-align: center; min-height: 1.2em; }
+    .result { font-size: 15px; line-height: 1.5; }
+    .steps { margin: 0; padding-left: 22px; font-size: 15px; line-height: 1.45; }
+    .steps li { margin: 2px 0; } .steps .warn { color: var(--amber); font-weight: 700; }
+    #water:disabled { background: var(--btn); color: var(--dim); }
+    .result b.ok { color: var(--green); } .result b.bad { color: var(--red); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img class="logo" src="logo.png" alt="">Discreet Coffee</div>
+    <a class="btn plain link-btn" href="/#advanced" style="min-height:40px;padding:0 16px">BACK</a>
+  </header>
+  <div id="alertStrip" class="alert-strip hidden"></div>
+
+  <main class="page">
+    <div class="card stack">
+      <div class="ctitle">PRESSURE SENSOR / OPV</div>
+      <div class="btns2">
+        <button class="btn sel" id="known" type="button">I KNOW MY OPV</button>
+        <button class="btn" id="unsure" type="button">NOT SURE</button>
+      </div>
+      <!-- the steps, top to bottom (Skorch, 2026-12-20) -->
+      <ol class="steps">
+        <li class="warn">Lift the OPV's pipe in the water tank above the water line, so you can see the water.</li>
+        <li>Put the blind basket in.</li>
+        <li id="stepOpv">Set your OPV:</li>
+      </ol>
+      <div class="opv-row" id="opvRow">
+        <button class="btn pm" id="minus" type="button">-</button>
+        <div class="opv-val"><span id="opv">12</span> <small>bar</small></div>
+        <button class="btn pm" id="plus" type="button">+</button>
+      </div>
+      <div class="sub center hidden" id="findHint">No need to set it: we'll find it.</div>
+      <ol class="steps" id="stepsMore" start="4">
+        <li>Tap START, then turn the brew switch on within 10 seconds.
+          <div class="sub small">The pump runs flat out for 5 s to fill the OPV's pipe. You'll hear a click as the
+            pressure is let out, then it climbs.</div></li>
+      </ol>
+      <div class="btns2">
+        <button class="btn green big-btn" id="start" type="button">START</button>
+        <button class="btn outline-red big-btn" id="stop" type="button">STOP</button>
+      </div>
+      <ol class="steps" id="stepsEnd" start="5">
+        <li id="stepEnd"></li>
+      </ol>
+      <div class="status" id="status"></div>
+      <button class="btn hidden" id="water" type="button" style="min-height:90px;font-size:26px" disabled>WATER</button>
+      <div class="stack hidden" id="ask">
+        <div class="ctitle center">DID YOU SEE WATER FROM THE OPV?</div>
+        <div class="btns2">
+          <button class="btn green big-btn" id="yes" type="button">YES</button>
+          <button class="btn red big-btn" id="no" type="button">NO</button>
+        </div>
+      </div>
+      <div class="stack hidden" id="resultCard">
+        <div class="result" id="result"></div>
+        <button class="btn blue big-btn hidden" id="next" type="button"></button>
+      </div>
+      <button class="btn plain" id="reset" type="button">RESET</button>
+    </div>
+
+    <div class="card stack">
+      <canvas id="chart" width="560" height="260"></canvas>
+      <div class="sub small" id="now"></div>
+    </div>
+
+    <div class="sub small">START fills the OPV's pipe (pump flat out for 5 s), lets the pressure out, then
+      climbs: to 1 bar past your OPV, or with NOT SURE until you tap WATER (14 bar at most).
+      Needs the valve relay (version 2 board).</div>
+  </main>
+</body>
+</html>

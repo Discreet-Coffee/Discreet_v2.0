@@ -2,6 +2,7 @@
 #include <HX711.h>
 #include "config.h"
 #include "load_cell.h"
+#include "pins.h"
 #include "settings.h"
 namespace settings { Settings& fakeActive(); void fakeSave(const Settings&); }
 static int failures = 0;
@@ -9,10 +10,20 @@ static int failures = 0;
 static bool near(float a, float b, float t = 0.001f) { return fabsf(a - b) < t; }
 int main() {
   settings::load(); load_cell::begin();
+  // nothing connected to the pins (audit S10): the data pin floats unless it has a pull-up
+  { HxFake::fitted() = false; uint32_t t = 1000; for (int i = 0; i < 3000; i++) { t += 20; load_cell::step(t); if (load_cell::valid()) break; }
+    CHECK(!load_cell::valid() && load_cell::sampleCount() == 0 && HxFake::tares() == 0, "no load cell fitted: none is found, in a whole minute");
+    CHECK(pinModes()[pins::kLoadCellData] == INPUT_PULLUP, "the pull-up stays on while there is none");
+    HxFake::fitted() = true; HxFake::ready() = false; for (int i = 0; i < 20; i++) { t += 20; load_cell::step(t); }
+    HxFake::ready() = true; for (int i = 0; i < 4; i++) { t += 20; load_cell::step(t); }
+    HxFake::ready() = false; t += 20; load_cell::step(t); CHECK(HxFake::tares() == 0, "a short dip on the pin is not a board");
+    HxFake::ready() = true; for (int i = 0; i < 4; i++) { t += 20; load_cell::step(t); }
+    CHECK(HxFake::tares() == 0 && pinModes()[pins::kLoadCellData] == INPUT_PULLUP, "a board that answers is looked at for 0.1 s first"); }
   CHECK(HxFake::scale() == -642.9802f, "begin() gives the HX711 the saved calibration factor");
   CHECK(!load_cell::valid(), "not valid before any reading");
   uint32_t t = 100000; load_cell::step(t);
-  CHECK(HxFake::tares() == 1 && !load_cell::valid(), "the first pass does the one-off boot tare (and is not a reading)");
+  CHECK(HxFake::tares() == 1 && !load_cell::valid(), "then the first pass does the one-off boot tare (and is not a reading)");
+  CHECK(pinModes()[pins::kLoadCellData] == INPUT, "and the readings are made without the pull-up, as the library wants on an ESP32");
   HxFake::units() = 10; t += 100; load_cell::step(t);
   CHECK(load_cell::valid() && near(load_cell::weightG(), 2.0f) && load_cell::sampleCount() == 1, "first reading is smoothed: 0.2 x 10 = 2");
   for (int i = 0; i < 60; i++) { t += 100; load_cell::step(t); }

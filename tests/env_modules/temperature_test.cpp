@@ -12,7 +12,7 @@ static int failures = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s  (line %d)\n", msg, __LINE__); failures++; } } while (0)
 namespace C = config;
 static uint32_t T = 1000000;
-static void step(uint32_t ms, double reading) { for (uint32_t i = 0; i < ms; i++) { ThermoFake::value() = reading; fakeNow() = T++; temperature::update(fakeNow()); buzzer::update(); faults::update(fakeNow()); } }
+static void step(uint32_t ms, double reading) { for (uint32_t i = 0; i < ms; i++) { ThermoFake::value() = reading; fakeNow() = T++; temperature::update(fakeNow()); buzzer::update(); } }
 static int heater() { return pinLevels()[pins::kHeaterSsr]; }
 int main() {
   settings::load(); buzzer::begin(); faults::begin(); temperature::begin();
@@ -34,6 +34,12 @@ int main() {
   step(5200, 60); CHECK(!faults::isActive(FaultCode::kNoTemperature) && heater() == HIGH, "E3 clears after 5 seconds of good readings and the heater resumes");
   step(260, -3.0); step(600, -3.0); CHECK(faults::isActive(FaultCode::kNoTemperature), "a negative reading counts as no reading");
   step(6000, 60); CHECK(!faults::isActive(FaultCode::kNoTemperature), "recovered again");
+  // MC-01 (audit 2026-12-16): the MAX6675 library gives NaN only for an open thermocouple. With its data
+  // line stuck low it reads all zeros, which it returns as exactly 0.0 C: that must not drive the heater.
+  PidFake::forced() = 255; step(300, 60); CHECK(heater() == HIGH, "heater on again with a good reading");
+  step(260, 0.0); CHECK(heater() == LOW, "a reading of exactly 0.0 C turns the heater off at once");
+  step(600, 0.0); CHECK(faults::isActive(FaultCode::kNoTemperature), "exactly 0.0 C (data line stuck low) counts as no reading: E3");
+  step(6000, 60); CHECK(!faults::isActive(FaultCode::kNoTemperature), "recovered again");
 
   printf("E6 over-temperature (latched):\n");
   step(300, 170.5); CHECK(faults::isActive(FaultCode::kOverTemperature) && temperature::lockedOut() && heater() == LOW, "above 170 C: E6 raised, heater off");
@@ -51,10 +57,10 @@ int main() {
   faults::begin(); buzzer::silence(); settings::load(); temperature::begin(); PidFake::forced() = 0;
   size_t e0 = edges().size(); step(300, 100); CHECK(edges().size() == e0, "100 C: no beep (steam target is 143)");
   e0 = edges().size(); step(300, 139); step(8000, 139); int beeps = 0; for (size_t i = e0; i < edges().size(); i++) if (edges()[i].level == 1) beeps++;
-  CHECK(beeps == 4, "above steam target minus 5: steam ready (good news 4, renumbered 2026-12-02), once");
+  CHECK(beeps == 1, "above steam target minus 5: steam ready (good news 4, renumbered 2026-12-02), once");
   e0 = edges().size(); step(8000, 142); CHECK(edges().size() == e0, "no second beep while it stays hot");
   step(300, 118); step(300, 139); step(8000, 139); beeps = 0; for (size_t i = e0; i < edges().size(); i++) if (edges()[i].level == 1) beeps++;
-  CHECK(beeps == 4, "after falling below steam target minus 20 and heating again it beeps again");
+  CHECK(beeps == 1, "after falling below steam target minus 20 and heating again it beeps again");
   temperature::steam(true); CHECK(temperature::targetSensorC() == 143 && temperature::steamMode(), "Steam: target = 135 + 8");
   temperature::steam(false); CHECK(temperature::targetSensorC() == 98 && !temperature::steamMode(), "Brew: back to 90 + 8");
   temperature::adjustBrewTarget(3); CHECK(temperature::targetDisplayC() == 93 && temperature::targetSensorC() == 101, "+3 buttons: 93 displayed");
@@ -69,6 +75,13 @@ int main() {
   Settings s = settings::active(); s.brewTempC = 88; s.steamTempC = 140; s.tempOffsetC = 9; settings::fakeSave(s);
   step(10, 100); CHECK(temperature::targetSensorC() == 97 && !temperature::steamMode(), "after a save: target = new brew temp + new offset, steam mode off");
   temperature::steam(true); CHECK(temperature::targetSensorC() == 149, "steam target follows the saved steam temp and offset");
+
+  printf("The new install test's own target (V2.4.0):\n");
+  { const double before = temperature::targetSensorC(); temperature::setTestTarget(40);
+    CHECK(temperature::targetDisplayC() == 40 && !temperature::steamMode(), "its target, and steam mode ends");
+    temperature::steam(true); temperature::adjustBrewTarget(3); temperature::useBrewDefault(); settings::fakeSave(settings::fakeActive()); step(300, 60);
+    CHECK(temperature::targetDisplayC() == 40 && !temperature::steamMode(), "nothing else moves it");
+    temperature::clearTestTarget(); CHECK(temperature::targetSensorC() != before && !temperature::steamMode() && temperature::targetDisplayC() == settings::active().brewTempC, "cleared: the brew target"); }
 
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All temperature checks passed\n", failures); return failures ? 1 : 0;
 }

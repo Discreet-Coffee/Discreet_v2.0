@@ -30,13 +30,18 @@ const api = (() => {
     getConfig: () => request('GET', '/api/config'),
     saveConfig: (config) => request('POST', '/api/config', config),
     limits: () => request('GET', '/api/limits'),
+    tank: (action, part) => request('POST', '/api/tank', part === undefined ? { action } : { action, part }),   // the water tank (V2.4.0)
+    predictCup: (cupG) => request('POST', '/api/predict', { cupG }),
+    predictSkip: () => request('POST', '/api/predict', { skip: true }),
+    wifi: (ssid, password) => request('POST', '/api/wifi', { ssid, password }),            // your Wi-Fi, tried at once (follow it in /api/status "wifi")
+    learn: (on) => request('POST', '/api/flowtest', { action: 'log', on: !!on }),   // learning on or off (V2.3.12)
     calibrate: (knownWeightG) => request('POST', '/api/calibrate', { knownWeightG }),
     calibration: () => request('GET', '/api/calibration'),
+    installTest: (from) => request('GET', '/api/installtest?from=' + from),              // the new install test (V2.4.0)
+    installTestDo: (action) => request('POST', '/api/installtest', { action }),
     alerts: () => request('GET', '/api/alerts'),
     files: () => request('GET', '/api/files'),
     deleteFile: (name) => request('DELETE', '/api/files?name=' + encodeURIComponent(name)),
-    currentTheme: () => request('GET', '/api/themes/current'),
-    applyTheme: (name) => request('POST', '/api/themes/apply?name=' + encodeURIComponent(name)),
     profiles: () => request('GET', '/api/profiles'),
     profile: (name) => request('GET', '/api/profile?name=' + encodeURIComponent(name)),
     saveProfile: (profile) => request('POST', '/api/profile', profile),

@@ -2,7 +2,7 @@
 //  web_files.h  -  the web page files on the SD card, and the file manager
 //
 //  Serves the pages (index.html, scripts, styles, images), lists, uploads and
-//  deletes files, and applies colour themes.
+//  deletes files. (Colour themes were removed 2026-12-11: the pages have light and dark.)
 //
 //  File names are checked (storage::isSafeFileName) before anything is read,
 //  written or deleted, so a request can never reach outside the top folder.
@@ -13,7 +13,7 @@
 
 namespace web_files {
 
-// "/", the file manager (/api/files, /upload) and the theme routes (/api/themes/...).
+// "/", and the file manager (/api/files, /upload).
 void registerRoutes(WebServer& server);
 
 // Serves the file named in the address. Used as the "not found" handler, so any
@@ -25,6 +25,11 @@ void serveRequestedFile(WebServer& server);
 // would leave the pump unwatched. The connection is dropped at once instead.
 // Not set = uploads always allowed.
 void setUploadBlocker(bool (*isBusy)());
+
+// Called when an upload that is allowed starts. The main loop stops while the file
+// arrives, so the .ino switches the heater off here, as a Wi-Fi update does (audit
+// 2026-12-16, MN-04). The heater control takes over again on the next loop pass.
+void setUploadStarting(void (*hook)());
 
 // Text for the Content-Type header.
 const char* contentTypeFor(const String& path);

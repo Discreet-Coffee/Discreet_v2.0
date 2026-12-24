@@ -13,11 +13,13 @@
 
 #define FILE_READ "r"
 #define FILE_WRITE "w"
+#define FILE_APPEND "a"
 
 inline uint32_t& fakeNow() { static uint32_t t = 0; return t; }
 inline void delay(unsigned long ms) { fakeNow() += (uint32_t)ms; }
 struct PowerCut {};
-struct FakeState { std::string root; long ops = 0; long cutAt = -1; bool mountOk = true; };
+// room: bytes the card still has space for (-1 = plenty). lateFull: it takes a write that does not fit and loses it later, as a buffer does
+struct FakeState { std::string root; long ops = 0; long cutAt = -1; bool mountOk = true; long room = -1; bool lateFull = false; };
 inline FakeState& fakeState() { static FakeState s; return s; }
 inline void tick() { FakeState& s = fakeState(); long n = s.ops++; if (s.cutAt == n) throw PowerCut(); }
 inline std::string fullPath(const char* p) { return fakeState().root + p; }
@@ -35,7 +37,8 @@ class File {
   size_t write(const uint8_t* b, size_t n) {
     FakeState& s = fakeState(); long k = s.ops++;
     if (s.cutAt == k) { size_t half = n / 2; if (fp_) { fwrite(b, 1, half, fp_.get()); fflush(fp_.get()); } throw PowerCut(); }   // torn write
-    size_t w = fp_ ? fwrite(b, 1, n, fp_.get()) : 0; if (fp_) fflush(fp_.get()); return w; }
+    const size_t fits = (s.room >= 0 && (long)n > s.room) ? (size_t)s.room : n; if (s.room >= 0) s.room -= (long)fits;
+    size_t w = fp_ ? fwrite(b, 1, fits, fp_.get()) : 0; if (fp_) fflush(fp_.get()); return s.lateFull ? n : w; }
   void close() { fp_.reset(); valid_ = false; }
   int available() { if (!fp_) return 0; long cur = ftell(fp_.get()); long sz = (long)size(); return (int)(sz - cur); }
   size_t print(const std::string& t) { return write((const uint8_t*)t.data(), t.size()); }
@@ -57,7 +60,7 @@ struct SDClass {
   File open(const char* p, const char* mode = FILE_READ) {
     std::string fp = fullPath(p);
     if (strcmp(p, "/") == 0) return File::dir(fakeState().root);
-    if (mode[0] == 'w') { tick(); FILE* f = fopen(fp.c_str(), "w"); return f ? File(std::shared_ptr<FILE>(f, [](FILE* x) { fclose(x); }), fp) : File(); }
+    if (mode[0] == 'w' || mode[0] == 'a') { tick(); FILE* f = fopen(fp.c_str(), mode[0] == 'a' ? "a" : "w"); return f ? File(std::shared_ptr<FILE>(f, [](FILE* x) { fclose(x); }), fp) : File(); }
     struct stat st; if (stat(fp.c_str(), &st) != 0) return File();
     if (S_ISDIR(st.st_mode)) return File::dir(fp);
     FILE* f = fopen(fp.c_str(), "r"); return f ? File(std::shared_ptr<FILE>(f, [](FILE* x) { fclose(x); }), fp) : File(); }

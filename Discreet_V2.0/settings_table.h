@@ -19,9 +19,10 @@
 //
 //  Each saved setting has two names:
 //    key        the standard name used by the new code and the new web page
-//    legacyKey  the prototype's name. Old config.json files and the touchscreen
-//               still use it, so it is read as a fallback and kept for the
-//               old web addresses. Delete it when the old addresses go.
+//    legacyKey  the prototype's name. Version 1 config.json files use it, so it
+//               is always read as a fallback (Skorch chose to keep reading the
+//               old names, for builders upgrading from version 1). The firmware
+//               itself only writes the standard names.
 // ============================================================================
 #pragma once
 
@@ -44,6 +45,14 @@ enum class Id : uint8_t {
   kWeightOffsetG,
   kPidOnly,
   kLoadCellFactor,
+  kWeightOn,
+  kPredictTrimG,
+  kPredictTune,
+  kPredictOn,
+  kLogShots,
+  kPredictLearned,
+  kValveRelay,
+  kTankLitres,
   kCount
 };
 
@@ -69,6 +78,14 @@ constexpr Spec kSpecs[] = {
     /* kWeightOffsetG  */ {"weightOffsetG",  "weightOffset",    1.0f,     0.0f,    10.0f, true,  "g"},
     /* kPidOnly        */ {"pidOnly",        "PIDonly",         0.0f,     0.0f,     1.0f, true,  ""},
     /* kLoadCellFactor */ {"loadCellFactor", nullptr,        -642.9802f, -100000.0f, 100000.0f, false, ""},
+    /* kWeightOn       */ {"weightOn",       nullptr,          1.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-11: weighing on or off
+    /* kPredictTrimG   */ {"predictTrimG",   nullptr,          0.0f,   -20.0f,    20.0f, true,  "g"},  // NEW 2026-12-11: added to the predicted weight (user tuning)
+    /* kPredictTune    */ {"predictTune",    nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-11: ask how each predicted shot landed
+    /* kPredictOn      */ {"predictOn",      nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-20: predicted weight may stop a shot (off: Skorch)
+    /* kLogShots       */ {"logShots",       nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-21: log every shot for calibration (stays on: Skorch)
+    /* kPredictLearned */ {"predictLearned", nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-21: the first 5 learning shots are done (Skorch): learning may be switched off
+    /* kValveRelay     */ {"valveRelay",     nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW V2.4.0: the 3-way valve relay is fitted (off: Skorch, version 1 boards have none)
+    /* kTankLitres     */ {"tankLitres",     nullptr,          2.1f,     0.0f,    20.0f, true,  "l"},  // NEW V2.4.0 (2026-12-23): the water tank (2.1: Gaggia Classic Evo Pro; 0 = not watched)
 };
 
 constexpr uint8_t kSpecCount = static_cast<uint8_t>(Id::kCount);
@@ -107,7 +124,7 @@ struct LiveSpec {
 constexpr LiveSpec kLiveSpecs[] = {
     /* kPreinfusionS           */ {"preinfusionS",           "preinftime",       8,   0,  20},
     /* kBloomS                 */ {"bloomS",                 "bloomtime",        0,   0,  20},
-    /* kExtractionPressureBar  */ {"extractionPressureBar",  "pressuresetpoint", 9,   3,  13},
+    /* kExtractionPressureBar  */ {"extractionPressureBar",  "pressuresetpoint", 9,   3,  12},   // 12, was 13: no more than the sensor can read (Skorch, 2026-12-23)
     /* kPreinfusionPressureBar */ {"preinfusionPressureBar", "prepressure",      3,   1,   9},
 };
 

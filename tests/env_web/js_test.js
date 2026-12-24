@@ -26,6 +26,9 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     check(L.weightLabel(st({ brewSwitchOn: true, shotState: 'hold', scaleWaiting: true })).text === 'SCALE PROBLEM', 'E10 waiting: SCALE PROBLEM first');
     check(L.weightLabel(st({ brewSwitchOn: true, shotState: 'extraction', scaleTrust: 'ignored' })).text === 'NO WEIGHT STOP', 'shot running without the scale: NO WEIGHT STOP');
     check(L.weightLabel(st({ brewSwitchOn: true, shotState: 'extraction', scaleTrust: 'trusted' })).text === 'BLE SCALE', 'a trusted scale mid-shot: its name');
+    check(L.weightLabel(st({ scaleSource: 'predict', scaleOn: true })).text === 'PREDICT', 'no scale, predicted weight: PREDICT');
+    check(L.weightLabel(st({ weightOn: false })).text === 'WEIGHT OFF' && L.weightLabel(st({ weightOn: false, brewSwitchOn: true, shotState: 'hold' })).text === 'WEIGHT OFF', 'weighing switched off: WEIGHT OFF, whatever else');
+    check(st({}).weightOn === true && st({ weightOn: undefined }).weightOn === true, 'an older machine with no weightOn: weighing on');
     const p = st({ profile: { name: 'Lever', step: 2, steps: 3, targetBar: 9, stopAtWeightG: 40 } });
     check(p.targetWeight === 40 && JSON.stringify(L.infoLines(p)) === JSON.stringify(['Pressure profile', 'Step 2 of 3', 'Target 9 bar', 'Profile  Lever']), 'a profile shot: its own stop weight and the step running');
     const p0 = st({ profile: { name: 'Lever', step: 0, steps: 3, targetBar: 0, stopAtWeightG: 0 } });
@@ -33,7 +36,7 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     check(L.timerText(0) === '0:00' && L.timerText(75) === '1:15', 'shot timer m:ss');
     check(L.tempColour(93, 93) === 'green' && L.tempColour(80, 93) === 'blue' && L.tempColour(97, 93) === 'red', 'temperature ring colours');
     L.applyLimits(limits);
-    check(L.limits.live.extractionPressureBar[0] === 3 && L.limits.live.extractionPressureBar[1] === 13 && L.limits.brewTempAdjust[1] === 96 && L.limits.settings.steamTempC[0] === 120 && L.limits.profile.maxWeightG === 100, 'limits read from /api/limits');
+    check(L.limits.live.extractionPressureBar[0] === 3 && L.limits.live.extractionPressureBar[1] === 12 && L.limits.brewTempAdjust[1] === 96 && L.limits.settings.steamTempC[0] === 120 && L.limits.profile.maxWeightG === 100, 'limits read from /api/limits');
     // profiles: the machine's JSON in and out unchanged
     const machineProfile = { name: 'Blooming Espresso', temperatureC: 93, stopAtWeightG: 45, atWeight: 'rampDown', steps: [
       { pressureBar: 4, transition: 'jump', seconds: 12, untilPressureBar: 3.5 }, { pump: 'off', seconds: 30, untilWeightG: 2 },
@@ -54,9 +57,10 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     check(L.nameTaken(['Lever', 'Turbo'], 'lever') && !L.nameTaken(['Lever'], 'Lever 2'), 'names are compared without capitals (the SD card ignores them)');
     check(L.cleanName('My/shot*1') === 'Myshot1' && L.cleanName('x'.repeat(60)).length === 40, 'names keep only the allowed characters and length');
     // the version line: the firmware version from the status (status.json comes from the real firmware build)
-    check(/^Machine V2\.\d+\.\d+  ·  Memory 146 KB free, lowest 117 KB\nSpare stack: loop 1\.5 KB, scale 2\.9 KB, load cell 2\.0 KB$/.test(L.versionLine(d)), 'footer: version and memory: ' + L.versionLine(d));
+    check(/^Machine V2\.\d+\.\d+\nMemory 146 KB free, lowest 117 KB  ·  Spare stack: loop 1\.5 KB, scale 2\.9 KB, load cell 2\.0 KB$/.test(L.versionLine(d)), 'footer: version and memory: ' + L.versionLine(d));
     check(L.versionLine(st({ memory: Object.assign({}, status.memory, { scaleStackSpareBytes: -1 }) })).includes('scale off'), 'a task that is not running shows off');
     check(L.versionLine(st({ firmware: undefined, memory: undefined })) === 'Machine', 'an older machine without the readings: just Machine');
+    check(/^Machine V2\.\d+\.\d+  ·  Last restart: switched on\nMemory /.test(L.versionLine(st({ lastRestart: 'switched on' }))), 'the footer shows why the machine last restarted, on the first of its two lines');
     // the layout: the screen's on a computer or a tablet held sideways, the phone's otherwise
     const lay = (w, h) => L.layoutFor(w, h);
     check(lay(390, 844).wide === false && lay(390, 844).scale === 1, 'a phone held upright gets the phone layout');
@@ -81,7 +85,7 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     const ids = [...js.matchAll(/\$\('([A-Za-z0-9_-]+)'\)/g)].map((m) => m[1]);
     const missing = [...new Set(ids)].filter((id) => !made.includes(id) && !html.includes('id="' + id + '"'));
     check(ids.length > 50 && missing.length === 0, 'every id the page code uses is in index.html: missing ' + missing.join(', '));
-    ['brew', 'controls', 'defaults', 'tuning', 'profiles', 'editor'].forEach((p) => check(html.includes('id="page-' + p + '"'), 'page ' + p + ' is there'));
+    ['brew', 'controls', 'tuning', 'pid', 'advanced', 'profiles', 'editor'].forEach((p) => check(html.includes('id="page-' + p + '"'), 'page ' + p + ' is there'));
     check(html.includes('id="alertStrip"') && /<script src="alerts\.js"/.test(html) && /<script src="api\.js"/.test(html), 'the page loads api.js and alerts.js'); }
   // ---- alerts (alerts.js): E10 has CONTINUE WITH SHOT, and closes by itself ----
   { const all = [];
@@ -124,18 +128,146 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     ctx.__s = { wifi: { mode: 'own', ownReason: 'dropped', homeBack: true } }; vm.runInContext('wifiView.handle(__s)', ctx);
     calls.length = 0; wbtn('STAY').l.click(); await new Promise((r) => setTimeout(r, 20));
     check(calls.length === 1 && calls[0].body.command === 'wifiStayOwn', 'STAY sends wifiStayOwn'); }
-  // ---- config page ----
-  { const ids = ['wifiSsid', 'wifiPassword', 'pidKp', 'pidKi', 'pidKd', 'brewTempC', 'tempOffsetC', 'steamTempC', 'targetWeightG', 'weightOffsetG', 'pidOnly', 'saveMessage', 'saveButton', 'knownWeight', 'calibrationMessage', 'tareButton', 'calibrateButton']; const nodes = makePage(ids);
-    ['pidKp', 'pidKi', 'pidKd', 'brewTempC', 'tempOffsetC', 'steamTempC', 'targetWeightG', 'weightOffsetG', 'knownWeight'].forEach((k) => nodes[k].type = 'number'); nodes.knownWeight.value = '100';
-    const ctx = { console, setTimeout: (f) => { f(); return 0; }, fetch: makeFetch(), document: { getElementById: (id) => nodes[id], querySelectorAll: () => [] }, window: { addEventListener: (t, f) => { ctx.__load = f; } } };
-    run(['api.js', 'config_page.js'], ctx); await ctx.__load(); await new Promise((r) => setTimeout(r, 20));
-    check(nodes.pidKp.value === 75 && nodes.targetWeightG.value === 36 && nodes.wifiSsid.value === 'MyNet', 'config values loaded under the standard names');
-    check(nodes.pidKp.min === 0 && nodes.pidKp.max === 500 && nodes.steamTempC.min === 120 && nodes.steamTempC.max === 150 && nodes.wifiSsid.maxLength === 32 && nodes.wifiPassword.maxLength === 63, 'allowed ranges come from /api/limits');
-    nodes.targetWeightG.value = '40'; calls.length = 0; await nodes.saveButton.l.click(); await new Promise((r) => setTimeout(r, 20)); const post = calls.find((c) => c.method === 'POST');
-    check(post && post.path === '/api/config' && post.body.targetWeightG === 40 && post.body.pidKp === 75 && post.body.wifiSsid === 'MyNet' && post.body.pidOnly === false, 'save posts every field, targetWeightG included (the old page used the wrong name)');
-    check(nodes.saveMessage.textContent === 'Configuration saved.', 'saved message');
-    calls.length = 0; await nodes.calibrateButton.l.click(); await new Promise((r) => setTimeout(r, 20));
-    check(calls[0].path === '/api/calibrate' && calls[0].body.knownWeightG === 100 && /Calibrated and saved/.test(nodes.calibrationMessage.textContent), 'calibration starts and reports the result'); }
+  // ---- the Wi-Fi page (config.html, V2.4.0): the name and password are tried at once, with no restart ----
+  { const html = fs.readFileSync(W + 'config.html', 'utf8'), src = fs.readFileSync(W + 'config_page.js', 'utf8');
+    const ids = [...new Set([...src.matchAll(/(?:\$|show)\('(\w+)'/g)].map((m) => m[1]))];
+    ids.forEach((id) => check(html.includes('id="' + id + '"'), 'config.html has #' + id)); check(html.includes('app.css') && !html.includes('base.css'), 'the Wi-Fi page has the look of the others');
+    const nodes = {}; ids.forEach((id) => { const n = nodes[id] = { textContent: '', className: '', value: '', type: id === 'password' ? 'password' : 'text', disabled: false, l: {}, hid: id === 'open',
+      classList: { toggle(c, on) { if (c === 'hidden') n.hid = on; } }, addEventListener(e, f) { this.l[e] = f; } }; });
+    let wifi = { mode: 'own', ownName: 'Discreet Coffee', homeName: '', tryId: 0, tryState: '' }, deaf = false, refuse = '', after = null; const sent = [];
+    const ctx = { console, Date, Promise, setTimeout: (f, ms) => setTimeout(f, ms / 100), document: { getElementById: (id) => nodes[id] },
+      fetch: async (p, o = {}) => { if (deaf) throw new Error('gone');
+        if (o.method === 'POST') { sent.push([p, JSON.parse(o.body)]); if (refuse) return { ok: false, status: 400, statusText: '', text: async () => JSON.stringify({ error: refuse }) };
+          wifi = Object.assign({}, wifi, { tryId: wifi.tryId + 1, tryState: 'trying', homeName: sent[0][1].ssid }); setTimeout(() => after(), 25); return { ok: true, status: 200, text: async () => JSON.stringify({ tryId: wifi.tryId }) }; }
+        return { ok: true, status: 200, text: async () => JSON.stringify({ wifi }) }; } };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), send = async (name, password, ms) => { sent.length = 0; nodes.ssid.value = name; nodes.password.value = password; nodes.form.l.submit({ preventDefault() {} }); await wait(ms); };
+    run(['api.js', 'config_page.js'], ctx); await wait(20); check(nodes.now.textContent === 'On its own Wi-Fi, Discreet Coffee.', 'Wi-Fi: it says where the machine is now');
+    await send('  ', 'longenough', 10); check(sent.length === 0 && nodes.result.textContent.includes('name first'), 'Wi-Fi: no name, nothing sent');
+    await send('MyNet', 'short', 10); check(sent.length === 0 && nodes.result.textContent.includes('at least 8'), 'Wi-Fi: a password that is too short is not sent');
+    after = () => { wifi = Object.assign({}, wifi, { tryState: 'joined' }); }; await send(' MyNet ', 'longenough', 15); check(nodes.join.disabled && nodes.result.textContent.startsWith('Joining MyNet'), 'Wi-Fi: JOIN says what it is doing, and cannot be pressed twice'); await wait(120);
+    check(sent.length === 1 && sent[0][0] === '/api/wifi' && sent[0][1].ssid === 'MyNet' && sent[0][1].password === 'longenough', 'Wi-Fi: the name and password go to /api/wifi, with no spaces around the name');
+    check(nodes.result.textContent.startsWith('Joined MyNet') && nodes.open.hid === false && !nodes.join.disabled && nodes.now.textContent === 'On MyNet.', 'Wi-Fi: joined, and what to do next');
+    after = () => { wifi = Object.assign({}, wifi, { tryState: 'failed' }); }; await send('MyNet', 'wrongpass', 140); check(nodes.result.textContent.includes('could not join MyNet') && nodes.open.hid === true && !nodes.join.disabled && nodes.now.textContent.includes('can\'t reach MyNet'), 'Wi-Fi: a wrong password is said, and it can be tried again');
+    after = () => { deaf = true; }; await send('Other', '', 400); check(sent[0][1].password === '' && nodes.result.textContent.includes('has left this network') && nodes.result.textContent.includes('192.168.4.1'), 'Wi-Fi: the machine leaves this network: what to do, both ways'); deaf = false;
+    refuse = 'could not save'; await send('MyNet', 'longenough', 20); check(nodes.result.textContent === 'Not sent: could not save', 'Wi-Fi: the machine\'s own reason'); refuse = '';
+    nodes.show.l.click(); check(nodes.password.type === 'text' && nodes.show.textContent === 'HIDE', 'Wi-Fi: SHOW shows the password'); nodes.show.l.click(); check(nodes.password.type === 'password', 'Wi-Fi: and HIDE hides it'); }
+  // ---- no page left behind (Skorch, 2026-12-24): every page on the card is reached from the main page, and every link leads somewhere ----
+  { const pages = fs.readdirSync(W).filter((f) => f.endsWith('.html') && f !== 'index.html'), main = fs.readFileSync(W + 'index.html', 'utf8') + fs.readFileSync(W + 'app.js', 'utf8');
+    const lost = pages.filter((f) => !main.includes("'/" + f + "'") && !main.includes('"/' + f + '"')); check(lost.length === 0, 'every page is reached from the main page: ' + lost);
+    const dead = pages.concat('index.html').flatMap((f) => [...fs.readFileSync(W + f, 'utf8').matchAll(/(?:href|src)="\/?([\w.-]+\.(?:html|js|css|png))"/g)].map((m) => m[1])).filter((f) => !fs.existsSync(W + f)); check(dead.length === 0, 'every link and file leads somewhere: ' + dead);
+    const back = pages.filter((f) => !/href="\/#(advanced|tuning)"[^>]*>BACK</.test(fs.readFileSync(W + f, 'utf8'))); check(back.length === 0, 'BACK goes to the page it was opened from: ' + back); }
+  // ---- Maintenance, the profile order and the starter profiles (V2.4.0) ----
+  { const ctx = { console, setTimeout: () => 0 }; vm.createContext(ctx); vm.runInContext(fs.readFileSync(W + 'app.js', 'utf8') + ';this.L = discreet.logic;', ctx); const L = ctx.L;
+    check(L.profileOrder(['Maintenance', 'Blooming Espresso', 'Turbo Shot'], ['Maintenance']).join('|') === 'Maintenance||Blooming Espresso|Turbo Shot', 'the list: Maintenance, Classic, then the card\'s own');
+    check(L.profileOrder(['Lever'], []).join('|') === '|Lever', 'an older machine: Classic first');
+    const st = L.readStatus(Object.assign({}, status, { brewSwitchOn: true, shotState: 'hold', maintenanceAsk: true }));
+    check(st.maintAsk && !st.scaleHold && L.weightLabel(st).text === 'PUMP WAITING', 'a shot in Maintenance: waiting, not zeroing the scale');
+    // the water tank (V2.4.0): in the real status JSON, a shot waiting for an answer, and an older machine without one
+    check(status.tank && status.tank.on === true && L.readStatus(status).tank.sizeL === 2.1 && L.readStatus(status).tank.leftL > 0, 'the tank, from the real status JSON');
+    const tk = L.readStatus(Object.assign({}, status, { brewSwitchOn: true, shotState: 'hold', tank: { on: true, leftL: 0.21, low: true, ask: true } }));
+    check(tk.tank.ask && tk.tank.leftL === 0.21 && !tk.scaleHold && L.weightLabel(tk).text === 'PUMP WAITING', 'the tank may be low: waiting, not zeroing the scale');
+    check(L.readStatus({ settings: {} }).tank.on === false && L.readStatus({ settings: {} }).tank.ask === false, 'an older machine: no tank to watch');
+    // the weight line on the graph (Skorch, 2026-12-24): real readings from his machine, where the cup weighs 257.6 g until the scale is zeroed
+    const play = (rows, extra = {}) => { let line = null; return rows.map(([state, s, g, trust]) => { const r = L.weightPoint(L.readStatus(Object.assign({}, status, { brewSwitchOn: true, scaleOn: true, scaleSource: 'loadCell',
+      shotState: state, shotSeconds: Math.max(0, Math.floor(s)), weightG: g, scaleTrust: trust || 'trusted' }, extra)), line, 9e5 + s * 1000); line = r.line; return r.g; }); };
+    const wl = play([['idle', -2.5, 257.6, 'ignored'], ['hold', -2, 257.59, 'checking'], ['hold', -1.5, 257.53, 'checking'], ['hold', -0.5, 0.02, 'checking'], ['extraction', 0.2, 0.05], ['extraction', 3.6, 1.52], ['extraction', 8.4, 18.52], ['extraction', 12.4, 35.59], ['weightReached', 13.2, 42.46]]);
+    check(wl.slice(0, 4).every((v) => v === null) && wl[4] === 0.05, 'the weight line starts at 0 with the pump, never at the weight of the cup'); check(wl[5] === 1.52 && wl[7] === 35.59 && wl[8] === 42.46, 'and then follows the coffee, drips included');
+    check(play([['extraction', 0, 0], ['extraction', 15, 12], ['extraction', 16, -15.6, 'ignored'], ['extraction', 18, 18.1, 'ignored']]).join() === '0,12,,18.1', 'a cup that slides off leaves a gap, not a line to the bottom');
+    check(play([['extraction', 0, 0], ['extraction', 20, 20], ['extraction', 20.5, 75], ['extraction', 21, 71], ['extraction', 21.5, 22]]).join() === '0,20,,,22', 'a knock in mid-shot leaves a gap, not a spike');
+    check(play([['extraction', 0, 0], ['extraction', 20, 20], ['extraction', 20.5, 60], ['extraction', 23, 62], ['extraction', 26, 64]]).join() === '0,20,,,64', 'a weight that stays: the line goes on from there, after a gap');
+    check(play([['extraction', 0, 257.6, 'ignored'], ['extraction', 40, 257.6, 'ignored']], { flushMode: true }).every((v) => v === null) && play([['extraction', 40, 257.6, 'ignored']]).every((v) => v === null), 'a flush, or a scale that was not zeroed: no weight line at all');
+    check(play([['extraction', 10, 24.1]])[0] === 24.1 && play([['preinfusion', 0, 0], ['extraction', 12, 9.5]], { scaleSource: 'predict' }).join() === '0,9.5', 'the page opened in mid-shot, and predicted weight: drawn');
+    { const page = fs.readFileSync(W + 'index.html', 'utf8'), app = fs.readFileSync(W + 'app.js', 'utf8');
+      const ids = [...new Set([...app.matchAll(/\$\('(\w+)'\)/g)].map((m) => m[1]))].filter((id) => !['pageToast', 'btnProfiles2'].includes(id));
+      const missing = ids.filter((id) => !page.includes('id="' + id + '"') && !app.includes(".id = '" + id + "'")); check(missing.length === 0, 'index.html has every part app.js asks for: ' + missing);
+      const card = (id) => { const i = page.indexOf('id="' + id + '"'); return page.slice(i, page.indexOf('<!--', i)); };
+      const parts = (id) => [...card(id).matchAll(/data-left="([\d.]+)"/g)].map((m) => m[1]).join();
+      check(parts('tankOv') === '0.3333,0.5,0.6667' && !/FULL/.test(card('tankOv')), 'the question before a shot: 1/3, 1/2 and 2/3 to tune with, and no FULL');
+      check(parts('sizeOv') === '0,0.3333,0.5,0.6667', 'the size card can also be told that it ran dry'); }
+    check(L.readStatus({ settings: {} }).valveRelay === true && L.readStatus({ settings: { valveRelay: false } }).valveRelay === false, 'the relay setting; an older machine counts as fitted');
+    [0, 1, 2, 3].forEach((i) => check(L.template(i).temperatureC === 90, 'template ' + i + ' is at 90 C'));
+    const files = fs.readdirSync(W + 'profiles').sort();
+    check(files.join('|') === 'Blooming Espresso.json|Spring Lever.json|Turbo Shot.json', 'the three starter profiles: ' + files.join(', '));
+    files.forEach((f) => { const p = JSON.parse(fs.readFileSync(W + 'profiles/' + f, 'utf8')); check(p.name + '.json' === f && p.temperatureC === 90 && L.profileFromJson(p).steps.length === p.steps.length, f + ': 90 C, named after its file'); });
+    const tpl = JSON.parse(fs.readFileSync(W + 'config.json', 'utf8')); check(tpl.profile === 'Maintenance' && tpl.valveRelay === false && tpl.brewTempC === 90 && tpl.wifiSsid === '', 'the card\'s settings template starts in Maintenance'); }
+  // ---- the new install test page (install_page.js, V2.4.0) ----
+  { const html = fs.readFileSync(W + 'install.html', 'utf8');
+    const ids = [...new Set([...fs.readFileSync(W + 'install_page.js', 'utf8').matchAll(/(?:\$|show)\('(\w+)'/g)].map((m) => m[1]))];
+    ids.forEach((id) => check(html.includes('id="' + id + '"'), 'install.html has #' + id));
+    const nodes = {}, g2d = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+    const make = () => { const n = { textContent: '', className: '', width: 560, height: 260, kids: [], style: {}, hid: false, append(...c) { this.kids.push(...c); }, appendChild(c) { this.kids.push(c); }, getContext: () => g2d,
+      classList: { toggle(c, on) { if (c === 'hidden') n.hid = on; } }, addEventListener(t, f) { (this.l = this.l || {})[t] = f; } }; return n; };
+    ids.forEach((id) => { nodes[id] = make(); });
+    const base = { phase: 'idle', running: false, message: '', warning: '', valveRelay: false, brewSwitchOn: false, pressureBar: 0, temperatureC: 25, pumpPower: 0, step: 0, pressure: '', valve: '', heater: '', topBar: 0,
+      bars: [3, 4, 5, 6, 7, 8, 9, 10], temps: [40, 60, 80, 90].map((c) => ({ c, seconds: 0, overC: 0, skipped: false })), graph: 'pressure', rowCount: 0, rows: [] };
+    let now = base, tick = null; const sent = [], froms = [];
+    const answer = (o) => ({ ok: true, status: 200, text: async () => JSON.stringify(o), json: async () => o });
+    const ctx = { console, Date, setInterval: (f) => { tick = f; return 0; }, setTimeout, encodeURIComponent, location: { href: '' }, getComputedStyle: () => ({ getPropertyValue: () => '' }),
+      fetch: async (p, o = {}) => { if (o.method === 'POST') { sent.push([p, JSON.parse(o.body)]); return answer({ ok: true }); } froms.push(p); return answer(now); },
+      document: { getElementById: (id) => nodes[id], createElement: make, documentElement: {} } };
+    const wait = () => new Promise((r) => setTimeout(r, 15)), poll = async (o) => { now = Object.assign({}, base, o); tick(); await wait(); };
+    run(['api.js', 'install_page.js'], ctx); await wait();
+    check(nodes.checks.kids.length === 6, 'install: pressure, valve and four temperatures listed');
+    // each pressure on its own (Skorch, 2026-12-24): what the cells under "Pressure" say
+    const bars = async (o) => { nodes.checks.kids.length = 0; await poll(o); const g = nodes.checks.kids[1]; return g && g.className === 'bars' ? g.kids.map((c) => c.kids.map((k) => k.textContent).join(': ')) : []; };
+    const some = (n) => [3.1, 4.05, 5.2, 6, 7.1, 8, 9.1, 10.2].map((h, i) => (i < n ? h : 0));
+    let b = await bars({ phase: 'climb', running: true, step: 0, held: some(0) }); check(b.length === 8 && b[0] === '3 bar: CLIMBING...' && b[1] === '4 bar: -' && b[7] === '10 bar: -', 'install: 3 to 10 bar listed one by one');
+    b = await bars({ phase: 'hold', running: true, step: 2, held: some(2) }); check(b[0] === '3 bar: OK, held 3.1' && b[1] === '4 bar: OK, held ' + (4.05).toFixed(1) && b[2] === '5 bar: HOLDING...' && b[3] === '6 bar: -', 'install: a pressure passes only once it has held, with what it held');
+    b = await bars({ phase: 'failed', pressure: 'failed', step: 3, held: some(3) }); check(b[2].startsWith('5 bar: OK') && b[3] === '6 bar: FAILED' && b[4] === '7 bar: -', 'install: the pressure that failed is marked');
+    b = await bars({ phase: 'heat', running: true, pressure: 'warning', step: 0, held: some(6), graph: 'temperature' }); check(b[5].startsWith('8 bar: OK') && b[6] === '9 bar: NOT REACHED' && b[7] === '10 bar: -', 'install: a 9 bar OPV: the first one it could not reach, also while it heats');
+    b = await bars({ phase: 'failed', pressure: 'ok', valve: 'failed', held: some(0) }); check(b.every((t) => t.endsWith(': OK')), 'install: passed before a restart: OK, with no numbers');
+    b = await bars({ phase: 'idle', held: some(0) }); check(b.length === 8 && b.every((t) => t.endsWith(': -')), 'install: nothing before it starts'); nodes.checks.kids.length = 0; await poll({});
+    nodes.start.l.click(); await wait(); check(nodes.relayOv.hid === false && sent.length === 0, 'install: relay off: START asks first'); nodes.relayOn.l.click(); await wait();
+    check(sent.length === 2 && sent[0][1].command === 'valveRelayOn' && sent[1][0] === '/api/installtest' && sent[1][1].action === 'start', 'install: TURN ON switches the relay on, then starts');
+    await poll({ phase: 'climb', running: true, step: 2, message: 'Climbing to 5 bar', rowCount: 2, rows: [[0, 0, 150], [0.25, 0.4, 150]] }); check(nodes.status.textContent === 'Climbing to 5 bar', 'install: the machine\'s message');
+    await poll({ phase: 'climb', running: true, step: 2, message: 'x', rowCount: 3, rows: [[0.5, 0.8, 150]] }); check(froms[froms.length - 1].endsWith('from=2'), 'install: only new rows are asked for');
+    sent.length = 0; await poll({ phase: 'switchOff', running: true, message: 'x', rowCount: 3, rows: [] }); check(nodes.switchOv.hid === false, 'install: pressure done: TURN THE BREW SWITCH OFF, full screen');
+    nodes.switchStop.l.click(); await wait(); check(sent.length === 1 && sent[0][1].action === 'stop', 'install: that card can stop the test too');
+    await poll({ phase: 'heat', running: true, graph: 'temperature', rowCount: 1, rows: [] }); check(nodes.switchOv.hid === true, 'install: the card goes away by itself'); await poll({ phase: 'heat', running: true, graph: 'temperature', rowCount: 1, rows: [[0, 25, 40]] }); check(froms[froms.length - 1].endsWith('from=0'), 'install: the temperature graph starts from its first row');
+    await poll({ phase: 'passed', pressure: 'warning', valve: 'ok', heater: 'ok', warning: '9 bar OPV', graph: 'temperature' }); check(nodes.passOv.hid === false && nodes.passTitle.textContent.includes('ONE THING') && nodes.passWarn.textContent === '9 bar OPV', 'install: finished with a warning says so');
+    sent.length = 0; nodes.toClassic.l.click(); await wait(); check(sent[0][0] === '/api/profiles/select' && sent[0][1].name === '' && ctx.location.href === '/', 'install: SWITCH TO CLASSIC');
+    await poll({ phase: 'failed', heater: 'failed', step: 1, message: 'Check your PID values. Ask on the Discord.', graph: 'temperature' }); check(nodes.note.textContent.includes('PID') && nodes.note.kids.length === 1, 'install: a failure shows why, with a link to the Discord'); }
+  // ---- predicted weight calibration page (calibrate_page.js, 2026-12-20) ----
+  { const html = fs.readFileSync(W + 'calibrate.html', 'utf8');
+    const ids = [...fs.readFileSync(W + 'calibrate_page.js', 'utf8').matchAll(/\$\('(\w+)'\)/g)].map((m) => m[1]);
+    ids.forEach((id) => check(html.includes('id="' + id + '"'), 'calibrate.html has #' + id));
+    const ft = { firmware: 'V2.3.9',
+      flow: { armed: false, phase: 'done', message: 'All done.', seconds: 10, next: 12, power: 255, liveG: 0, scale: true, powers: [],
+              results: [] },
+      log: { on: true, logging: false, shots: [{ file: 1, seconds: 30, pumpedG: 90, predictedG: 36, scaleG: -1, cupG: 35, avgBar: 8, used: true }, { file: 2, seconds: 12, pumpedG: 11, predictedG: 0, scaleG: 0.1, cupG: -1, avgBar: 8, used: false }] },
+      live: { brewSwitchOn: false, pumpPower: 0, pressureBar: 0, scaleG: 0, pumpedG: 0, predictedG: 0 },
+      model: { ready: false, builtIn: true, powerPerBar: 4, stallBar: 18, retainG: 40.9, learning: true, table: [{ power: 100, gPerS: 0 }, { power: 255, gPerS: 8.35 }] },
+      flowFit: { ok: true, table: [{ power: 150, gPerS: 5.5 }, { power: 255, gPerS: 8.4 }] },
+      shotFit: { ok: false, shots: 1, needShots: 4, retainG: 0, rmsNowG: 2.4, rmsFitG: 0 },
+      learn: { shots: 1, need: 5, done: false } };
+    const nodes = {};
+    [...new Set(ids)].forEach((id) => { nodes[id] = { id, textContent: '', innerHTML: '', checked: false, disabled: false,
+      classList: { toggle(c, on) { this[c] = on; }, add() {}, remove() {} }, addEventListener(t, f) { (this.l = this.l || {})[t] = f; }, tBodies: [{ innerHTML: '' }] }; });
+    const posts = [], asked = [];
+    const fetchCal = async (path, opt = {}) => { if (opt.method === 'POST') posts.push(JSON.parse(opt.body));
+      return { ok: true, status: 200, json: async () => (opt.method === 'POST' ? { ok: true } : ft) }; };
+    const ctx = { console, setInterval: () => 0, fetch: fetchCal, Date, confirm: (t) => { asked.push(t); return true; }, getComputedStyle: () => ({ getPropertyValue: () => '' }),
+                  document: { getElementById: (id) => nodes[id], documentElement: {} } };
+    run(['calibrate_page.js'], ctx); await new Promise((r) => setTimeout(r, 20));
+    check(nodes.inUse.innerHTML.includes('Switched off') && nodes.inUse.innerHTML.includes('built in') && nodes.inUse.innerHTML.includes('Learning: <b>on'), 'calibrate: what is in use');
+    check(nodes.flowTable.tBodies[0].innerHTML.includes('<td>150</td><td>5.50</td><td></td>') && nodes.flowTable.tBodies[0].innerHTML.includes('<td>255</td><td>8.40</td><td>8.35</td>'), 'calibrate: measured beside in use, per power');
+    check(nodes.flowSave.disabled === false, 'calibrate: SAVE PUMP TEST ready');
+    check(nodes.fit.innerHTML.includes('2.4 g') && nodes.logSwitch.disabled === false, 'calibrate: how far off the numbers in use are; predicted weight off, so learning can be switched');
+    check(nodes.shotTable.tBodies[0].innerHTML.includes('value="35.0"'), 'calibrate: the shot\'s cup weight in its box');
+    { const rowsOut = nodes.shotTable.tBodies[0].innerHTML.split('<tr').slice(1);
+      check(rowsOut.length === 2 && !rowsOut[0].includes('unused') && rowsOut[1].includes('class="unused"') && nodes.unusedNote.classList.hidden === false, 'calibrate: a shot that is not learnt from is crossed out, and says why'); }
+    nodes.flowStart.l.click(); nodes.builtIn.l.click(); nodes.flowSave.l.click();
+    await new Promise((r) => setTimeout(r, 20));
+    check(posts.some((p) => p.action === 'arm' && !p.powers) && posts.some((p) => p.action === 'builtIn'), 'calibrate: START (the built-in list), BUILT-IN');
+    check(posts.some((p) => p.action === 'saveFlow') && asked.some((t) => /pump test/.test(t) && /learning starts again/.test(t)) && asked.some((t) => /built-in/.test(t) && /learning starts again/.test(t)), 'calibrate: SAVE PUMP TEST and BUILT-IN say that the learning starts again');
+    nodes.shotTable.l.focusout({ target: { dataset: { shot: '0' }, value: '36.4' } }); await new Promise((r) => setTimeout(r, 20));
+    check(posts.some((p) => p.action === 'cup' && p.shot === 0 && p.grams === 36.4), 'calibrate: a typed cup weight is sent');
+    const sent = () => posts.filter((p) => p.action === 'cup').length; const before = sent();
+    nodes.shotTable.l.focusout({ target: { dataset: { shot: '1' }, value: '0.1', defaultValue: '0.1' } }); await new Promise((r) => setTimeout(r, 20));
+    check(sent() === before, 'calibrate: a box left as it was sends nothing');
+    nodes.shotTable.l.focusout({ target: { dataset: { shot: '0' }, value: '0', defaultValue: '35.0' } }); await new Promise((r) => setTimeout(r, 20));
+    check(posts.some((p) => p.action === 'cup' && p.shot === 0 && p.grams === 0), 'calibrate: 0 leaves a shot out'); }
+
   // ---- error handling ----
   { const ctx = { fetch: makeFetch({ 'POST /api/adjust': { ok: false, status: 400, body: { error: 'Unknown parameter' } } }) }; run(['api.js'], ctx);
     let message = ''; try { await vm.runInContext('api.adjust("x", 1)', ctx); } catch (e) { message = e.message + ':' + e.status; } check(message === 'Unknown parameter:400', 'errors from the machine become exceptions with the message and status'); }

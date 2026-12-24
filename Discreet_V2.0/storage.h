@@ -16,6 +16,7 @@
 #include <FS.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 namespace storage {
 
@@ -53,6 +54,9 @@ bool readText(const char* path, char* buffer, size_t bufferSize, size_t* lengthO
 // that matters.
 bool writeText(const char* path, const char* data, size_t length);
 
+// Adds to the end of the file (creating it if needed). For logs. False if it could not.
+bool appendText(const char* path, const char* data, size_t length);
+
 // ---------------------------------------------------------------------------
 //  Safe saving  (used for config.json)
 //
@@ -83,8 +87,11 @@ bool readFirstValid(const char* const* paths, uint8_t pathCount, TextValidator i
 File openRead(const char* path);
 File openWrite(const char* path);   // creates the file, or replaces it
 
+// Writes a piece of text (no end-of-line added) to a file opened with openWrite.
+inline void writeString(File& f, const char* text) { f.write(reinterpret_cast<const uint8_t*>(text), strlen(text)); }
+
 // Calls the function once for every file in the top folder (folders are
-// skipped). Used to list files and to find theme files.
+// skipped). Used to list the files.
 typedef void (*ListCallback)(const char* name, size_t sizeBytes, void* context);
 void forEachFile(ListCallback callback, void* context);
 // The same for the files in one folder, for example "/profiles". The name passed
@@ -97,7 +104,7 @@ bool makeFolder(const char* path);
 
 // Accepts plain file names only: letters, digits, space, dot, dash and
 // underscore, up to 64 characters, not starting with a dot, no slashes. Used
-// before any upload, delete or theme change so a name can never reach outside
+// before any upload or delete so a name can never reach outside
 // the top folder.
 bool isSafeFileName(const char* name);
 

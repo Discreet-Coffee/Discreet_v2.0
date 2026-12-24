@@ -45,12 +45,24 @@ void run(Command command) {
   switch (command) {
     case Command::kSteamOn:    temperature::steam(true); break;
     case Command::kSteamOff:   temperature::steam(false); break;
-    case Command::kTare:       scale::tare(); break;
+    case Command::kTare:
+      if (!shot::brewSwitchOn()) scale::tare();   // mid-shot it looks like a knocked cup and turns the weight stop off (Skorch, 2026-12-23)
+      break;
     case Command::kContinueShot: scale::continueWithoutScale(millis()); break;
     case Command::kFlushOn:    shot::setFlushMode(true); break;
     case Command::kFlushOff:   shot::setFlushMode(false); break;
     case Command::kWifiUseHome: wifi_mode::useHome(); break;
     case Command::kWifiStayOwn: wifi_mode::stayOwn(); break;
+    case Command::kWeightOn:
+    case Command::kWeightOff:
+      if (!shot::brewSwitchOn()) settings::setWeightOn(command == Command::kWeightOn);   // a shot keeps what it started with
+      break;
+    case Command::kValveRelayOn:
+    case Command::kValveRelayOff:
+      if (!shot::brewSwitchOn()) settings::setValveRelay(command == Command::kValveRelayOn);
+      break;
+    case Command::kMaintenanceContinue: shot::continueInMaintenance(); break;
+    case Command::kMaintenanceCancel:   shot::cancelInMaintenance(); break;
   }
 }
 
@@ -76,6 +88,12 @@ const CommandName kCommands[] = {
     {"flushOff", Command::kFlushOff},
     {"wifiUseHome", Command::kWifiUseHome},
     {"wifiStayOwn", Command::kWifiStayOwn},
+    {"weightOn", Command::kWeightOn},
+    {"weightOff", Command::kWeightOff},
+    {"valveRelayOn", Command::kValveRelayOn},
+    {"valveRelayOff", Command::kValveRelayOff},
+    {"maintenanceContinue", Command::kMaintenanceContinue},
+    {"maintenanceCancel", Command::kMaintenanceCancel},
 };
 }  // namespace
 

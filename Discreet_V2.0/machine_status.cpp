@@ -4,6 +4,7 @@
 
 #include "faults.h"
 #include "memory_watch.h"
+#include "predict.h"
 #include "pressure.h"
 #include "profile.h"
 #include "pump.h"
@@ -29,12 +30,17 @@ void collect(MachineStatus& s) {
   s.brewSwitchOn  = shot::brewSwitchOn();
   s.valveReleased = valve::isReleased();
 
-  s.scaleOn       = scale::available();
   // during a shot: the scale that shot is using. Between shots: the one a shot
   // would use now, so the display follows the Bluetooth scale connecting or not.
   s.scaleSource   = shot::brewSwitchOn() ? scale::source() : scale::sourceNow();
   s.scaleTrust    = scale::trust();
-  s.weightG       = scale::weightG();
+  // predicted weight (2026-12-11) counts as a weight to show, and is the weight shown
+  const bool predicting = (s.scaleSource == ScaleSource::kPredict);
+  s.scaleOn       = scale::available() || predicting;
+  s.weightG       = predicting ? scale::predictedWeightG() : scale::weightG();
+  s.predictedG    = scale::predictedWeightG();
+  s.pumpedG       = predict::pumpedG();
+  s.predictReady  = predict::ready();
 
   s.activeFault   = faults::current();
 

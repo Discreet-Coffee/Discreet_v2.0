@@ -91,6 +91,15 @@ const char* parseStep(JsonObjectConst o, int number, Step& s) {
   return nullptr;
 }
 
+void makeMaintenance(Profile& out) {
+  memset(&out, 0, sizeof(out));
+  strncpy(out.name, config::kMaintenanceName, kProfileNameMaxLen);
+  out.temperatureC = config::kMaintenanceTempC;
+  out.stepCount = 1;
+  out.steps[0].pressureBar = config::kMaintenanceBar;
+  out.steps[0].seconds = config::kProfileMaxStepS;
+}
+
 struct ListContext { NameCallback callback; void* context; };
 
 void listOne(const char* fileName, size_t sizeBytes, void* context) {
@@ -101,12 +110,13 @@ void listOne(const char* fileName, size_t sizeBytes, void* context) {
   if (n - 5 > kProfileNameMaxLen) return;
   memcpy(name, fileName, n - 5);
   name[n - 5] = 0;
+  if (isMaintenance(name)) return;                                // the built-in one is used
   c->callback(name, sizeBytes, c->context);
 }
 
 // Saves the selected name as a setting ("" = Classic).
 bool rememberChoice(const char* name) {
-  DynamicJsonDocument doc(128);
+  JsonDocument doc;
   doc[settings::kProfileKey] = name;
   char json[96];
   const size_t n = serializeJson(doc, json, sizeof(json));
@@ -121,7 +131,7 @@ bool isValidName(const char* name) {
 }
 
 const char* parse(const char* json, size_t length, Profile& out) {
-  DynamicJsonDocument doc(config::kProfileJsonBytes);
+  JsonDocument doc;
   if (json == nullptr || deserializeJson(doc, json, length)) return fail("not valid JSON");
   if (!doc.is<JsonObject>()) return fail("not a JSON object");
 
@@ -159,15 +169,15 @@ const char* parse(const char* json, size_t length, Profile& out) {
 }
 
 size_t toJson(const Profile& p, char* out, size_t outSize) {
-  DynamicJsonDocument doc(config::kProfileJsonBytes);
+  JsonDocument doc;
   doc["name"] = p.name;
   doc["temperatureC"] = p.temperatureC;
   doc["stopAtWeightG"] = p.stopAtWeightG;
   doc["atWeight"] = p.rampDownAtWeight ? "rampDown" : "dump";
-  JsonArray steps = doc.createNestedArray("steps");
+  JsonArray steps = doc["steps"].to<JsonArray>();
   for (uint8_t i = 0; i < p.stepCount; i++) {
     const Step& s = p.steps[i];
-    JsonObject o = steps.createNestedObject();
+    JsonObject o = steps.add<JsonObject>();
     if (s.name[0]) o["name"] = s.name;
     if (s.pumpOff) {
       o["pump"] = "off";
@@ -205,6 +215,7 @@ const char*    activeName() { return s_hasActive ? s_profile.name : ""; }
 
 const char* load(const char* name, Profile& out) {
   if (!isValidName(name)) return "not a valid profile name";
+  if (isMaintenance(name)) { makeMaintenance(out); return nullptr; }
   char path[80];
   pathFor(name, ".json", path, sizeof(path));
   size_t length = 0;
@@ -213,6 +224,14 @@ const char* load(const char* name, Profile& out) {
   if (why != nullptr) return why;
   strncpy(out.name, name, kProfileNameMaxLen);   // the file name is the profile's identity
   out.name[kProfileNameMaxLen] = 0;
+  return nullptr;
+}
+
+const char* loadJson(const char* name, const char** json) {
+  *json = nullptr;
+  const char* why = load(name, s_scratch);
+  if (why != nullptr) return why;
+  if (toJson(s_scratch, s_text, sizeof(s_text)) != 0) *json = s_text;
   return nullptr;
 }
 
@@ -231,6 +250,7 @@ const char* select(const char* name) {
 const char* save(const char* json, size_t length, char* nameOut) {
   const char* why = parse(json, length, s_scratch);
   if (why != nullptr) return why;
+  if (isMaintenance(s_scratch.name)) return "Maintenance is built in: use another name";
   if (!storage::makeFolder(config::kProfilesFolder)) return "the profiles folder could not be made on the card";
   const size_t n = toJson(s_scratch, s_text, sizeof(s_text));
   if (n == 0) return "the profile is too large";
@@ -248,7 +268,7 @@ const char* save(const char* json, size_t length, char* nameOut) {
 }
 
 bool remove(const char* name) {
-  if (!isValidName(name)) return false;
+  if (!isValidName(name) || isMaintenance(name)) return false;
   char path[80];
   pathFor(name, ".json", path, sizeof(path));
   if (!storage::exists(path)) return false;

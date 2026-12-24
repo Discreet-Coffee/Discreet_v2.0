@@ -14,6 +14,7 @@ inline String operator+(const char* a, const std::string& b) { return String(std
 #define LOW 0
 #define OUTPUT 1
 #define INPUT 0
+#define INPUT_PULLUP 5
 #define A0 0
 typedef int portMUX_TYPE;
 #define portMUX_INITIALIZER_UNLOCKED 0
@@ -26,7 +27,8 @@ inline std::map<int, int>& pinLevels() { static std::map<int, int> p; return p; 
 inline std::map<int, int>& pinInputs() { static std::map<int, int> p; return p; }    // levels the test sets for digitalRead
 inline std::map<int, int>& analogValues() { static std::map<int, int> p; return p; }
 inline uint32_t millis() { return fakeNow(); }
-inline void pinMode(int, int) {}
+inline std::map<int, int>& pinModes() { static std::map<int, int> p; return p; }
+inline void pinMode(int pin, int mode) { pinModes()[pin] = mode; }
 inline void digitalWrite(int pin, int level) { pinLevels()[pin] = level; if (pin == 4) edges().push_back({fakeNow(), level}); }
 inline int digitalRead(int pin) { return pinInputs().count(pin) ? pinInputs()[pin] : pinLevels()[pin]; }
 inline int analogRead(int pin) { return analogValues()[pin]; }

@@ -23,6 +23,10 @@ void begin();
 void update(bool readable, uint32_t nowMs);
 
 double bar();        // 0 when not readable, otherwise the latest reading in bar (2 decimals)
-int    rawCount();   // latest raw reading during a shot, 0 to 4095
+
+// E2 watching, on by default. Only the OPV check (opv_check.h) turns it off, for its run:
+// it pumps against a blind basket with the reading at its top on purpose (Skorch, 2026-12-20).
+// Turning it off forgets any count and clears E2.
+void setStuckCheck(bool on);
 
 }  // namespace pressure

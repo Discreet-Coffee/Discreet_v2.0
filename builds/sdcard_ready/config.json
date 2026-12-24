@@ -10,5 +10,7 @@
   "targetWeightG": 36,
   "weightOffsetG": 1,
   "pidOnly": false,
-  "loadCellFactor": -642.9802
+  "loadCellFactor": -642.9802,
+  "valveRelay": false,
+  "profile": "Maintenance"
 }

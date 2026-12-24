@@ -2,22 +2,33 @@
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include <math.h>
+#include <strings.h>
+
+#include <algorithm>
+#include <vector>
 
 #include "config.h"
 #include "control.h"
 #include "faults.h"
+#include "flow_lab.h"
 #include "machine_status.h"
+#include "own_network.h"
 #include "profile.h"
 #include "scale.h"
 #include "settings.h"
 #include "shot.h"
+#include "tank.h"
 #include "temperature.h"
 #include "types.h"
+#include "web_reply.h"
 #include "wifi_mode.h"
 
 namespace web_api {
 
 namespace {
+
+const char* s_lastRestart = "";
 
 const char* shotStateName(ShotState s) {
   switch (s) {
@@ -37,6 +48,7 @@ const char* scaleSourceName(ScaleSource s) {
     case ScaleSource::kNone:      return "none";
     case ScaleSource::kBluetooth: return "bluetooth";
     case ScaleSource::kLoadCell:  return "loadCell";
+    case ScaleSource::kPredict:   return "predict";
   }
   return "none";
 }
@@ -64,9 +76,11 @@ const char* kindName(BeepKind kind) {
 // document only stores a pointer.
 const char* codeText(BeepKind kind, uint8_t number) {
   static const char* const kErrors[]   = {"", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E10"};
-  static const char* const kHeadsUps[] = {"", "H1", "H2", "H3", "H4", "H5", "H6"};
+  static const char* const kHeadsUps[] = {"", "H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9"};
+  constexpr uint8_t kHeadsUpCount = sizeof(kHeadsUps) / sizeof(kHeadsUps[0]);
+  static_assert(static_cast<uint8_t>(HeadsUpCode::kBrewSwitchOnAtStart) < kHeadsUpCount, "a code for every heads-up (MN-20)");
   if (kind == BeepKind::kError && number <= kHighestFaultCode) return kErrors[number];
-  if (kind == BeepKind::kHeadsUp && number < 7) return kHeadsUps[number];
+  if (kind == BeepKind::kHeadsUp && number < kHeadsUpCount) return kHeadsUps[number];
   return "";
 }
 
@@ -88,28 +102,13 @@ const char* adviceFor(BeepKind kind, uint8_t number) {
   return "";
 }
 
-void sendError(WebServer& server, int code, const char* message) {
-  StaticJsonDocument<192> doc;
-  doc["error"] = message;
-  String body;
-  serializeJson(doc, body);
-  server.send(code, "application/json", body);
-}
-
-void sendOk(WebServer& server) { server.send(200, "application/json", "{\"ok\":true}"); }
-
-// Reads the JSON body of a POST. False (and a 400 sent) if it is not a JSON object.
-bool readBody(WebServer& server, StaticJsonDocument<256>& doc) {
-  const String body = server.arg("plain");
-  if (deserializeJson(doc, body.c_str(), body.length()) || !doc.is<JsonObject>()) {
-    sendError(server, 400, "Body must be a JSON object");
-    return false;
-  }
-  return true;
-}
+using web_reply::readBody;
+using web_reply::sendError;
+using web_reply::sendJson;
+using web_reply::sendOk;
 
 void handleAdjust(WebServer& server) {
-  StaticJsonDocument<256> doc;
+  JsonDocument doc;
   if (!readBody(server, doc)) return;
   control::Parameter parameter;
   if (!doc["parameter"].is<const char*>() || !control::parseParameter(doc["parameter"].as<const char*>(), &parameter)) {
@@ -120,12 +119,18 @@ void handleAdjust(WebServer& server) {
     sendError(server, 400, "delta must be a whole number");
     return;
   }
-  control::adjust(parameter, doc["delta"].as<int>());
+  // Wider than any setting's range, so a bigger step does exactly what this one does, and a
+  // huge one can no longer overflow an int on the way (MN-10).
+  constexpr int kMaxDelta = 1000;
+  int delta = doc["delta"].as<int>();
+  if (delta > kMaxDelta) delta = kMaxDelta;
+  if (delta < -kMaxDelta) delta = -kMaxDelta;
+  control::adjust(parameter, delta);
   sendOk(server);
 }
 
 void handleCommand(WebServer& server) {
-  StaticJsonDocument<256> doc;
+  JsonDocument doc;
   if (!readBody(server, doc)) return;
   control::Command command;
   if (!doc["command"].is<const char*>() || !control::parseCommand(doc["command"].as<const char*>(), &command)) {
@@ -136,18 +141,48 @@ void handleCommand(WebServer& server) {
   sendOk(server);
 }
 
+// On the machine's own network (S3, own_network.h) the home Wi-Fi password is sent blank, with
+// "wifiPasswordHidden": true so the Config page can say so.
 void handleGetConfig(WebServer& server) {
   char buffer[config::kConfigJsonBytes];
   if (settings::toJson(buffer, sizeof(buffer), false) == 0) {
     sendError(server, 500, "Could not build the settings");
     return;
   }
-  server.send(200, "application/json", buffer);
+  if (!requestFromOwnNetwork(server)) {
+    server.send(200, "application/json", buffer);
+    return;
+  }
+  JsonDocument doc;
+  deserializeJson(doc, buffer);
+  doc[settings::kWifiPasswordKey] = "";
+  doc["wifiPasswordHidden"] = true;
+  char hidden[config::kConfigJsonBytes];
+  if (serializeJson(doc, hidden, sizeof(hidden)) == 0 || doc.overflowed()) {
+    sendError(server, 500, "Could not build the settings");
+    return;
+  }
+  server.send(200, "application/json", hidden);
 }
 
+// On the own network the password was sent blank, so a blank one saved from there keeps the old one.
 void handleSaveConfig(WebServer& server) {
-  const String body = server.arg("plain");
-  StaticJsonDocument<96> reply;
+  if (web_reply::fromAnotherSite(server)) return;
+  String body = server.arg("plain");
+  if (requestFromOwnNetwork(server)) {
+    JsonDocument doc;
+    if (!deserializeJson(doc, body) && doc.is<JsonObject>()) {
+      bool changed = false;
+      for (const char* key : {settings::kWifiPasswordKey, settings::kWifiPasswordLegacyKey}) {
+        if (doc[key].is<const char*>() && strlen(doc[key].as<const char*>()) == 0) {
+          doc.remove(key);
+          changed = true;
+        }
+      }
+      if (changed) { body = ""; serializeJson(doc, body); }
+    }
+  }
+  JsonDocument reply;
   int code = 200;
   switch (settings::saveFromJson(body.c_str(), body.length())) {
     case SaveResult::kInvalidJson:       code = 400; reply["result"] = "invalidJson"; break;
@@ -157,37 +192,33 @@ void handleSaveConfig(WebServer& server) {
   }
   // the selected profile was changed through the settings: use it (or Classic if it is not valid)
   if (strcmp(settings::active().profile, profile::activeName()) != 0) profile::begin();
-  String out;
-  serializeJson(reply, out);
-  server.send(code, "application/json", out);
+  sendJson(server, code, reply);
 }
 
 // POST /api/wifi {"ssid":"...","password":"..."} (V2.2.1): new Wi-Fi details from the screen.
 // Saved in config.json like the Config page, then tried at once (wifi_mode.h). The reply has
 // "tryId"; /api/status "wifi" then says "trying", "joined" or "failed" for that try.
 void handleWifi(WebServer& server) {
-  StaticJsonDocument<256> doc;
+  JsonDocument doc;
   if (!readBody(server, doc)) return;
   const char* ssid = doc["ssid"] | "";
   const char* password = doc["password"] | "";
   const size_t ns = strlen(ssid), np = strlen(password);
   if (ns == 0 || ns > kWifiSsidMaxLen) { sendError(server, 400, "the Wi-Fi name must be 1 to 32 characters"); return; }
   if (np > kWifiPasswordMaxLen || (np > 0 && np < 8)) { sendError(server, 400, "the password must be 8 to 63 characters (or none)"); return; }
-  StaticJsonDocument<256> save;
-  save["wifiSsid"] = ssid;
-  save["wifiPassword"] = password;
+  JsonDocument save;
+  save[settings::kWifiSsidKey] = ssid;
+  save[settings::kWifiPasswordKey] = password;
   char text[200];
   const size_t n = serializeJson(save, text, sizeof(text));
   if (settings::saveFromJson(text, n) == SaveResult::kInvalidJson) { sendError(server, 400, "could not save"); return; }
-  StaticJsonDocument<64> reply;
+  JsonDocument reply;
   reply["tryId"] = wifi_mode::tryNew();     // a card that could not be written still has them in force until power-off
-  String out;
-  serializeJson(reply, out);
-  server.send(200, "application/json", out);
+  sendJson(server, 200, reply);
 }
 
 void handleCalibrate(WebServer& server) {
-  StaticJsonDocument<256> doc;
+  JsonDocument doc;
   if (!readBody(server, doc)) return;
   if (!doc["knownWeightG"].is<float>()) {
     sendError(server, 400, "knownWeightG must be a number");
@@ -200,34 +231,93 @@ void handleCalibrate(WebServer& server) {
   server.send(202, "application/json", calibrationJson());
 }
 
-// ---- pressure profiles ----
-char s_profileText[config::kProfileJsonBytes];
-profile::Profile s_profileRead;
-
-void collectProfileName(const char* name, size_t, void* context) {
-  // Copied explicitly: the name buffer is reused for the next file. (ArduinoJson 7 on the
-  // device copies a const char* anyway; version 6, used by the tests, would only keep the pointer.)
-  static_cast<JsonArray*>(context)->add(String(name));
+// POST /api/predict {"cupG":41.0} or {"skip":true}: the answer to "what did the cup weigh?" after a
+// logged shot with no scale (learning, Skorch 2026-12-21). It is kept with the logged shot
+// (flow_lab.h), which refits the numbers at once. {"skip":true} also closes a scale's report.
+void handlePredict(WebServer& server) {
+  JsonDocument doc;
+  if (!readBody(server, doc)) return;
+  if (doc["skip"] | false) {                                // SKIP, or OK on a scale's report
+    if (!shot::tuneAskPending() && !flow_lab::reportPending()) { sendError(server, 409, "No shot is waiting for its weight"); return; }
+    shot::clearTuneAsk(); flow_lab::clearReport(); sendOk(server); return;
+  }
+  if (!shot::tuneAskPending()) { sendError(server, 409, "No predicted shot is waiting for its weight"); return; }
+  if (!doc["cupG"].is<float>()) { sendError(server, 400, "cupG must be a number"); return; }
+  const double cupG = doc["cupG"].as<double>();
+  const double errorG = cupG - shot::tuneAskTargetG();
+  if (!(cupG > 0 && cupG <= config::kProfileMaxWeightG * 2) || fabs(errorG) > config::kPredictTuneMaxErrorG) {
+    sendError(server, 400, "Over 30 g from the prediction. If that is right, type it in on the web page (CALIBRATE)");
+    return;
+  }
+  flow_lab::noteCupG(static_cast<float>(cupG));            // kept with the logged shot, which refits the numbers
+  shot::clearTuneAsk();
+  Serial.printf("[predict] cup %.1f g, predicted %.1f g\n", cupG, shot::tuneAskTargetG());
+  JsonDocument reply;
+  reply["offG"] = errorG;                                  // how far off the prediction was
+  reply["shots"] = flow_lab::learnShots();
+  reply["need"] = config::kPredictLearnShots;
+  reply["done"] = settings::active().predictLearned;
+  sendJson(server, 200, reply);
 }
 
+// POST /api/tank: the water tank (tank.h, Skorch 2026-12-23).
+//   {"action":"refilled"}               just filled to the MAX line
+//   {"action":"left","part":0.33}       this part of the tank is really left, and no water was added since the last
+//                                       refill: sets the level and teaches the count. A shot waiting to be told starts
+//   {"action":"continue"} or "cancel"   the answers to the question before a shot (/api/status tank.ask)
+void handleTank(WebServer& server) {
+  JsonDocument doc;
+  if (!readBody(server, doc)) return;
+  const char* action = doc["action"] | "";
+  bool saved = true;
+  if (strcmp(action, "continue") == 0) {
+    shot::continueAnyway();
+  } else if (strcmp(action, "cancel") == 0) {
+    shot::cancelForTank();
+  } else if (!tank::watched()) {
+    sendError(server, 409, "Set the tank size first (Settings, Advanced)");
+    return;
+  } else if (strcmp(action, "refilled") == 0) {
+    saved = tank::refilled();
+  } else if (strcmp(action, "left") == 0) {
+    const float part = doc["part"] | -1.0f;
+    if (!(part >= 0.0f && part < 1.0f)) { sendError(server, 400, "part must be 0 or more, and under 1"); return; }
+    saved = tank::tellLeft(part);
+    if (!tank::low()) shot::continueAnyway();
+  } else {
+    sendError(server, 400, "Unknown action");
+    return;
+  }
+  if (!saved) { sendError(server, 500, "Could not save it on the card"); return; }
+  sendOk(server);
+}
+
+// ---- pressure profiles ----
+void collectProfileName(const char* name, size_t, void* context) {
+  static_cast<std::vector<String>*>(context)->push_back(String(name));   // copied: the name buffer is reused
+}
+
+// Maintenance first, then the card's profiles in alphabetical order (Skorch, V2.4.0). Classic is not
+// in the list: the screen and the web page show it after the built-in ones ("builtIn").
 void handleProfileList(WebServer& server) {
-  DynamicJsonDocument doc(4096);
+  std::vector<String> found;
+  profile::forEach(collectProfileName, &found);
+  std::sort(found.begin(), found.end(), [](const String& a, const String& b) { return strcasecmp(a.c_str(), b.c_str()) < 0; });
+  JsonDocument doc;
   doc["selected"] = profile::activeName();
-  JsonArray names = doc.createNestedArray("profiles");
-  profile::forEach(collectProfileName, &names);
-  String out;
-  serializeJson(doc, out);
-  server.send(200, "application/json", out);
+  JsonArray names = doc["profiles"].to<JsonArray>();
+  names.add(config::kMaintenanceName);
+  for (const String& n : found) names.add(n);
+  doc["builtIn"].to<JsonArray>().add(config::kMaintenanceName);
+  sendJson(server, 200, doc);
 }
 
 void handleProfileGet(WebServer& server) {
-  const char* why = profile::load(server.arg("name").c_str(), s_profileRead);
+  const char* json = nullptr;
+  const char* why = profile::loadJson(server.arg("name").c_str(), &json);
   if (why != nullptr) { sendError(server, 404, why); return; }
-  if (profile::toJson(s_profileRead, s_profileText, sizeof(s_profileText)) == 0) {
-    sendError(server, 500, "the profile is too large");
-    return;
-  }
-  server.send(200, "application/json", s_profileText);
+  if (json == nullptr) { sendError(server, 500, "the profile is too large"); return; }
+  server.send(200, "application/json", json);
 }
 
 bool shotRunning(WebServer& server) {
@@ -237,36 +327,41 @@ bool shotRunning(WebServer& server) {
 }
 
 void handleProfileSave(WebServer& server) {
+  if (web_reply::fromAnotherSite(server)) return;
   if (shotRunning(server)) return;
   const String body = server.arg("plain");
   char name[kProfileNameMaxLen + 1] = {0};
   const char* why = profile::save(body.c_str(), body.length(), name);
   if (why != nullptr) { sendError(server, 400, why); return; }
   if (strcmp(name, profile::activeName()) == 0) temperature::useBrewDefault();   // its temperature may have changed
-  StaticJsonDocument<128> reply;
+  JsonDocument reply;
   reply["ok"] = true;
   reply["name"] = name;
-  String out;
-  serializeJson(reply, out);
-  server.send(200, "application/json", out);
+  sendJson(server, 200, reply);
 }
 
 void handleProfileDelete(WebServer& server) {
+  if (web_reply::fromAnotherSite(server)) return;
   if (shotRunning(server)) return;
-  const bool wasActive = (server.arg("name") == profile::activeName());
-  if (!profile::remove(server.arg("name").c_str())) { sendError(server, 404, "no such profile on the card"); return; }
+  const String name = server.arg("name");
+  if (profile::isMaintenance(name.c_str())) { sendError(server, 400, "Maintenance is built in and cannot be deleted"); return; }
+  const bool wasActive = (name == profile::activeName());
+  if (!profile::remove(name.c_str())) { sendError(server, 404, "no such profile on the card"); return; }
   if (wasActive) temperature::useBrewDefault();     // back to Classic's temperature
   sendOk(server);
 }
 
 void handleProfileSelect(WebServer& server) {
   if (shotRunning(server)) return;
-  StaticJsonDocument<256> doc;
+  JsonDocument doc;
   if (!readBody(server, doc)) return;
   if (!doc["name"].is<const char*>()) { sendError(server, 400, "name must be text (\"\" = Classic)"); return; }
-  const char* why = profile::select(doc["name"].as<const char*>());
+  const char* name = doc["name"].as<const char*>();
+  const char* why = profile::select(name);
+  // In use even if the choice could not be saved (a dead card): its temperature too, or the machine
+  // would stay at Maintenance's 30 C.
+  if (strcasecmp(name, profile::activeName()) == 0) temperature::useBrewDefault();
   if (why != nullptr) { sendError(server, 404, why); return; }
-  temperature::useBrewDefault();
   sendOk(server);
 }
 
@@ -276,7 +371,7 @@ String statusJson() {
   MachineStatus s;
   machine_status::collect(s);
 
-  DynamicJsonDocument doc(2048);   // 1536 until V2.2.0 added "wifi" (only the tests' ArduinoJson 6 enforces it)
+  JsonDocument doc;   // ArduinoJson 7: grows as needed (version 6 had a fixed 2048 here)
   doc["temperatureC"]  = s.temperatureC;
   doc["targetTempC"]   = s.targetTempC;
   doc["heaterOn"]      = s.heaterOn;
@@ -293,9 +388,33 @@ String statusJson() {
   doc["scaleCheck"]    = scale::checkNote();
   doc["scaleWaiting"]  = scale::waitingForContinue();   // E10: the pump waits for "continueShot"
   doc["flushMode"]     = shot::flushMode();
+  doc["maintenanceAsk"] = shot::maintenanceAsk();       // a shot in Maintenance waits for an answer (V2.4.0)
+  JsonObject water = doc["tank"].to<JsonObject>();      // the water tank (tank.h): an estimate, there is no sensor
+  water["on"]    = tank::watched();                     // false: no size set, or PID only
+  water["leftL"] = roundf(tank::leftG() / 10.0f) / 100.0f;
+  water["low"]   = tank::low();
+  water["ask"]   = shot::tankAsk();                     // a shot waits for an answer (POST /api/tank)
   doc["weightG"]       = s.weightG;
+  doc["weightOn"]      = s.settings.weightOn;        // the weight tile's switch (2026-12-11)
+  doc["predictedG"]    = s.predictedG;               // predicted weight (predict.h), whatever the source
+  doc["pumpedG"]       = s.pumpedG;
+  doc["predictReady"]  = s.predictReady;
+  doc["lastRestart"]   = s_lastRestart;               // why the machine last restarted (2026-12-21)
+  JsonObject ask = doc["predictAsk"].to<JsonObject>();   // tuning: ask what the cup weighed (POST /api/predict)
+  ask["pending"] = shot::tuneAskPending();
+  ask["targetG"] = shot::tuneAskTargetG();
+  ask["predictedG"] = shot::tuneAskTargetG();             // the same: the name says what it is (2026-12-20)
+  ask["learning"] = s.settings.logShots;                // learning predicted weight (LOG SHOTS, 2026-12-21)
+  ask["shots"] = flow_lab::learnShots();               // logged shots with a cup weight
+  ask["need"] = config::kPredictLearnShots;            // before the first learning may be switched off
+  ask["done"] = s.settings.predictLearned;
+  JsonObject rep = ask["report"].to<JsonObject>();     // a logged shot weighed by a scale (no question)
+  rep["pending"] = flow_lab::reportPending();
+  rep["cupG"] = flow_lab::reportCupG();
+  rep["predictedG"] = flow_lab::reportPredictedG();
+  rep["by"] = flow_lab::reportBy();
 
-  JsonObject set = doc.createNestedObject("settings");
+  JsonObject set = doc["settings"].to<JsonObject>();
   set["pidKp"]          = s.settings.pidKp;
   set["pidKi"]          = s.settings.pidKi;
   set["pidKd"]          = s.settings.pidKd;
@@ -306,8 +425,16 @@ String statusJson() {
   set["weightOffsetG"]  = s.settings.weightOffsetG;
   set["pidOnly"]        = s.settings.pidOnly;
   set["loadCellFactor"] = s.settings.loadCellFactor;
+  set["weightOn"]       = s.settings.weightOn;
+  set["predictTrimG"]   = s.settings.predictTrimG;
+  set["predictTune"]    = s.settings.predictTune;
+  set["predictOn"]      = s.settings.predictOn;
+  set["logShots"]       = s.settings.logShots;
+  set["predictLearned"] = s.settings.predictLearned;
+  set["valveRelay"]     = s.settings.valveRelay;
+  set["tankLitres"]     = s.settings.tankLitres;
 
-  JsonObject live = doc.createNestedObject("live");
+  JsonObject live = doc["live"].to<JsonObject>();
   live["preinfusionS"]           = s.live.preinfusionS;
   live["bloomS"]                 = s.live.bloomS;
   live["extractionPressureBar"]  = s.live.extractionPressureBar;
@@ -316,25 +443,26 @@ String statusJson() {
   // Which Wi-Fi (wifi_mode.h): "home" (your Wi-Fi), "own" (its own network "Discreet Coffee"),
   // or "starting". ownReason: notSet, cantJoin or dropped. homeBack: your Wi-Fi is back, so ask
   // whether to switch (commands wifiUseHome and wifiStayOwn).
-  JsonObject wifi = doc.createNestedObject("wifi");
+  JsonObject wifi = doc["wifi"].to<JsonObject>();
   wifi["mode"]      = wifi_mode::modeName(wifi_mode::mode());
   wifi["ownReason"] = wifi_mode::reasonName(wifi_mode::ownReason());
   wifi["homeBack"]  = wifi_mode::homeBack();
   wifi["ownName"]   = config::kOwnWifiName;
+  wifi["homeName"]  = settings::active().wifiSsid;   // your Wi-Fi: joined, or the one it is trying ("" = none set). Never the password
   wifi["tryId"]     = wifi_mode::tryId();      // new details from the screen (POST /api/wifi): which try,
   wifi["tryState"]  = wifi_mode::tryStateName(wifi_mode::tryState());   // and "trying", "joined" or "failed"
 
   doc["firmware"] = config::kFirmwareVersion;
   doc["built"]    = __DATE__ " " __TIME__;      // when this firmware was compiled (the build is always a full one)
 
-  JsonObject mem = doc.createNestedObject("memory");   // bytes; lowest and spare are the worst since start-up
+  JsonObject mem = doc["memory"].to<JsonObject>();   // bytes; lowest and spare are the worst since start-up
   mem["freeBytes"]               = s.freeHeapBytes;
   mem["lowestFreeBytes"]         = s.lowestFreeHeapBytes;
   mem["loopStackSpareBytes"]     = s.loopStackSpareBytes;
   mem["scaleStackSpareBytes"]    = s.scaleStackSpareBytes;
   mem["loadCellStackSpareBytes"] = s.loadCellStackSpareBytes;
 
-  JsonObject prof = doc.createNestedObject("profile");
+  JsonObject prof = doc["profile"].to<JsonObject>();
   prof["name"]      = s.profileName;          // "" = Classic
   prof["step"]      = s.profileStep;          // during a profile shot, 1-based; 0 otherwise
   prof["steps"]     = s.profileStepCount;
@@ -348,11 +476,11 @@ String statusJson() {
 }
 
 String limitsJson() {
-  DynamicJsonDocument doc(4096);
-  JsonArray saved = doc.createNestedArray("settings");
+  JsonDocument doc;
+  JsonArray saved = doc["settings"].to<JsonArray>();
   for (uint8_t i = 0; i < settings::kSpecCount; i++) {
     const settings::Spec& spec = settings::kSpecs[i];
-    JsonObject o = saved.createNestedObject();
+    JsonObject o = saved.add<JsonObject>();
     o["key"] = spec.key;
     o["default"] = spec.defaultValue;
     o["min"] = spec.minValue;
@@ -360,26 +488,26 @@ String limitsJson() {
     o["allowZero"] = spec.allowZero;
     o["unit"] = spec.unit;
   }
-  JsonArray live = doc.createNestedArray("live");
+  JsonArray live = doc["live"].to<JsonArray>();
   for (uint8_t i = 0; i < settings::kLiveSpecCount; i++) {
     const settings::LiveSpec& spec = settings::kLiveSpecs[i];
-    JsonObject o = live.createNestedObject();
+    JsonObject o = live.add<JsonObject>();
     o["key"] = spec.key;
     o["default"] = spec.defaultValue;
     o["min"] = spec.minValue;
     o["max"] = spec.maxValue;
   }
-  JsonObject wifi = doc.createNestedObject("wifi");
+  JsonObject wifi = doc["wifi"].to<JsonObject>();
   wifi["ssidMaxLength"] = kWifiSsidMaxLen;
   wifi["passwordMaxLength"] = kWifiPasswordMaxLen;
 
   // the brew temperature +/- buttons (a nudge, as shown on the screen)
-  JsonObject adjust = doc.createNestedObject("brewTempAdjust");
+  JsonObject adjust = doc["brewTempAdjust"].to<JsonObject>();
   adjust["min"] = settings::kAdjustBrewTempMinC;
   adjust["max"] = settings::kAdjustBrewTempMaxC;
 
   // pressure profiles (profile.h). A profile's temperature uses brewTempC's limits.
-  JsonObject prof = doc.createNestedObject("profile");
+  JsonObject prof = doc["profile"].to<JsonObject>();
   prof["maxSteps"]    = config::kProfileMaxSteps;
   prof["minBar"]      = config::kProfileMinBar;
   prof["maxBar"]      = config::kProfileMaxBar;
@@ -388,7 +516,7 @@ String limitsJson() {
   prof["maxWeightG"]  = config::kProfileMaxWeightG;   // stop weight and "until weight"
   prof["nameMaxLength"] = kProfileNameMaxLen;
 
-  JsonObject cal = doc.createNestedObject("calibration");
+  JsonObject cal = doc["calibration"].to<JsonObject>();
   cal["minG"] = config::kCalibrationMinWeightG;
   cal["maxG"] = config::kCalibrationMaxWeightG;
   String out;
@@ -398,14 +526,14 @@ String limitsJson() {
 
 String alertsJson() {
   const uint32_t now = millis();
-  DynamicJsonDocument doc(4096);
+  JsonDocument doc;
   doc["lastId"] = faults::lastEventId();
 
-  JsonArray active = doc.createNestedArray("active");
+  JsonArray active = doc["active"].to<JsonArray>();
   for (uint8_t n = 1; n <= kHighestFaultCode; n++) {
     const FaultCode code = static_cast<FaultCode>(n);
     if (!faults::isActive(code)) continue;
-    JsonObject o = active.createNestedObject();
+    JsonObject o = active.add<JsonObject>();
     o["id"] = faults::raisedEventId(code);
     o["kind"] = "error";
     o["number"] = n;
@@ -418,10 +546,10 @@ String alertsJson() {
 
   AlertEvent events[config::kAlertHistoryLength];
   const uint8_t count = faults::recentEvents(events, config::kAlertHistoryLength);
-  JsonArray list = doc.createNestedArray("events");
+  JsonArray list = doc["events"].to<JsonArray>();
   for (uint8_t i = 0; i < count; i++) {
     const AlertEvent& e = events[i];
-    JsonObject o = list.createNestedObject();
+    JsonObject o = list.add<JsonObject>();
     o["id"] = e.id;
     o["kind"] = kindName(e.kind);
     o["number"] = e.number;
@@ -444,7 +572,7 @@ String calibrationJson() {
     case scale::CalibrationState::kDone:    state = "done"; break;
     case scale::CalibrationState::kFailed:  state = "failed"; break;
   }
-  StaticJsonDocument<256> doc;
+  JsonDocument doc;
   doc["state"] = state;
   doc["message"] = scale::calibrationMessage();
   doc["factor"] = scale::calibrationFactor();
@@ -453,22 +581,40 @@ String calibrationJson() {
   return out;
 }
 
+void setLastRestart(const char* why) { s_lastRestart = why ? why : ""; }
+
+namespace {
+WebServer* s_server = nullptr;   // the server the routes are on (set by registerRoutes)
+
+// Each route is a plain function, not a lambda, so all of them share one std::function
+// wrapper in the web server (less flash). route<h> calls a handler with the server;
+// sendText<build> sends what a JSON builder returns.
+template <void (*Handler)(WebServer&)>
+void route() { Handler(*s_server); }
+
+template <String (*Build)()>
+void sendText() { s_server->send(200, "application/json", Build()); }
+}  // namespace
+
 void registerRoutes(WebServer& server) {
-  server.on("/api/status", HTTP_GET, [&server]() { server.send(200, "application/json", statusJson()); });
-  server.on("/api/adjust", HTTP_POST, [&server]() { handleAdjust(server); });
-  server.on("/api/command", HTTP_POST, [&server]() { handleCommand(server); });
-  server.on("/api/config", HTTP_GET, [&server]() { handleGetConfig(server); });
-  server.on("/api/config", HTTP_POST, [&server]() { handleSaveConfig(server); });
-  server.on("/api/wifi", HTTP_POST, [&server]() { handleWifi(server); });
-  server.on("/api/calibrate", HTTP_POST, [&server]() { handleCalibrate(server); });
-  server.on("/api/calibration", HTTP_GET, [&server]() { server.send(200, "application/json", calibrationJson()); });
-  server.on("/api/limits", HTTP_GET, [&server]() { server.send(200, "application/json", limitsJson()); });
-  server.on("/api/alerts", HTTP_GET, [&server]() { server.send(200, "application/json", alertsJson()); });
-  server.on("/api/profiles", HTTP_GET, [&server]() { handleProfileList(server); });
-  server.on("/api/profiles/select", HTTP_POST, [&server]() { handleProfileSelect(server); });
-  server.on("/api/profile", HTTP_GET, [&server]() { handleProfileGet(server); });
-  server.on("/api/profile", HTTP_POST, [&server]() { handleProfileSave(server); });
-  server.on("/api/profile", HTTP_DELETE, [&server]() { handleProfileDelete(server); });
+  s_server = &server;
+  server.on("/api/status", HTTP_GET, sendText<statusJson>);
+  server.on("/api/adjust", HTTP_POST, route<handleAdjust>);
+  server.on("/api/command", HTTP_POST, route<handleCommand>);
+  server.on("/api/config", HTTP_GET, route<handleGetConfig>);
+  server.on("/api/config", HTTP_POST, route<handleSaveConfig>);
+  server.on("/api/wifi", HTTP_POST, route<handleWifi>);
+  server.on("/api/predict", HTTP_POST, route<handlePredict>);
+  server.on("/api/tank", HTTP_POST, route<handleTank>);
+  server.on("/api/calibrate", HTTP_POST, route<handleCalibrate>);
+  server.on("/api/calibration", HTTP_GET, sendText<calibrationJson>);
+  server.on("/api/limits", HTTP_GET, sendText<limitsJson>);
+  server.on("/api/alerts", HTTP_GET, sendText<alertsJson>);
+  server.on("/api/profiles", HTTP_GET, route<handleProfileList>);
+  server.on("/api/profiles/select", HTTP_POST, route<handleProfileSelect>);
+  server.on("/api/profile", HTTP_GET, route<handleProfileGet>);
+  server.on("/api/profile", HTTP_POST, route<handleProfileSave>);
+  server.on("/api/profile", HTTP_DELETE, route<handleProfileDelete>);
 }
 
 }  // namespace web_api

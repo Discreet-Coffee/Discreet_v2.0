@@ -1,0 +1,5 @@
+# Line endings (2026-12-21): scripts keep Linux line endings on every PC, or bash and WSL
+# cannot run them; firmware .bin files are never touched.
+* text=auto
+*.sh text eol=lf
+*.bin binary

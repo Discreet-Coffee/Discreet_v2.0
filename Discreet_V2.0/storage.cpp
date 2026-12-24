@@ -108,6 +108,15 @@ bool writeText(const char* path, const char* data, size_t length) {
   return written == length;
 }
 
+bool appendText(const char* path, const char* data, size_t length) {
+  if (!s_mounted) return false;
+  File f = SD.open(path, FILE_APPEND);
+  if (!f) return false;
+  size_t written = length > 0 ? f.write(reinterpret_cast<const uint8_t*>(data), length) : 0;
+  f.close();
+  return written == length;
+}
+
 // ---------------------------------------------------------------------------
 //  Safe saving
 // ---------------------------------------------------------------------------
@@ -218,6 +227,7 @@ bool isSafeFileName(const char* name) {
   size_t length = strlen(name);
   if (length == 0 || length > kMaxFileNameLen) return false;
   if (name[0] == '.') return false;
+  if (name[length - 1] == '.' || name[length - 1] == ' ') return false;   // the card drops these: "config.json." opens config.json
   for (size_t i = 0; i < length; i++) {
     char c = name[i];
     bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||

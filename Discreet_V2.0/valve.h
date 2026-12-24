@@ -16,4 +16,9 @@ void release();            // cut the solenoid feed
 void close();              // back to normal
 bool isReleased();
 
+// The relay is fitted (the valveRelay setting, V2.4.0). Without it release() does nothing, so the
+// pressure reading is not blanked for a valve that never opened. Fitted until told otherwise.
+void setFitted(bool fitted);
+bool fitted();
+
 }  // namespace valve
