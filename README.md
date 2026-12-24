@@ -96,7 +96,7 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
    (password `discreetcoffee`). The touchscreen joins it by itself; set the machine's
    Wi-Fi on the screen under **Settings, WI-FI, MACHINE WI-FI** and both move to your
    network. Or join Discreet Coffee on a phone, open `http://192.168.4.1`, tap
-   **Settings, WI-FI**, save your Wi-Fi there and restart the machine. A normal start sounds 1 short beep. On your Wi-Fi,
+   **Settings, WI-FI** and enter your Wi-Fi: the machine joins it straight away. A normal start sounds 1 short beep. On your Wi-Fi,
    open `http://discreet.local`, or the IP address shown on the serial
    monitor (115200 baud). If it can't join your Wi-Fi it starts Discreet Coffee and
    sounds heads-up H8, and keeps trying yours.

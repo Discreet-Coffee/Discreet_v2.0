@@ -2,8 +2,8 @@
    app.css  -  the look of the main web page (index.html).
    The same colours, cards and buttons as the touchscreen (its light theme),
    laid out for a phone held upright, then (at the end) the screen's own
-   layout for wide windows, and the dark colours. Old pages (config, files) still
-   use base.css.
+   layout for wide windows, and the dark colours. Every page uses it
+   (the Wi-Fi page was the last to get it, 2026-12-24).
    ========================================================================== */
 :root {
   --bg: #ECEFF3;  --card: #FFFFFF; --border: #DADFE6; --text: #1F2933; --dim: #7B8794;

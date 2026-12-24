@@ -27,8 +27,9 @@ plugged into the PC.** Claude's exact steps are in the workspace, `tools/release
 - [x] NEW INSTALL, the whole test, standing there: pressure, valve, heater. Then switch "3-way valve relay fitted" on
 - [x] NEW INSTALL once more (24 December): everything passed, the heater part in 50 seconds
 - [x] Two shots (24 December): no restart, about 9 bar. Neither stopped by itself: the glass slid off the scale, then the screen lost the machine and he switched off
-- [ ] **A shot that stops by itself at 36 g**
-- [ ] NEW INSTALL with the pressures listed one by one, the full-screen TURN THE BREW SWITCH OFF, and the new beeps
+- [x] A shot that stops by itself (24 December, with water): 12 s, the pump off 0.3 s after 35 g
+- [x] NEW INSTALL with the pressures listed one by one: all of it passed (24 December)
+- [ ] The web page's new Wi-Fi page, on a phone
 - [ ] A real flush: tap FLUSH, then the brew switch straight away
 - [x] The low water question (Skorch, 24 December): EMPTY, then a shot. It would not let him
 - Does the water count drain at the right rate? Not measured before the release (Skorch, 24 December: most of the water goes in shots, and he will say if it does not work well). To measure it: fill to MAX, TANK REFILLED, use it, then top up to MAX from a weighed jug and compare (it counts 10% high on purpose until told what is really left)

@@ -33,6 +33,7 @@ const api = (() => {
     tank: (action, part) => request('POST', '/api/tank', part === undefined ? { action } : { action, part }),   // the water tank (V2.4.0)
     predictCup: (cupG) => request('POST', '/api/predict', { cupG }),
     predictSkip: () => request('POST', '/api/predict', { skip: true }),
+    wifi: (ssid, password) => request('POST', '/api/wifi', { ssid, password }),            // your Wi-Fi, tried at once (follow it in /api/status "wifi")
     learn: (on) => request('POST', '/api/flowtest', { action: 'log', on: !!on }),   // learning on or off (V2.3.12)
     calibrate: (knownWeightG) => request('POST', '/api/calibrate', { knownWeightG }),
     calibration: () => request('GET', '/api/calibration'),

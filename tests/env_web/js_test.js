@@ -128,18 +128,29 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
     ctx.__s = { wifi: { mode: 'own', ownReason: 'dropped', homeBack: true } }; vm.runInContext('wifiView.handle(__s)', ctx);
     calls.length = 0; wbtn('STAY').l.click(); await new Promise((r) => setTimeout(r, 20));
     check(calls.length === 1 && calls[0].body.command === 'wifiStayOwn', 'STAY sends wifiStayOwn'); }
-  // ---- config page ----
-  { const ids = ['wifiSsid', 'wifiPassword', 'pidKp', 'pidKi', 'pidKd', 'brewTempC', 'tempOffsetC', 'steamTempC', 'targetWeightG', 'weightOffsetG', 'pidOnly', 'saveMessage', 'saveButton', 'knownWeight', 'calibrationMessage', 'tareButton', 'calibrateButton']; const nodes = makePage(ids);
-    ['pidKp', 'pidKi', 'pidKd', 'brewTempC', 'tempOffsetC', 'steamTempC', 'targetWeightG', 'weightOffsetG', 'knownWeight'].forEach((k) => nodes[k].type = 'number'); nodes.knownWeight.value = '100';
-    const ctx = { console, setTimeout: (f) => { f(); return 0; }, fetch: makeFetch(), document: { getElementById: (id) => nodes[id], querySelectorAll: () => [] }, window: { addEventListener: (t, f) => { ctx.__load = f; } } };
-    run(['api.js', 'config_page.js'], ctx); await ctx.__load(); await new Promise((r) => setTimeout(r, 20));
-    check(nodes.pidKp.value === 75 && nodes.targetWeightG.value === 36 && nodes.wifiSsid.value === 'MyNet', 'config values loaded under the standard names');
-    check(nodes.pidKp.min === 0 && nodes.pidKp.max === 500 && nodes.steamTempC.min === 120 && nodes.steamTempC.max === 150 && nodes.wifiSsid.maxLength === 32 && nodes.wifiPassword.maxLength === 63, 'allowed ranges come from /api/limits');
-    nodes.targetWeightG.value = '40'; calls.length = 0; await nodes.saveButton.l.click(); await new Promise((r) => setTimeout(r, 20)); const post = calls.find((c) => c.method === 'POST');
-    check(post && post.path === '/api/config' && post.body.targetWeightG === 40 && post.body.pidKp === 75 && post.body.wifiSsid === 'MyNet' && post.body.pidOnly === false, 'save posts every field, targetWeightG included (the old page used the wrong name)');
-    check(nodes.saveMessage.textContent === 'Configuration saved.', 'saved message');
-    calls.length = 0; await nodes.calibrateButton.l.click(); await new Promise((r) => setTimeout(r, 20));
-    check(calls[0].path === '/api/calibrate' && calls[0].body.knownWeightG === 100 && /Calibrated and saved/.test(nodes.calibrationMessage.textContent), 'calibration starts and reports the result'); }
+  // ---- the Wi-Fi page (config.html, V2.4.0): the name and password are tried at once, with no restart ----
+  { const html = fs.readFileSync(W + 'config.html', 'utf8'), src = fs.readFileSync(W + 'config_page.js', 'utf8');
+    const ids = [...new Set([...src.matchAll(/(?:\$|show)\('(\w+)'/g)].map((m) => m[1]))];
+    ids.forEach((id) => check(html.includes('id="' + id + '"'), 'config.html has #' + id)); check(html.includes('app.css') && !html.includes('base.css'), 'the Wi-Fi page has the look of the others');
+    const nodes = {}; ids.forEach((id) => { const n = nodes[id] = { textContent: '', className: '', value: '', type: id === 'password' ? 'password' : 'text', disabled: false, l: {}, hid: id === 'open',
+      classList: { toggle(c, on) { if (c === 'hidden') n.hid = on; } }, addEventListener(e, f) { this.l[e] = f; } }; });
+    let wifi = { mode: 'own', ownName: 'Discreet Coffee', homeName: '', tryId: 0, tryState: '' }, deaf = false, refuse = '', after = null; const sent = [];
+    const ctx = { console, Date, Promise, setTimeout: (f, ms) => setTimeout(f, ms / 100), document: { getElementById: (id) => nodes[id] },
+      fetch: async (p, o = {}) => { if (deaf) throw new Error('gone');
+        if (o.method === 'POST') { sent.push([p, JSON.parse(o.body)]); if (refuse) return { ok: false, status: 400, statusText: '', text: async () => JSON.stringify({ error: refuse }) };
+          wifi = Object.assign({}, wifi, { tryId: wifi.tryId + 1, tryState: 'trying', homeName: sent[0][1].ssid }); setTimeout(() => after(), 25); return { ok: true, status: 200, text: async () => JSON.stringify({ tryId: wifi.tryId }) }; }
+        return { ok: true, status: 200, text: async () => JSON.stringify({ wifi }) }; } };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), send = async (name, password, ms) => { sent.length = 0; nodes.ssid.value = name; nodes.password.value = password; nodes.form.l.submit({ preventDefault() {} }); await wait(ms); };
+    run(['api.js', 'config_page.js'], ctx); await wait(20); check(nodes.now.textContent === 'On its own Wi-Fi, Discreet Coffee.', 'Wi-Fi: it says where the machine is now');
+    await send('  ', 'longenough', 10); check(sent.length === 0 && nodes.result.textContent.includes('name first'), 'Wi-Fi: no name, nothing sent');
+    await send('MyNet', 'short', 10); check(sent.length === 0 && nodes.result.textContent.includes('at least 8'), 'Wi-Fi: a password that is too short is not sent');
+    after = () => { wifi = Object.assign({}, wifi, { tryState: 'joined' }); }; await send(' MyNet ', 'longenough', 15); check(nodes.join.disabled && nodes.result.textContent.startsWith('Joining MyNet'), 'Wi-Fi: JOIN says what it is doing, and cannot be pressed twice'); await wait(120);
+    check(sent.length === 1 && sent[0][0] === '/api/wifi' && sent[0][1].ssid === 'MyNet' && sent[0][1].password === 'longenough', 'Wi-Fi: the name and password go to /api/wifi, with no spaces around the name');
+    check(nodes.result.textContent.startsWith('Joined MyNet') && nodes.open.hid === false && !nodes.join.disabled && nodes.now.textContent === 'On MyNet.', 'Wi-Fi: joined, and what to do next');
+    after = () => { wifi = Object.assign({}, wifi, { tryState: 'failed' }); }; await send('MyNet', 'wrongpass', 140); check(nodes.result.textContent.includes('could not join MyNet') && nodes.open.hid === true && !nodes.join.disabled && nodes.now.textContent.includes('can\'t reach MyNet'), 'Wi-Fi: a wrong password is said, and it can be tried again');
+    after = () => { deaf = true; }; await send('Other', '', 400); check(sent[0][1].password === '' && nodes.result.textContent.includes('has left this network') && nodes.result.textContent.includes('192.168.4.1'), 'Wi-Fi: the machine leaves this network: what to do, both ways'); deaf = false;
+    refuse = 'could not save'; await send('MyNet', 'longenough', 20); check(nodes.result.textContent === 'Not sent: could not save', 'Wi-Fi: the machine\'s own reason'); refuse = '';
+    nodes.show.l.click(); check(nodes.password.type === 'text' && nodes.show.textContent === 'HIDE', 'Wi-Fi: SHOW shows the password'); nodes.show.l.click(); check(nodes.password.type === 'password', 'Wi-Fi: and HIDE hides it'); }
   // ---- Maintenance, the profile order and the starter profiles (V2.4.0) ----
   { const ctx = { console, setTimeout: () => 0 }; vm.createContext(ctx); vm.runInContext(fs.readFileSync(W + 'app.js', 'utf8') + ';this.L = discreet.logic;', ctx); const L = ctx.L;
     check(L.profileOrder(['Maintenance', 'Blooming Espresso', 'Turbo Shot'], ['Maintenance']).join('|') === 'Maintenance||Blooming Espresso|Turbo Shot', 'the list: Maintenance, Classic, then the card\'s own');

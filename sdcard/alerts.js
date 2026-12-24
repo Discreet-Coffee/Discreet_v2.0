@@ -194,7 +194,7 @@ const wifiView = (() => {
   const POLL_MS = 3000;
   const STORE_KEY = 'discreetWifiOk';
   const TEXT = {
-    notSet: ['Running its own Wi-Fi', 'No Wi-Fi is set up on the machine, so it runs its own network, Discreet Coffee (password discreetcoffee). Everything works on it. Warning: that password is the public default, so anyone nearby can join it (your home Wi-Fi password stays hidden there). To use your home Wi-Fi, put its name and password in under Settings, WI-FI, save, and restart the machine.'],
+    notSet: ['Running its own Wi-Fi', 'No Wi-Fi is set up on the machine, so it runs its own network, Discreet Coffee (password discreetcoffee). Everything works on it. Warning: that password is the public default, so anyone nearby can join it (your home Wi-Fi password stays hidden there). To use your home Wi-Fi, put its name and password in under Settings, WI-FI: the machine joins it straight away.'],
     cantJoin: ['Could not join your Wi-Fi', 'The machine could not join your Wi-Fi, so it started its own network, Discreet Coffee (password discreetcoffee). Everything works on it. Warning: that password is the public default, so anyone nearby can join it (your home Wi-Fi password stays hidden there). It keeps trying your Wi-Fi. If it never joins, check the name and password under Settings, WI-FI.'],
     dropped: ['Your Wi-Fi dropped', 'The machine lost your Wi-Fi, so it started its own network, Discreet Coffee (password discreetcoffee). Everything works on it. Warning: that password is the public default, so anyone nearby can join it (your home Wi-Fi password stays hidden there). It keeps trying your Wi-Fi and will ask before switching back.'],
   };
