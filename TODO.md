@@ -27,6 +27,9 @@ plugged into the PC.** Claude's exact steps are in the workspace, `tools/release
 - [x] NEW INSTALL once more (24 December): everything passed, the heater part in 50 seconds
 - [x] Two shots (24 December): no restart, about 9 bar. Neither stopped by itself: the glass slid off the scale, then the screen lost the machine and he switched off
 - [x] A shot that stops by itself (24 December, with water): 12 s, the pump off 0.3 s after 35 g
+- [x] The same with coffee (25 December): two shots, 26 and 32 s, 37.4 g both times for 36 g
+- [ ] Skorch: two settings the wipe on 23 December put back to a new machine's: weight offset (2 g before, 1 g now: why both shots ran over) and brew temperature (93 C before, 90 C now)
+- [ ] Predicted weight: two more learning shots (3 of 5 done on 25 December; the last two were predicted 0.8 g under and 1.6 g over)
 - [x] NEW INSTALL with the pressures listed one by one: all of it passed (24 December)
 - [x] The web page's new Wi-Fi page, on a phone (24 December): it connected and worked
 - [ ] The graph at the start of a shot, touchscreen and web page: no green line from the bottom to the top any more

@@ -7,7 +7,7 @@
 - **Released on 24 December 2026: machine V2.4.0 and screen V1.5.0**, the first since V2.2.1 and V1.3.3. What it holds is in CHANGELOG.md, and what has
   not been tried on a real machine is in the release notes and TESTING.md.
 - **On Skorch's machine and screen since 24 December:** the released builds. V2.4.0 went on by USB after a full wipe on 23 December. The
-  new install test has passed every time, with the relay on, two shots were pulled, and a shot stopped by itself on the weight (TESTING.md).
+  new install test has passed every time, with the relay on, and shots stop by themselves on the weight: two with coffee on 25 December (TESTING.md).
 - **After it:** small releases as V2.4.x and V1.5.x. What to do next is in TODO.md: predicted weight stopping real shots, the ideas
   from the Wi-Fi trouble (item 43), and the rest of the review of 22 December, one point at a time (item 41).
 - **Tests:** 31 suites, run in WSL on Skorch's PC and on GitHub on every push to `main` or `dev`.
