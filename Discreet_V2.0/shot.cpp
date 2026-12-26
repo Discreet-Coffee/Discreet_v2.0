@@ -391,7 +391,7 @@ double stepEndBar(const profile::Step& s, double fromBar, uint32_t inStepMs, dou
 bool stepOver(const profile::Step& s, uint32_t inStepMs, double pressureBar) {
   if (inStepMs >= static_cast<uint32_t>(s.seconds) * 1000u) return true;
   if (s.untilPressureBar > 0 && pressureBar >= s.untilPressureBar) return true;
-  if (s.untilWeightG > 0 && scale::trust() == ScaleTrust::kTrusted && scale::shotWeightG() >= s.untilWeightG) return true;
+  if (s.untilWeightG > 0 && scale::trust() == ScaleTrust::kTrusted && scale::coffeeG() >= s.untilWeightG) return true;
   return false;
 }
 

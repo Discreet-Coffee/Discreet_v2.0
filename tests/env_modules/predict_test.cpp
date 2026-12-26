@@ -190,6 +190,22 @@ int main() {
     for (ms++; ms < 90000 && !cut; ms += 10) { fakeNow() = start + ms; predict::update(fakeNow(), 255, 0); scale::update(fakeNow()); cut = scale::cutOffReached(fakeNow(), 36, 1); if (cut) cutAt = ms; }
     CHECK(cut && scale::shotWeightG() >= 35.0f, "and stops at the weight"); scale::endShot(); fakeLoadCellValid(true);
   }
+  // a spoon left on the scale: after 8 s predicted weight takes over, from the coffee (not the spoon), with what came in those 8 s
+  {
+    fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(false, 0); fakeLoadCellSample(0); settings::load();
+    uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start); long pumpAt = -1, spoonAt = -1, overAt = -1; float coffee = 0;
+    for (long ms = 0; ms < 40000 && overAt < 0; ms++) {
+      fakeNow() = start + ms;
+      if (pumpAt < 0 && !scale::holding()) { pumpAt = ms; spoonAt = ms + 9000; predict::startShot(fakeNow()); }
+      if (pumpAt >= 0) predict::update(fakeNow(), 255, 0);
+      coffee = pumpAt >= 0 && ms > pumpAt + 3000 ? (ms - pumpAt - 3000) * 0.001f : 0.0f;   // 1 g/s
+      if (ms % 100 == 50) fakeLoadCellSample(coffee + (spoonAt >= 0 && ms >= spoonAt ? 25.0f : 0.0f));
+      scale::update(fakeNow());
+      if (scale::source() == ScaleSource::kPredict) overAt = ms;
+    }
+    CHECK(overAt >= spoonAt + 8000 && overAt <= spoonAt + 8500 && fakeHeadsUps().size() == 1 && fakeHeadsUps()[0] == HeadsUpCode::kScaleNotBelievable, "a spoon left on the scale: H3 after 8 s, and predicted weight takes over");
+    CHECK(near(scale::shotWeightG(), coffee, 1.0), "from the coffee that is in the cup by then: not the spoon, and not the weight of 8 s ago"); scale::endShot();
+  }
   {
     predict::overrideReadyForTests(false);
     fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(false, 0); fakeLoadCellSample(0); settings::load();

@@ -14,6 +14,28 @@ need each other are named in both.
 
 ---
 
+## V2.4.1 (2026-12-25) - built, not on a machine yet
+
+**A hand or a spoon on the scale no longer ends a shot early.** Works with touchscreen V1.5.0. No web files changed.
+
+- **What was wrong.** In the middle of a shot the machine waited until the weight had been still for half a second, and then believed it. A hand resting
+  on the scale is still too, so its weight counted as coffee: the shot stopped early, or the scale was given up on (H3) and the shot did not stop by itself
+  at all. It was found on the website's pretend machine, never on a real one. On Skorch's 16 logged shots, with a pretend hand of 25 to 300 g on the load
+  cell for up to 2 seconds, only 1 shot in 3 stopped where it should. A light touch of a second was enough. A profile step that waits for a weight was
+  fooled by one knock.
+- **Now:** a weight that goes up faster than the pump could make it (12 g a second) is not coffee, however still it is. Until it has gone, the shot goes by
+  the pace the coffee had just before, so it still stops at about the right weight. Something left on the scale for 8 seconds is H3, as before: no more
+  weight stop, or predicted weight takes over once it is set up (from the coffee, not the spoon). Profile steps go by the same weight.
+- **A Bluetooth scale whose link hangs** and then catches up in one go is not taken for a hand.
+- **The same as before:** a shot with nothing on the scale but the cup stops at exactly the same moment as with V2.4.0 (3,200 replays of the 16 logged
+  shots, with both kinds of scale, and 2,784 made-up ones). A lifted cup is still H3, and so is a scale that jumps about.
+- **Tested on the PC:** with that pretend hand, for up to 4 seconds, every logged shot now stops within about 3 g of where it should (3.2 g at the very
+  worst, nearly always within 1 g). On the pretend machine, with the whole firmware, 60 shots with a hand on the scale all stopped at 36.4 g, as with
+  nobody near it (3 of the same 60 with V2.4.0). New tests in `scale`, `predicted_weight` and `shot_new_features`, which V2.4.0 fails. Four old checks
+  let the weight leap from 0 to 40 g at once, which is exactly what is no longer coffee: they check the same as before, with coffee that arrives as coffee
+  does.
+- **Not tested:** a real hand on a real scale. Light things (under about 10 g on a load cell) are still taken for coffee, as before.
+
 ## V2.4.0 (2026-12-24) - public release
 
 **Everything since the last public release, V2.2.1 (9 December).** Works with touchscreen V1.5.0. The detail is in the entries below.

@@ -29,6 +29,7 @@ plugged into the PC.** Claude's exact steps are in the workspace, `tools/release
 - [x] A shot that stops by itself (24 December, with water): 12 s, the pump off 0.3 s after 35 g
 - [x] The same with coffee (25 December): two shots, 26 and 32 s, 37.4 g both times for 36 g
 - [ ] Skorch: two settings the wipe on 23 December put back to a new machine's: weight offset (2 g before, 1 g now: why both shots ran over) and brew temperature (93 C before, 90 C now)
+- [ ] V2.4.1, once it is on the machine: in the middle of a shot, rest a hand on the scale for 2 or 3 seconds. The shot must carry on and still stop at its weight. Then a normal shot, to see that nothing else changed
 - [ ] Predicted weight: two more learning shots (3 of 5 done on 25 December; the last two were predicted 0.8 g under and 1.6 g over)
 - [x] NEW INSTALL with the pressures listed one by one: all of it passed (24 December)
 - [x] The web page's new Wi-Fi page, on a phone (24 December): it connected and worked

@@ -215,6 +215,12 @@ int main() {
     for (long ms = 0; ms < 17000; ms++) { g_weight = ms < 9000 ? 0.0f : (ms - 9000) * 0.002f; pass(); if (ms == 12000) stepAt12 = shot::profileStep(); if (ms == 16000) stepAt16 = shot::profileStep(); }
     CHECK(stepAt12 == 1 && stepAt16 == 2, "the step ends once the cup holds 10 g (load cell)");
     g_switchOn = false; run(200); }
+  // the same step with a knock at 10 s (one reading of 40 g) and a hand of 50 g from 11 to 12.5 s: the coffee gets to 10 g at 14 s
+  { freshShot(); start({pressureStep(9, 60, false, 0, 10), pressureStep(6, 60, false, 0, 0)}, 0, false);
+    g_switchOn = true; long nextMs = -1;
+    for (long ms = 0; ms < 17000; ms++) { g_weight = (ms < 9000 ? 0.0f : (ms - 9000) * 0.002f) + (ms >= 10000 && ms < 10100 ? 40.0f : 0.0f) + (ms >= 11000 && ms < 12500 ? 50.0f : 0.0f); pass(); if (nextMs < 0 && shot::profileStep() == 2) nextMs = ms; }
+    CHECK(nextMs >= 13900 && nextMs <= 14300, "a knock and a hand on the scale do not end the step: only the coffee does");
+    g_switchOn = false; run(200); }
   { freshShot(); start({pressureStep(9, 60, false, 0, 0)}, 30, true); g_switchOn = true; long stopMs = -1;
     for (long ms = 0; ms < 40000; ms++) { g_weight = ms < 9000 ? 0.0f : (ms - 9000) * 0.002f; pass(); if (stopMs < 0 && shot::state() == ShotState::kWeightReached) stopMs = ms; if (stopMs >= 0 && ms > stopMs + 300) break; }
     CHECK(stopMs >= 9000 + 14000 && stopMs <= 9000 + 14000 + 1500, "the profile's 30 g stop (less the 1 g offset) is used, not the 36 g setting");

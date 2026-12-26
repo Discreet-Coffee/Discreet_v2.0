@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.4.0";
+constexpr const char* kFirmwareVersion = "V2.4.1";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -144,12 +144,23 @@ constexpr uint8_t  kImplausibleSamples    = 3;      // in a row before the scale
 constexpr uint8_t  kCutoffSamples         = 3;      // in a row at or over target before the pump stops. TUNE
 // The cup being moved (Skorch, 2026-12-18): pushing the cup into the middle of the scale makes
 // the weight jump about for half a second or so. A reading that changes by more than coffee could
-// add since the last one (kMaxFlowGPerS) plus this margin starts a pause: no cut-off and no
-// "not believable" check until the weight has stopped jumping for kDisturbSettleMs. A pause
-// lasting over kDisturbMaxMs is judged as usual (a scale that is really wrong still gets H3).
+// add since the last one (kMaxFlowGPerS) plus this margin starts a pause: no "not believable"
+// check until the weight has stopped jumping for kDisturbSettleMs. A pause lasting over
+// kDisturbMaxMs is judged as usual (a scale that is really wrong still gets H3).
 constexpr float    kDisturbMarginG        = 1.5f;   // TUNE
 constexpr uint32_t kDisturbSettleMs       = 500;    // TUNE
 constexpr uint32_t kDisturbMaxMs          = 1500;   // TUNE
+// A hand or a spoon on the scale (2026-12-25): the weight goes up faster than the pump could make
+// it (kPumpMaxGPerS) and stays there. That is not coffee, however still it is, so the pause lasts
+// until it has gone, but no longer than kRestMaxMs (then H3). In every pause the shot goes by the
+// pace the coffee had over about the last kPaceMs, so it still stops at about the right weight.
+// (On Skorch's 16 logged shots: typically 1.5 g over after 6 s, 5 g at the very worst within 8 s.
+// Then it drifts.)
+constexpr float    kPumpMaxGPerS          = 12.0f;  // the pump with nothing in its way moves about 10
+constexpr uint32_t kRestMaxMs             = 8000;   // TUNE
+constexpr uint32_t kPaceMs                = 2000;   // TUNE
+constexpr float    kSurgeGPerS            = 2.0f;   // in a pause the coffee may have sped up by this much, no more. TUNE
+constexpr uint32_t kBleHangMs             = 2500;   // a Bluetooth scale that repeats itself may be hanging, and then catches up in one go: by this much at the most. TUNE
 
 // ---------------------------------------------------------------------------
 //  8. Bluetooth scale connection
