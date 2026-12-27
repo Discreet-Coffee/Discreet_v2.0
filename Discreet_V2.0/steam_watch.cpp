@@ -20,7 +20,7 @@ uint32_t   s_idleSinceMs = 0;            // STEAM, ready, or the valve last open
 // The valve
 bool     s_open = false;
 double   s_openBar = 0;                  // the pressure while it is open
-uint32_t s_lowFor = 0;                   // readings with the pressure down since it opened
+uint32_t s_lowFor = 0;                   // readings with the pressure down since it opened, or since the beep if that came later
 uint32_t s_doubledFor = 0;               // readings in a row with it back up
 float    s_bars[config::kSteamHighReadings] = {0};   // shut: the last few seconds of it
 uint8_t  s_barCount = 0;
@@ -108,12 +108,16 @@ Event update(double sensorC, double steamTargetC, double boilerBar, uint32_t now
   Event event = Event::kNone;
   if (!s_wasReady && sensorC > steamTargetC - config::kSteamReadyBelowC) {
     s_wasReady = true;
-    if (!s_everReady) s_idleSinceMs = nowMs;           // (not each time it comes back, or it would never time out)
-    s_everReady = true;
-    if (!s_open) event = Event::kReady;                // (already steaming: no beep)
+    if (!s_open || !s_everReady) event = Event::kReady;   // (cooled down while steaming, and back up: no beep)
+    if (!s_everReady) {                                // the first beep (not each time it comes back, or it would never time out)
+      s_everReady = true;
+      s_idleSinceMs = nowMs;
+      s_lowFor = 0;                                    // a valve that is still open was only purging until now: steaming counts from here
+    }
   }
   if (s_wasReady && !s_open && sensorC < steamTargetC - config::kSteamAgainBelowC) s_wasReady = false;   // cooled down: it says so, and beeps again
-  s_state = s_open ? SteamState::kSteaming : s_wasReady ? SteamState::kReady : SteamState::kHeating;
+  const bool steaming = s_open && s_everReady && s_lowFor > 0;   // (after a purge just before the beep the pressure can still be on its way back up)
+  s_state = steaming ? SteamState::kSteaming : s_wasReady ? SteamState::kReady : SteamState::kHeating;
 
   if (nowMs - s_idleSinceMs >= config::kSteamIdleMs) {
     s_state = SteamState::kTimedOut;

@@ -8,7 +8,7 @@
   not been tried on a real machine is in the release notes and TESTING.md.
 - **On Skorch's machine and screen since 24 December:** the released builds. V2.4.0 went on by USB after a full wipe on 23 December. The
   new install test has passed every time, with the relay on, and shots stop by themselves on the weight: two with coffee on 25 December (TESTING.md).
-- **On his machine and screen now: V2.4.4 and V1.5.3** (27 December, not released): the machine notices when steaming is over and goes back to brew by itself. Full power all the time in steam mode, and
+- **On his machine and screen now: V2.4.5 and V1.5.3** (27 December, not released): the machine notices when steaming is over and goes back to brew by itself. Full power all the time in steam mode, and
   only the pressure says when the steam valve is opened and shut. V2.4.1 is in it (25 December: a hand or a spoon on the scale mid-shot no longer ends the shot early).
 - **After it:** small releases as V2.4.x and V1.5.x. What to do next is in TODO.md: predicted weight stopping real shots, the ideas
   from the Wi-Fi trouble (item 43), and the rest of the review of 22 December, one point at a time (item 41).

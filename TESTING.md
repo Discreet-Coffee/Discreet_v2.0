@@ -24,7 +24,7 @@ Run `tests/run_all.sh`. The tests use stand-ins for the Arduino libraries, so th
 | `memory_watch` | H7 sounds once when the lowest free memory drops under 20 KB or any task's spare stack under 0.5 KB, never while memory is healthy, and only once per power-on (added 2026-12-04) |
 | `web_page_scripts` | The real page scripts run against the real JSON the firmware produces |
 
-Last run: **33 suites passed, 0 failed** on 2026-12-27 (V2.4.4, on Skorch's PC; `test_results.txt`). It was 22 on 2026-12-04 (V2.1.2).
+Last run: **33 suites passed, 0 failed** on 2026-12-27 (V2.4.5, on Skorch's PC; `test_results.txt`). It was 22 on 2026-12-04 (V2.1.2).
 
 Two problems the tests found and that are fixed: settings recovery wrote a truncated file (the JSON library was editing the text in place); and the hold state from one shot leaked into the next.
 
@@ -36,6 +36,8 @@ Built with ESP32 core 2.0.17 and the prototype's libraries. V2.1.2: flash 1,208,
 
 | Test | Date | Result | Notes |
 | --- | --- | --- | --- |
+| Steaming, V2.4.5 | 2026-12-27 | Pass, on the PC only | 33 suites and the virtual machine's story, 0 problems. A purge on the way up is not called steaming, on both of his real jugs too; one beep each time; finished within 2.5 s of shutting |
+| **A real jug, V2.4.4 and screen V1.5.3** | 2026-12-27 | **Pass, with one fault** | Real machine, Skorch, from his photo of the graph (no log). STEAM at 87 C, a purge at about 115 C (12 bar to 0.2), the beep 47 s after STEAM, the valve opened at once (4 bar to 1.2, then 0.8), about 38 s of steaming, 131 to 140.5 C, no sign of the machine's own thermostat. Shut: back to brew about 1.5 s later. The fault: the purge was called steaming; put right in V2.4.5 |
 | Steaming, V2.4.4 and screen V1.5.3 | 2026-12-27 | Pass, on the PC only | 33 suites, 71 touchscreen scenes, and the virtual machine's story with 0 problems. Log of the real jug: finished about 2.5 s after shutting. Both logs of a thermostat cut: not taken for steaming |
 | V2.4.3 on the real machine | 2026-12-27 | **Fail** | 17:25, nobody steamed yet: ready at 130 C, and 12 s later the thermostat cut in at 135.5 C as shown, though the heater was being held back. Led to V2.4.4 |
 | Steaming, V2.4.3 | 2026-12-27 | Pass, on the PC only | The two logs of the row below played through it: the purge and the jug noticed within 0.3 s, finished 2.5 s after the valve was shut, the thermostat not taken for steaming, and the heater would have stopped 8.8 s before it cut in, for 136 C. 3,000 pretend sessions of each kind on 20 boilers fitted to those logs, at his 135 C: the thermostat cuts in in 0 to 0.1%, one, two or three purges finish nothing, the end is noticed in 97 to 100%, 2.8 s after the valve is shut (9 in 10 within 3.2 s), steam taken away too early in 0 to 1% (a valve turned down to about half). Other boilers and wands, 125 to 136 C: the thermostat 0.2 to 1.3%, too early 0 to 6%. On the virtual machine with the real touchscreen program: finished 2.3 s after the valve was shut, and never too hot in ten minutes of waiting |
@@ -81,7 +83,7 @@ Built with ESP32 core 2.0.17 and the prototype's libraries. V2.1.2: flash 1,208,
 
 - **The new install test** has passed once, on Skorch's machine (2026-12-23), before its heater rule changed. Other boilers may go further over than his 8 C.
 - **The question in Maintenance (V2.3.13)** has only been tested on the PC.
-- **Steaming (V2.4.4)** goes by the pressure of one real jug on one machine. The numbers are in config.h, section 3b. If the machine's own thermostat cuts in during the jug, the end is only noticed once the heat is back (24 to 26 s on the PC).
+- **Steaming (V2.4.4)** goes by the pressure of two real jugs on one machine. The numbers are in config.h, section 3b. If the machine's own thermostat cuts in during the jug, the end is only noticed once the heat is back (24 to 26 s on the PC).
 - **Compiling for the board.** The Bluetooth (NimBLE), update (ArduinoOTA), web server upload and streaming, mDNS and HX711 code was checked only against stand-ins. Expect to fix small compile differences.
 - **Memory.** Task stack sizes are unchanged from the prototype. Since V2.1.1 the status reports the free heap, the lowest it has been, and the spare stack of the main loop and both tasks (shown at the bottom of Defaults and Tuning). First reading, idle with no Bluetooth scale: 71 KB free, lowest 42 KB; spare stack loop 4.8 KB, scale 5.0 KB, load cell 3.2 KB. Still to read after real shots with the Bluetooth scale connected.
 - **Loop speed.** The brew-off debounce counts loop passes. Check the serial line `Loop: N passes/s` (every 10 s) against the prototype. If the new loop is much faster, raise `kBrewSwitchOffPasses`.

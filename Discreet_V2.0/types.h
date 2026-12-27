@@ -51,7 +51,7 @@ enum class SteamState : uint8_t {
   kOff      = 0,   // brewing
   kHeating  = 1,   // steam mode, on the way up
   kReady    = 2,   // at steam heat, the steam valve is shut
-  kSteaming = 3,   // the steam valve is open
+  kSteaming = 3,   // the steam valve is open, after the beep (before it, that is only purging the steam wand)
   kFinished = 4,   // shut again: back in brew mode, and the boiler still has to be flushed
   kTimedOut = 5,   // nobody steamed for a long time: back in brew mode
 };

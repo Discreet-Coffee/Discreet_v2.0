@@ -14,6 +14,17 @@ need each other are named in both.
 
 ---
 
+## V2.4.5 (2026-12-27) - flashed 2026-12-27
+
+**Purging the steam wand before the beep is not steaming.** Touchscreen V1.5.3 is still the right one.
+
+- **Why.** On his first jug with V2.4.4 Skorch purged the wand on the way up, at about 115 C, to get the water out, "a lot of people do that", and the screen said that he was steaming. Now nothing changes on it until the
+  first beep: it goes on saying that it is heating up.
+- **It always beeps when it is ready.** V2.4.4 left the beep out if the valve happened to be open at that moment.
+- **A valve that is still open at the beep** counts as steaming from the beep on, so shutting it within 10 seconds finishes nothing, and opening it a little early for the jug is all right.
+- **Tested on the PC:** 33 of 33 suites, with both of his real jugs in them (the second read off his photo of the touchscreen's graph), and the story on the virtual machine with a purge before the beep.
+- **On the machine:** settings and tank count kept, no alerts. A purge on it: not yet.
+
 ## V2.4.4 (2026-12-27) - flashed 2026-12-27
 
 **Steam made simple: full power, steam at the beep, and only the pressure says when it is over.** Touchscreen V1.5.3 shows that pressure; older ones carry on as they were.
@@ -28,7 +39,8 @@ need each other are named in both.
 - `/api/status` has `steam.boilerBar` all the time now, for the graph; the numbers of the model are gone.
 - **Tested on the PC:** 33 of 33 suites, with the logs of the jug and of both thermostat cuts, and the story on the virtual machine with the real touchscreen program.
 - **Weaker, and known:** if the thermostat cuts in during the jug, there is no heat to double the pressure when the valve is shut. It then finishes once the heat is back: 24 to 26 s later on the PC. A valve turned well down can be taken for shut.
-- **Not tested:** real steaming.
+- **On the real machine** (Skorch, 27 December, his photo of the graph): a whole jug of about 38 s, started at the beep. Back to brew by itself about 1.5 s after the valve was shut. The temperature rose from 131 to 140.5 C and the
+  machine's own thermostat does not seem to have cut in. One fault: a purge before the beep was called steaming (V2.4.5).
 
 ## V2.4.3 (2026-12-27) - flashed 2026-12-27
 

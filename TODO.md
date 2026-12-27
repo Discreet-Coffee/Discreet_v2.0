@@ -30,7 +30,8 @@ plugged into the PC.** Claude's exact steps are in the workspace, `tools/release
 - [x] The same with coffee (25 December): two shots, 26 and 32 s, 37.4 g both times for 36 g
 - [ ] Skorch: two settings the wipe on 23 December put back to a new machine's: weight offset (2 g before, 1 g now: why both shots ran over) and brew temperature (93 C before, 90 C now)
 - [x] V2.4.2 and touchscreen V1.5.2, the first steaming, logged (27 December): it went back to brew by itself 7 s after the valve was shut, and the flush ended at the right temperature. Waiting at steam heat the machine's own thermostat cut in, which led to V2.4.3 (TESTING.md)
-- [ ] **V2.4.4 and V1.5.3: steam once, logged.** STEAM, open the valve at the beep, a jug, shut: two beeps about 3 seconds later. Watch for the thermostat cutting in during the jug (then the end comes late)
+- [x] V2.4.4 and V1.5.3: a real jug (27 December, a photo of the graph, no log): back to brew by itself about 1.5 s after the valve was shut. A purge before the beep was called steaming, which led to V2.4.5
+- [ ] **V2.4.5: purge the wand while it heats up.** The screen must go on saying that it is heating up, and the machine must still beep
 - [ ] Ideas from it, none agreed yet: the steam temperature setting goes to 150 C, but a Gaggia with its own 145 C thermostat cannot get over about 137 as shown
 - [ ] V2.4.2: the brew switch while steam is on (no pump, two short beeps, the touchscreen says why)
 - [ ] V2.4.1, once it is on the machine: in the middle of a shot, rest a hand on the scale for 2 or 3 seconds. The shot must carry on and still stop at its weight. Then a normal shot, to see that nothing else changed

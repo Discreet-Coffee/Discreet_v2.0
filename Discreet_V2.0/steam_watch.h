@@ -6,10 +6,11 @@
 //  is full of water). Open, it drops to about 1 within a quarter of a second, and it doubles within a second
 //  and a half of being shut again.
 //
-//    heating    on the way up (or up again)
+//    heating    on the way up (or up again). If the pressure drops before the first beep, somebody is purging
+//               the steam wand: that is not steaming, and nothing is said about it (Skorch, V2.4.5)
 //    ready      at steam heat (one beep): open the steam valve now
-//    steaming   the pressure has dropped: the valve is open
-//    finished   the pressure was down for 10 seconds or more and has doubled: the valve is shut again, so
+//    steaming   the pressure has dropped, or was still down at the beep: the valve is open
+//    finished   the pressure was down for 10 seconds or more since the beep and has doubled: the valve is shut again, so
 //               temperature.cpp goes back to brew
 //    timed out  10 minutes with nobody opening or shutting the valve: back to brew as well
 //
