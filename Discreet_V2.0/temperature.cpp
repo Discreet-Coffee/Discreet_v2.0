@@ -8,6 +8,7 @@
 #include "config.h"
 #include "faults.h"
 #include "pins.h"
+#include "pressure.h"
 #include "profile.h"
 #include "settings.h"
 #include "steam_watch.h"
@@ -69,7 +70,8 @@ void applySettings(bool resetTarget) {
 // Tells the steam watch what the boiler and the heater are doing, and ends steam mode when it says so:
 // steaming is over, or nobody came (Skorch, 2026-12-27).
 void watchSteam(uint32_t nowMs) {
-  const steam_watch::Event event = steam_watch::update(s_input, s_steamTarget, s_heaterOn, nowMs);
+  const bool lookAtPressure = s_steamMode && !settings::active().pidOnly;     // (PID only: there may be no pressure sensor)
+  const steam_watch::Event event = steam_watch::update(s_input, s_steamTarget, s_heaterOn, lookAtPressure ? pressure::boilerBarNow() : steam_watch::kNoBar, nowMs);
   if (event == steam_watch::Event::kNone) return;
   if (event == steam_watch::Event::kReady) {
     faults::goodNews(GoodNews::kSteamReady);
@@ -80,9 +82,9 @@ void watchSteam(uint32_t nowMs) {
   faults::goodNews(event == steam_watch::Event::kFinished ? GoodNews::kSteamFinished : GoodNews::kSteamTimedOut);
 }
 
-// E7: heater at full output for a long time without the temperature rising.
+// E7: heater at full output for a long time without the temperature rising. (In steam mode it can be off at full output: readAndControl)
 void watchHeaterWorks(uint32_t nowMs) {
-  if (s_output < config::kHeaterFullOutput) {
+  if (s_output < config::kHeaterFullOutput || !s_heaterOn) {
     s_fullSinceMs = 0;
     return;
   }
@@ -125,7 +127,10 @@ void readAndControl(uint32_t nowMs) {
   }
 
   s_pid.Compute();
-  setHeater(s_output >= config::kHeaterOnOutput);
+  bool heat = s_output >= config::kHeaterOnOutput;
+  // Steam mode: the heater stops in time, before it is hot enough for the machine's own steam thermostat (Skorch, 2026-12-27)
+  if (heat && s_steamMode && steam_watch::enoughHeat(s_steamTarget)) heat = false;
+  setHeater(heat);
   watchHeaterWorks(nowMs);
   watchSteam(nowMs);
 }

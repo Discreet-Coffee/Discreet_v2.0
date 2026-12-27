@@ -90,7 +90,8 @@ void cancelForTank();
 
 // Steam mode (Skorch, 2026-12-27): the water is far too hot for coffee, so the brew switch going on while
 // steam is on does not start the pump: two short beeps, and nothing more until the switch has been off,
-// also when steam mode ends in between. FLUSH does start it. A shot that is already running when STEAM is
+// also when steam mode ends in between. The valve relay, if it is fitted, keeps the group valve shut as well, or
+// the switch would let the steam out through the group. FLUSH does start the pump. A shot that is already running when STEAM is
 // tapped runs on. Not in PID only: there the switch works the pump by itself.
 void setSteamCheck(bool (*steamIsOn)());
 bool heldForSteam();

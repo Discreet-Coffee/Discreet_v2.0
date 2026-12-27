@@ -14,7 +14,29 @@ need each other are named in both.
 
 ---
 
-## V2.4.2 (2026-12-27) - built, not on a machine yet
+## V2.4.3 (2026-12-27) - flashed 2026-12-27
+
+**The heater stops in time in steam mode, and the pressure says when the steam valve is open.** From Skorch's first logged steaming, on V2.4.2. Touchscreen V1.5.2 is still the
+right one. No web files changed.
+
+- **Never too hot for the machine's own steam thermostat** (Skorch: "as soon as the boiler hits 140, it trips the second thermostat... we need to make sure it never hits 140"). Waiting at steam heat, the
+  heater went off at 136 C, the heat that was already on its way took it to 139, and the thermostat cut in: 70 seconds without heat, until it had cooled down to 110. The model that watches the steaming knew
+  within 0.3 C how far it would still climb, so now the heater stops when that would be 1 C over the target (2 C while the steam valve is open).
+- **The steam valve, by the pressure.** Shut, the boiler was at 2 to 12 bar; open, at 0.8 to 1.0; and it doubled within a second and a half of being shut. So an open valve is noticed within
+  half a second, and the end about 3 seconds after it is shut (V2.4.2: 7 seconds). The missing heat is the second opinion, for a valve that is only turned down, and it still decides by itself
+  where the pressure sensor cannot see the boiler (PID only).
+- **The thermostat cutting in is no longer taken for steaming.** On V2.4.2 no heat arrived, so it looked like steam, and when the heat came back like the end of it.
+- **From 10 seconds of steaming it counts** (it was 20), so small jugs end by themselves too. Purges do not count, however many.
+- **The brew switch while steam is on:** with the 3-way valve relay fitted the group valve stays shut as well. The switch opens it, which would let the steam out through the group.
+- Cooled down by more than 15 C in steam mode (the thermostat, or a lot of steam): it says that it is heating up again, and beeps when it is ready.
+- E7 (heater not heating) only counts the time the heater is really on. Until now that was the same thing.
+- **Tested on the PC:** 33 of 33 suites, shot_vs_prototype 0 differences. Both logs of the real session are in the tests: a purge and the jug are noticed within 0.3 s, it finishes 2.5 s after the valve was shut, the
+  thermostat is not taken for steaming, and the heater would have stopped 8.8 s before it cut in, for 136 C. Thousands of pretend sessions on 20 boilers fitted to those logs (within 0.8 C on the way up, through the
+  thermostat and back): the thermostat cuts in in 0 to 0.1% of them, purges finish nothing, the end is noticed in 97 to 100%. The whole story on the virtual machine, with the real touchscreen program.
+- **Weaker:** a valve that is turned down to half or less can be taken for shut (up to 1% of the pretend sessions).
+- **On the machine:** settings, tank count and profiles kept, no alerts. Real steaming with it: not yet.
+
+## V2.4.2 (2026-12-27) - flashed 2026-12-27
 
 **Steaming: the machine notices when you have finished, and goes back to brew by itself.** The touchscreen's part of it needs V1.5.2; older ones carry on
 as they were. V2.4.1 (below) is in here too: it was never on a machine. No web files changed.
@@ -41,8 +63,9 @@ as they were. V2.4.1 (below) is in here too: it was never on a machine. No web f
   program.
 - **Weaker, on the same pretend sessions:** two purges with a pause between them, and then waiting (8% finish by mistake: tap STEAM again); opening the valve before
   "steam ready" (the end is noticed in 75%); boilers very different from his (1 to 3% too early).
-- **Not tested:** the real machine. The climb after the valve is shut has never been recorded, because on 22 December he tapped BREW first. The first real session
-  will be logged, and the numbers (config.h, section 3b) go by it.
+- **On the machine** (Skorch, 27 December, logged 4 times a second): the first jug, 42 seconds, was noticed, and it went back to brew by itself 7 seconds after the valve was shut. Then FLUSH for
+  21 seconds until the screen said cool enough (103 C), and it settled at 88 to 92 C for a target of 90. Before that, waiting at steam heat, the machine's own thermostat cut the heater at 139 C, and
+  this version took that for steaming: see V2.4.3.
 
 ## V2.4.1 (2026-12-25) - built, not on a machine yet
 

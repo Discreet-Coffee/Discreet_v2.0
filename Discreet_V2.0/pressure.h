@@ -24,8 +24,8 @@ void update(bool readable, uint32_t nowMs);
 
 double bar();        // 0 when not readable, otherwise the latest reading in bar (2 decimals)
 
-// What the sensor reads this moment, shot or no shot: the boiler. Only for the log of a steaming session
-// (status "steam"), never for a decision: between shots it can be 12 bar, and 0 does not mean it is safe to open.
+// What the sensor reads this moment, shot or no shot: the boiler. For steam mode, which sees in it whether the steam
+// valve is open (steam_watch.h). Nothing else goes by it: between shots it can be 12 bar, and 0 does not mean it is safe to open.
 double boilerBarNow();
 
 // E2 watching, on by default. Only the OPV check (opv_check.h) turns it off, for its run:

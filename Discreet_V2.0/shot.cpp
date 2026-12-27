@@ -183,6 +183,7 @@ void startFlush() {
 // FLUSH was tapped, but the brew switch got here first (V2.3.15): the shot that has just started becomes the flush.
 void turnIntoFlush(uint32_t nowMs) {
   s_ask = Ask::kNone;
+  if (s_heldForSteam) valve::close();              // (normal again: the group valve opens for the flush)
   s_heldForSteam = false;
   s_aborted = false;
   s_profileTargetBar = 0;
@@ -227,6 +228,7 @@ void startShot(uint32_t nowMs) {
     s_useProfile = false;
     s_aborted = true;
     stopPumpAndEnd(ShotState::kAborted);
+    valve::release();                             // the group valve stays shut too, where the relay is fitted: no steam out of the group
     faults::goodNews(GoodNews::kSteamHoldsPump);
     return;
   }

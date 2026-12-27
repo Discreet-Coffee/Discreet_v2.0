@@ -397,6 +397,7 @@ String statusJson() {
     steam["missing"]   = round(steam_watch::missingHeat() * 100) / 100.0;
     steam["strength"]  = round(steam_watch::heaterStrength() * 100) / 100.0;
     steam["boilerBar"] = pressure::boilerBarNow();
+    steam["peakC"]     = round((steam_watch::peakAheadC() - s.settings.tempOffsetC) * 100) / 100.0;   // the hottest it would still get, as shown
   }
   doc["pressureBar"]   = s.pressureBar;
   doc["pumpPower"]     = s.pumpPower;

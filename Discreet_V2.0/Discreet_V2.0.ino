@@ -152,6 +152,7 @@ void loop() {
   temperature::update(now);
   valve::setFitted(settings::active().valveRelay);   // the 3-way valve relay setting (V2.4.0)
   shot::update(now);
+  steam_watch::brewSwitch(shot::brewSwitchOn());
   if (shot::brewSwitchOn() && !shot::heldForSteam()) steam_watch::dismiss();   // a shot or a flush: "steaming finished" is over
   flow_lab::update(now);                    // the test shot log (flow_lab.h)
   opv_check::update(now);                   // E2 back on when no OPV check is running (opv_check.h)
