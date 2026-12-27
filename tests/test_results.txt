@@ -3,6 +3,7 @@ PASS  buzzer: All buzzer checks passed
 PASS  faults: All faults checks passed
 PASS  valve_pump_pressure: All valve, pump and pressure checks passed
 PASS  temperature: All temperature checks passed
+PASS  steaming: All steaming checks passed
 PASS  loop_guard: all loop guard checks passed
 PASS  scale: All scale checks passed
 PASS  predicted_weight: All predicted weight checks passed
@@ -29,5 +30,6 @@ PASS  whole_firmware_scenario_4: All whole-firmware checks passed
 PASS  whole_firmware_scenario_5: All whole-firmware checks passed
 PASS  whole_firmware_scenario_6: All whole-firmware checks passed
 PASS  whole_firmware_scenario_7: All whole-firmware checks passed
+PASS  whole_firmware_scenario_8: All whole-firmware checks passed
 PASS  web_page_scripts: All page script checks passed
-== 31 suites passed, 0 failed ==
+== 33 suites passed, 0 failed ==

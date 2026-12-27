@@ -60,7 +60,10 @@ int main() {
       CHECK(a.code == 200 && settings::live().bloomS == before, "and a huge negative one at -1000"); }
     a = server.request(HTTP_POST, "/api/adjust", {}, "[1]"); CHECK(a.code == 400, "not an object refused");
     a = server.request(HTTP_POST, "/api/adjust", {}, "garbage"); CHECK(a.code == 400, "not JSON refused");
+    CHECK(d["steaming"] == false && d["steam"]["state"] == "off" && d["steam"]["pumpHeld"] == false && d["steam"]["boilerBar"].isNull(), "brewing: steam off, and nothing more about it");
     a = server.request(HTTP_POST, "/api/command", {}, "{\"command\":\"steamOn\"}"); CHECK(a.code == 200 && temperature::steamMode(), "POST /api/command steamOn");
+    { analogValues()[pins::kPressureSensor] = 683; JsonDocument st; deserializeJson(st, server.request(HTTP_GET, "/api/status").body); analogValues()[pins::kPressureSensor] = 0;   // 683 of 4095: 2.0 bar
+      CHECK(st["steaming"] == true && st["steam"]["state"] == "heating" && st["targetTempC"] == 135 && st["steam"]["boilerBar"] == 2.0 && st["pressureBar"] == 0 && st["steam"]["missing"].is<float>() && st["steam"]["strength"] == 1, "steaming: how far it is, and the log's numbers (the pressure on the dial stays 0)"); }
     a = server.request(HTTP_POST, "/api/command", {}, "{\"command\":\"steamOff\"}"); CHECK(a.code == 200 && !temperature::steamMode(), "steamOff");
     a = server.request(HTTP_POST, "/api/command", {}, "{\"command\":\"explode\"}"); CHECK(a.code == 400, "unknown command refused");
     CHECK(!server.hasRoute("/api/adjust", HTTP_GET), "changes need POST: GET /api/adjust has no route");

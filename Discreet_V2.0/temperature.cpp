@@ -10,6 +10,7 @@
 #include "pins.h"
 #include "profile.h"
 #include "settings.h"
+#include "steam_watch.h"
 #include "types.h"
 
 namespace temperature {
@@ -25,7 +26,6 @@ PID    s_pid(&s_input, &s_output, &s_target, 48.0, 8.0, 50.0, DIRECT);   // real
 
 bool     s_steamMode = false;
 bool     s_testing = false;         // the new install test has set the target
-bool     s_steamReady = false;      // the temperature has reached the steam target
 bool     s_heaterOn = false;
 uint32_t s_lastPidMs = 0;
 uint32_t s_lastSaveCount = 0;
@@ -61,18 +61,23 @@ void applySettings(bool resetTarget) {
     s_brewTarget = brewDefaultC() + s.tempOffsetC;
     if (!s_testing) s_target = s_brewTarget;
     s_steamMode = false;
+    steam_watch::stop();
   }
   s_lastSaveCount = settings::saveCount();
 }
 
-// "Steam ready" beeps once when the temperature reaches the steam target, and
-// is re-armed once it has fallen well below it.
-void watchSteam() {
-  if (s_input > s_steamTarget - config::kSteamReadyBelowC && !s_steamReady) {
+// Tells the steam watch what the boiler and the heater are doing, and ends steam mode when it says so:
+// steaming is over, or nobody came (Skorch, 2026-12-27).
+void watchSteam(uint32_t nowMs) {
+  const steam_watch::Event event = steam_watch::update(s_input, s_steamTarget, s_heaterOn, nowMs);
+  if (event == steam_watch::Event::kNone) return;
+  if (event == steam_watch::Event::kReady) {
     faults::goodNews(GoodNews::kSteamReady);
-    s_steamReady = true;
+    return;
   }
-  if (s_input < s_steamTarget - config::kSteamEndedBelowC && s_steamReady) s_steamReady = false;
+  s_steamMode = false;
+  s_target = s_brewTarget;
+  faults::goodNews(event == steam_watch::Event::kFinished ? GoodNews::kSteamFinished : GoodNews::kSteamTimedOut);
 }
 
 // E7: heater at full output for a long time without the temperature rising.
@@ -122,6 +127,7 @@ void readAndControl(uint32_t nowMs) {
   s_pid.Compute();
   setHeater(s_output >= config::kHeaterOnOutput);
   watchHeaterWorks(nowMs);
+  watchSteam(nowMs);
 }
 
 }  // namespace
@@ -139,7 +145,6 @@ void begin() {
   s_input = 0;
   s_output = 0;
   s_heaterOn = false;
-  s_steamReady = false;
   s_testing = false;
   s_lastPidMs = 0;
   s_invalidReads = 0;
@@ -148,13 +153,12 @@ void begin() {
   s_pid.SetSampleTime(config::kPidIntervalMs);
   s_pid.SetOutputLimits(config::kPidOutputMin, config::kPidOutputMax);
   s_pid.SetMode(AUTOMATIC);
+  steam_watch::begin();
   applySettings(true);
 }
 
 void update(uint32_t nowMs) {
   if (settings::saveCount() != s_lastSaveCount) applySettings(true);
-
-  watchSteam();
 
   if (nowMs - s_lastPidMs >= config::kPidIntervalMs) {
     s_lastPidMs = nowMs;
@@ -186,6 +190,8 @@ void steam(bool on) {
   if (s_testing) return;
   s_target = on ? s_steamTarget : s_brewTarget;
   s_steamMode = on;
+  if (on) steam_watch::start();
+  else    steam_watch::stop();
 }
 
 void useBrewDefault() {
@@ -196,6 +202,7 @@ void useBrewDefault() {
 void setTestTarget(double displayC) {
   s_testing = true;
   s_steamMode = false;
+  steam_watch::stop();
   s_target = displayC + offsetC();
 }
 

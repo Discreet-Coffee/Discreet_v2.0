@@ -157,6 +157,9 @@ const char* name(GoodNews code) {
     case GoodNews::kSteamReady:               return "Steam ready";
     case GoodNews::kMaintenanceAsk:           return "Maintenance mode: the pump is waiting";
     case GoodNews::kTankAsk:                  return "Water may be low: the pump is waiting";
+    case GoodNews::kSteamFinished:            return "Steaming finished: now flush the boiler";
+    case GoodNews::kSteamHoldsPump:           return "Steam is on, so the pump stays off";
+    case GoodNews::kSteamTimedOut:            return "Steam switched off: nobody steamed for 10 minutes";
   }
   return "unknown";
 }

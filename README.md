@@ -18,6 +18,9 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
 ## Features
 
 - **PID temperature control** with a solid state relay, brew and steam targets
+- **Steaming that ends by itself**: the machine notices when the steam valve is shut again, beeps, and goes
+  back to brew. Steam left on with nobody steaming goes off after 10 minutes, and the brew switch does not
+  start the pump while steam is on
 - **Pressure profiling**: closed-loop pump control through a dimmer
 - **Pre-infusion** (time and pressure) **and bloom** (a pause with the pump off)
 - **Pressure profiles**: JSON files in `profiles/` on the SD card, up to 20 steps, each

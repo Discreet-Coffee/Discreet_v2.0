@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.4.1";
+constexpr const char* kFirmwareVersion = "V2.4.2";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -69,7 +69,36 @@ constexpr double   kHeaterOnOutput        = 127;    // heater is on when PID out
 constexpr float    kThermocoupleMinC      = 0;      // a reading at or below this is not valid (0.0 = data line stuck low)
 constexpr float    kOverTemperatureC      = 170;    // NEW. Error E6, heater locked out
 constexpr float    kSteamReadyBelowC      = 5;      // steam ready when reading > steam target minus this
-constexpr float    kSteamEndedBelowC      = 20;     // steam over when reading < steam target minus this
+
+// ---------------------------------------------------------------------------
+//  3b. Steaming (steam_watch.h). NEW (2026-12-27, Skorch)
+//  A model of a boiler with its steam valve shut, made from a recording of Skorch's Gaggia Classic warming
+//  up, steaming and cooling down (22 December 2026) and from his install test (23 December). It stays within
+//  about 1 C of that recording. The limits were chosen on thousands of pretend sessions with it (TESTING.md).
+//  TUNE, all of it, with a recording of real steaming.
+// ---------------------------------------------------------------------------
+constexpr double   kBoilerHeat            = 4.7;    // flat out, the heater warms the element by this many degrees a second
+constexpr double   kBoilerElementLoses    = 0.12;   // each second the element passes on this part of its difference to the metal...
+constexpr double   kBoilerMetalGains      = 0.33;   // ...which warms the metal by this part of it
+constexpr double   kBoilerMetalLoses      = 0.29;   // and the same from the metal...
+constexpr double   kBoilerWaterGains      = 0.0235; // ...to the water
+constexpr uint8_t  kSteamLagReadings      = 14;     // 3.5 s from the heater to the sensor
+// How a surprise of 1 degree in the reading is shared out: over the element, the metal, the water, and
+// the strength of the heater (while it is learning) or the missing heat (after that).
+constexpr double   kSteamLearnShare[4]    = {1.22, 0.430, 0.832, 0.050};
+constexpr double   kSteamWatchShare[4]    = {0.040, 0.435, 2.22, -0.217};
+constexpr double   kSteamStrengthMin      = 0.5;    // the weakest and the strongest heater it will believe in
+constexpr double   kSteamStrengthMax      = 1.8;
+constexpr double   kSteamLearnBelowC      = 15;     // learning stops this far under the steam target
+constexpr double   kSteamOpenOver         = 0.78;   // the valve is open: this much heat missing (degrees a second)...
+constexpr uint32_t kSteamOpenMs           = 3000;   // ...for this long
+constexpr double   kSteamShutPart         = 0.5;    // shut again: under this part of what usually went missing...
+constexpr double   kSteamUsualMin         = 0.75;   // ...which counts as this much at least...
+constexpr uint32_t kSteamShutMs           = 1500;   // ...for this long
+constexpr uint32_t kSteamRealMs           = 20000;  // open for less than this is a purge or a very small jug: steam stays on
+constexpr uint32_t kSteamIdleMs           = 600000; // 10 minutes at steam heat and nobody steams: back to brew (Skorch)
+constexpr uint32_t kSteamGapMs            = 1500;   // no readings for this long: the model starts again
+static_assert(kSteamLagReadings < 32, "the heater's past is kept in 32 bits");
 
 // ---------------------------------------------------------------------------
 //  4. Pressure sensor (0 to 3.3 V)

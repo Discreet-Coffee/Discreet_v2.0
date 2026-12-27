@@ -29,6 +29,8 @@ plugged into the PC.** Claude's exact steps are in the workspace, `tools/release
 - [x] A shot that stops by itself (24 December, with water): 12 s, the pump off 0.3 s after 35 g
 - [x] The same with coffee (25 December): two shots, 26 and 32 s, 37.4 g both times for 36 g
 - [ ] Skorch: two settings the wipe on 23 December put back to a new machine's: weight offset (2 g before, 1 g now: why both shots ran over) and brew temperature (93 C before, 90 C now)
+- [ ] **V2.4.2 and touchscreen V1.5.2, the first steaming, logged by Claude** (Skorch, 27 December: "we can send it to the machine when i do the first test we can log and make sure we got it right"). Both over Wi-Fi, then: STEAM, wait half a minute after the beep, a purge, steam a jug, shut the valve, and see whether it beeps and goes back to brew by itself. FLUSH until it says "cool enough", and look where the temperature settles. Then play the log through `steam_watch` and put the numbers in config.h (section 3b) right; look at the pressure too, it may show the valve sooner than the temperature
+- [ ] V2.4.2: the brew switch while steam is on (no pump, two short beeps, the touchscreen says why)
 - [ ] V2.4.1, once it is on the machine: in the middle of a shot, rest a hand on the scale for 2 or 3 seconds. The shot must carry on and still stop at its weight. Then a normal shot, to see that nothing else changed
 - [ ] Predicted weight: two more learning shots (3 of 5 done on 25 December; the last two were predicted 0.8 g under and 1.6 g over)
 - [x] NEW INSTALL with the pressures listed one by one: all of it passed (24 December)

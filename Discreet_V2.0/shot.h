@@ -88,6 +88,13 @@ bool tankAsk();
 void continueAnyway();
 void cancelForTank();
 
+// Steam mode (Skorch, 2026-12-27): the water is far too hot for coffee, so the brew switch going on while
+// steam is on does not start the pump: two short beeps, and nothing more until the switch has been off,
+// also when steam mode ends in between. FLUSH does start it. A shot that is already running when STEAM is
+// tapped runs on. Not in PID only: there the switch works the pump by itself.
+void setSteamCheck(bool (*steamIsOn)());
+bool heldForSteam();
+
 // The cup question (learning, Skorch 2026-12-21): once the brew switch goes off after a logged
 // shot (LOG SHOTS on) with no scale to weigh it (at least 5 s of pumping, no error), the screen and the web
 // page ask what the cup weighed. While learning, predicted weight does not stop the shot. Pending until answered or skipped, or the next shot starts.

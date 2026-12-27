@@ -83,6 +83,9 @@ bool     s_pidOnlyPump = false;          // PID only: the pump is at full power,
 
 uint32_t s_testMaxMs = 0;                // its time limit (E8), fixed when it starts
 
+bool (*s_steamIsOn)() = nullptr;         // temperature::steamMode (setSteamCheck)
+bool s_heldForSteam = false;             // this brew-switch-on came while steam was on: no pump until the switch has been off
+
 bool switchIsOn() { return digitalRead(pins::kDimmerSync) == LOW; }
 
 // The weight offset stops a real scale early, for the drips still to come. Predicted weight
@@ -180,6 +183,8 @@ void startFlush() {
 // FLUSH was tapped, but the brew switch got here first (V2.3.15): the shot that has just started becomes the flush.
 void turnIntoFlush(uint32_t nowMs) {
   s_ask = Ask::kNone;
+  s_heldForSteam = false;
+  s_aborted = false;
   s_profileTargetBar = 0;
   s_noPressureSinceMs = 0;
   s_clockStartMs = nowMs;
@@ -215,6 +220,16 @@ void startShot(uint32_t nowMs) {
 
   s_ask = Ask::kNone;
   s_tuneAsk = false;                              // a new shot: the last one is not asked about any more
+  s_flushShot = false;
+  s_testShot = false;
+  s_heldForSteam = s_steamIsOn != nullptr && s_steamIsOn();
+  if (s_heldForSteam) {                           // the water is at steam heat (shot.h): nothing until the switch goes off
+    s_useProfile = false;
+    s_aborted = true;
+    stopPumpAndEnd(ShotState::kAborted);
+    faults::goodNews(GoodNews::kSteamHoldsPump);
+    return;
+  }
   s_flushShot = s_flushMode;
   if (s_flushShot) {
     startFlush();
@@ -279,6 +294,7 @@ void endShot() {
   s_stepPumpStarted = false;
   s_flushShot = false;
   s_ask = Ask::kNone;
+  s_heldForSteam = false;
 }
 
 // A flush: just the pump, until the brew switch goes off or flush mode is stopped.
@@ -477,7 +493,8 @@ void update(uint32_t nowMs) {
   const bool flushAsked = s_flushAsked;
   s_flushAsked = false;
   if (!s_brewOn) return;
-  if (flushAsked && !s_flushShot && !s_testShot && !s_aborted && !s_weightReached && nowMs - s_switchOnMs < config::kFlushLateMs) turnIntoFlush(nowMs);
+  const bool justStarted = !s_flushShot && !s_testShot && !s_aborted && !s_weightReached && nowMs - s_switchOnMs < config::kFlushLateMs;
+  if (flushAsked && (justStarted || s_heldForSteam)) turnIntoFlush(nowMs);   // (FLUSH is what the pump was held for: steam is off by then, control.cpp)
 
   if (s_flushShot) {
     if (!s_aborted) runFlush(nowMs);
@@ -575,6 +592,8 @@ bool maintenanceAsk()        { return s_ask == Ask::kMaintenance && !s_askGo; }
 void continueInMaintenance() { carryOn(Ask::kMaintenance); }
 void cancelInMaintenance()   { cancel(Ask::kMaintenance); }
 void setWaterCheck(bool (*waterIsLow)()) { s_waterLow = waterIsLow; }
+void setSteamCheck(bool (*steamIsOn)())   { s_steamIsOn = steamIsOn; }
+bool heldForSteam()          { return s_brewOn && s_heldForSteam; }
 bool tankAsk()               { return s_ask == Ask::kTank && !s_askGo; }
 void continueAnyway()        { carryOn(Ask::kTank); }
 void cancelForTank()         { cancel(Ask::kTank); }

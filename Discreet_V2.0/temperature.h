@@ -4,7 +4,7 @@
 //  Reads the temperature every 250 ms, runs the PID, switches the heater (a solid
 //  state relay), and knows the brew and steam targets. Also raises:
 //    E3 no temperature reading, E6 over-temperature, E7 heater not heating
-//  and announces "steam ready".
+//  announces "steam ready", and goes back to brew by itself once steaming is over (steam_watch.h).
 //
 //  Two kinds of temperature are used:
 //    sensor  what the thermocouple reads. The heater works in these.
@@ -39,7 +39,8 @@ bool   lockedOut();                 // E6 or E7 has switched the heater off unti
 // the saved setting). Kept between 10 and 96 as displayed.
 void adjustBrewTarget(int deltaC);
 
-// The Brew and Steam buttons.
+// The Brew and Steam buttons. Steam mode also ends by itself: when the steam valve is shut again after
+// steaming, and when nobody steams for 10 minutes (steam_watch.h).
 void steam(bool on);
 
 // A profile was selected (or Classic): the brew target goes to its temperature

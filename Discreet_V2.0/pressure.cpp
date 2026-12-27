@@ -93,6 +93,12 @@ void update(bool readable, uint32_t nowMs) {
 
 double bar() { return s_bar; }
 
+double boilerBarNow() {
+  int sum = 0;
+  for (int i = 0; i < 4; i++) sum += analogRead(pins::kPressureSensor);
+  return round(sum / 4.0 * (config::kPressureFullScaleBar / config::kAdcMaxCount) * 100) / 100.0;
+}
+
 void setStuckCheck(bool on) {
   if (!on) stopWatching();
   s_stuckCheck = on;

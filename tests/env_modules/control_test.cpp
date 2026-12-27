@@ -34,6 +34,7 @@ int main() {
   CHECK(control::parseCommand("steamOn", &c) && c == Command::kSteamOn && !control::parseCommand("steam", &c), "standard command names");
   CHECK(control::parseCommand("continueShot", &c) && c == Command::kContinueShot && control::parseCommand("flushOn", &c) && c == Command::kFlushOn && control::parseCommand("flushOff", &c) && c == Command::kFlushOff, "continueShot, flushOn and flushOff");
   control::run(Command::kFlushOn); CHECK(shot::flushMode(), "flushOn turns flush mode on"); control::run(Command::kFlushOff); CHECK(!shot::flushMode(), "flushOff turns it off");
+  control::run(Command::kSteamOn); control::run(Command::kFlushOn); CHECK(shot::flushMode() && !temperature::steamMode(), "FLUSH while steaming: back to brew, and flush mode"); control::run(Command::kSteamOn); CHECK(!shot::flushMode() && temperature::steamMode(), "STEAM in flush mode: the other way round"); control::run(Command::kSteamOff);
   control::run(Command::kContinueShot); CHECK(!scale::waitingForContinue(), "continueShot with nothing waiting does nothing");
   CHECK(!control::parseParameter("nonsense", &p) && !control::parseParameter(nullptr, &p) && !control::parseCommand(nullptr, &c), "unknown names are refused");
   printf(failures ? "\n%d CHECK(S) FAILED\n" : "All control checks passed\n", failures); return failures ? 1 : 0;

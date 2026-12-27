@@ -14,10 +14,12 @@
 #include "flow_lab.h"
 #include "machine_status.h"
 #include "own_network.h"
+#include "pressure.h"
 #include "profile.h"
 #include "scale.h"
 #include "settings.h"
 #include "shot.h"
+#include "steam_watch.h"
 #include "tank.h"
 #include "temperature.h"
 #include "types.h"
@@ -41,6 +43,18 @@ const char* shotStateName(ShotState s) {
     case ShotState::kAborted:       return "aborted";
   }
   return "unknown";
+}
+
+const char* steamStateName(SteamState s) {
+  switch (s) {
+    case SteamState::kOff:      return "off";
+    case SteamState::kHeating:  return "heating";
+    case SteamState::kReady:    return "ready";
+    case SteamState::kSteaming: return "steaming";
+    case SteamState::kFinished: return "finished";
+    case SteamState::kTimedOut: return "timedOut";
+  }
+  return "off";
 }
 
 const char* scaleSourceName(ScaleSource s) {
@@ -375,7 +389,15 @@ String statusJson() {
   doc["temperatureC"]  = s.temperatureC;
   doc["targetTempC"]   = s.targetTempC;
   doc["heaterOn"]      = s.heaterOn;
-  doc["steaming"]      = s.steaming;
+  doc["steaming"]      = s.steaming;                    // steam mode is on
+  JsonObject steam = doc["steam"].to<JsonObject>();     // steaming (steam_watch.h, V2.4.2)
+  steam["state"]    = steamStateName(s.steamState);     // off, heating, ready, steaming, finished or timedOut (the last two: back in brew mode)
+  steam["pumpHeld"] = shot::heldForSteam();             // the brew switch is on, and the pump stays off
+  if (s.steamState != SteamState::kOff) {               // for the log of a test
+    steam["missing"]   = round(steam_watch::missingHeat() * 100) / 100.0;
+    steam["strength"]  = round(steam_watch::heaterStrength() * 100) / 100.0;
+    steam["boilerBar"] = pressure::boilerBarNow();
+  }
   doc["pressureBar"]   = s.pressureBar;
   doc["pumpPower"]     = s.pumpPower;
   doc["shotState"]     = shotStateName(s.shotState);

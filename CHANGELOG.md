@@ -14,6 +14,36 @@ need each other are named in both.
 
 ---
 
+## V2.4.2 (2026-12-27) - built, not on a machine yet
+
+**Steaming: the machine notices when you have finished, and goes back to brew by itself.** The touchscreen's part of it needs V1.5.2; older ones carry on
+as they were. V2.4.1 (below) is in here too: it was never on a machine. No web files changed.
+
+- **It knows when you are steaming** (Skorch's idea). There is no sensor on the steam valve, but the temperature gives it away: with the valve open it hardly
+  climbs, however hard the heater works, and once the valve is shut it shoots up. When it has been shut again the machine goes back to brew, beeps (2 short)
+  and says "Steaming finished: now flush the boiler". For a second jug: tap STEAM again. A short purge of the wand does not count, and with a very small
+  jug (under about 20 s) it may stay in steam mode, as before.
+- **How.** Going by the climb alone took the steam away in the middle of the jug in 5 to 20% of the pretend sessions: just after "steam ready" the heater
+  also works hard with the valve shut, because the water is still catching up with the metal the sensor sits in. So a small model of a boiler with its
+  valve shut runs beside the real one and gets the same heat (`steam_watch`). What the real one lacks went out as steam. The model was made from recordings
+  of Skorch's machine, and it learns how strong the heater is each time the boiler warms up for steam.
+- **Steam left on, and nobody steams for 10 minutes:** back to brew (1 short beep). It used to stay at steam heat until somebody switched it off.
+- **The brew switch while steam is on** used to pull a normal shot, at 135 C. Now the pump stays off (2 short beeps) until the switch has been off once, also
+  when steam mode ends in between. FLUSH does start it. A shot that is already running when STEAM is tapped runs on. PID only is as before.
+- **STEAM and FLUSH** are never on together: the last one tapped counts.
+- **"Steam ready"** now beeps every time STEAM is tapped, also when the boiler is still hot. Before, only once it had cooled by 20 C.
+- New: good news 7, 8 and 9, and "steam" in `/api/status`: the state, whether the pump is held, and three numbers for the log of a test (the heat that is
+  missing, the strength of the heater, and what the pressure sensor reads).
+- **Tested on the PC:** 33 of 33 suites, shot_vs_prototype 0 differences. New: `steaming` (three pretend boilers with a steam valve, and Skorch's own steaming of
+  22 December 2026) and a whole-firmware session from STEAM to the next shot. On his recording it notices him steaming, never takes the steam away, and would have
+  finished 9 s after he stopped. On thousands of pretend sessions with boilers like his: the steam taken away too early in at most 0.13% of them (one purge, then
+  the milk), and the end noticed about 12 s after the valve is shut, 17 s at the most in 9 out of 10. The whole of it was also played on the virtual machine with the real touchscreen
+  program.
+- **Weaker, on the same pretend sessions:** two purges with a pause between them, and then waiting (8% finish by mistake: tap STEAM again); opening the valve before
+  "steam ready" (the end is noticed in 75%); boilers very different from his (1 to 3% too early).
+- **Not tested:** the real machine. The climb after the valve is shut has never been recorded, because on 22 December he tapped BREW first. The first real session
+  will be logged, and the numbers (config.h, section 3b) go by it.
+
 ## V2.4.1 (2026-12-25) - built, not on a machine yet
 
 **A hand or a spoon on the scale no longer ends a shot early.** Works with touchscreen V1.5.0. No web files changed.

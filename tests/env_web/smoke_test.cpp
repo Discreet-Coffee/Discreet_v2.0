@@ -11,6 +11,7 @@
 #include "ble_scale.h"
 #include "load_cell.h"
 #include "pins.h"
+#include "pretend_boiler.h"
 #include "settings.h"
 #include "control.h"
 #include "web_api.h"
@@ -150,6 +151,20 @@ int main(int argc, char** argv) {
   { wipe(); put("/config.json", legacy); bootScenario(); setup(); runLoop(15000); size_t e0 = edges().size();
     runLoop(2500, NAN); CHECK(faults::isActive(FaultCode::kNoTemperature) && pinLevels()[pins::kHeaterSsr] == LOW, "no thermocouple reading: E3 and the heater is off");
     runLoop(8000, 93); CHECK(decode(e0) == "ll", "E3 beeps: two long"); CHECK(!faults::isActive(FaultCode::kNoTemperature), "E3 clears when the reading returns"); }
+  }
+
+  idx++; if (only == 0 || only == idx) {
+  printf("Steaming, from STEAM to the next shot (V2.4.2):\n");
+  { wipe(); put("/config.json", legacy); bootScenario(); setup(); PidFake::forced() = -1; PidFake::gain() = 75; PretendBoiler b; b.begin(PretendBoiler::set(1), 101);
+    bool brew = false; auto go = [&](double seconds) { for (uint32_t i = 0; i < seconds * 1000; i++) { fakeNow() += 1; const uint32_t now = fakeNow(); if (now % 250 == 0) ThermoFake::value() = b.step(pinLevels()[pins::kHeaterSsr] == HIGH);
+      pinInputs()[pins::kDimmerSync] = brew && now % 10 != 9 ? 0 : 1; analogValues()[pins::kPressureSensor] = brew ? 1000 : 700; if (now % 100 == 0) load_cell::step(now); loop(); } };
+    auto says = [](const char* what) { return web_api::statusJson().find(what) != String::npos; }; auto tap = [](const char* name) { control::Command c; CHECK(control::parseCommand(name, &c), name); control::run(c); };
+    go(20); CHECK(says("\"state\":\"off\""), "brewing"); size_t e0 = edges().size(); tap("steamOn"); go(5); CHECK(says("\"steaming\":true") && says("\"state\":\"heating\""), "STEAM: heating");
+    brew = true; go(6); CHECK(DimHistory::last() == 0 && says("\"pumpHeld\":true") && decode(e0) == "ss" && temperature::steamMode(), "the brew switch goes on: no pump, two short beeps, and it stays in steam mode"); brew = false; go(1); CHECK(says("\"pumpHeld\":false"), "and off: over");
+    for (int i = 0; i < 60 && !says("\"state\":\"ready\""); i++) go(1); go(20); CHECK(says("\"state\":\"ready\"") && decode(e0) == "ss s", "ready: one short beep"); b.valveOpen = true; go(40); CHECK(says("\"state\":\"steaming\"") && says("\"boilerBar\":"), "the steam valve open: steaming");
+    e0 = edges().size(); b.valveOpen = false; for (int i = 0; i < 40 && !says("\"state\":\"finished\""); i++) go(1); go(2); CHECK(says("\"state\":\"finished\"") && says("\"steaming\":false") && temperature::targetDisplayC() == 93 && decode(e0) == "ss", "shut: back to brew by itself, two short beeps");
+    tap("flushOn"); go(1); CHECK(says("\"flushMode\":true") && says("\"state\":\"off\""), "FLUSH: the message is gone, flush mode is on"); brew = true; go(3); CHECK(shot::flushing() && DimHistory::last() > 0, "and the brew switch flushes"); brew = false; go(1); tap("flushOff");
+    tap("steamOn"); go(60); b.valveOpen = true; go(40); b.valveOpen = false; for (int i = 0; i < 40 && !says("\"state\":\"finished\""); i++) go(1); CHECK(says("\"state\":\"finished\""), "a second jug"); brew = true; go(4); CHECK(says("\"state\":\"off\"") && shot::brewSwitchOn() && !shot::heldForSteam() && DimHistory::last() > 0, "no FLUSH or CLOSE, just the brew switch: a normal shot, and the message is gone"); brew = false; go(1); PidFake::forced() = 0; }
   }
 
   system(("rm -rf " + fakeState().root).c_str());
