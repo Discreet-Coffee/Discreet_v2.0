@@ -29,8 +29,12 @@
 //               carries on.
 //    - SEVERAL  the cut-off needs several readings in a row at or over target
 //    - MOVED    the cup being moved (the weight jumping more than coffee could) pauses
-//               the two checks above until it has settled for 0.5 s; a pause over
+//               the PLAUSIBLE check until it has settled for 0.5 s; a pause over
 //               1.5 s is judged as usual (Skorch, 2026-12-18)
+//    - RESTING  a hand or a spoon on the scale (more weight than coffee could have
+//               made) is not coffee, however still it is: the pause lasts until it has
+//               gone, 8 s at the most, then H3 (2026-12-25). In both kinds of pause the
+//               shot goes by the pace the coffee had: coffeeG()
 //
 //  All the numbers are in config.h (sections 7 and 8).
 // ============================================================================
@@ -64,7 +68,12 @@ bool waitingForContinue();
 // (predict::ready()), otherwise no weight stop. False if nothing was waiting.
 bool continueWithoutScale(uint32_t nowMs);
 
-// True when the weight (from the trusted scale) has reached the point to stop.
+// The coffee in the cup, as far as the shot is concerned: the scale's weight (or the
+// predicted one), or, while something else moves or rests on the scale, what the coffee's
+// pace makes of it. The displays show the scale itself, weightG() below.
+float coffeeG();
+
+// True when the coffee (from the trusted scale) has reached the point to stop.
 bool cutOffReached(uint32_t nowMs, double targetG, double offsetG);
 
 // ---- for the display (not tied to the shot) ----

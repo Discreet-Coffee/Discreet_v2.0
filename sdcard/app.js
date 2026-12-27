@@ -96,7 +96,7 @@ const discreet = (() => {
 
   // the label at the top right of the weight card
   function weightLabel(d) {
-    if (d.maintAsk || d.tank.ask) return { text: 'PUMP WAITING', colour: 'amber' };
+    if (d.maintAsk || (d.tank.ask && d.brewOn)) return { text: 'PUMP WAITING', colour: 'amber' };   // (the tank question stays when the switch goes off)
     if (!d.weightOn) return { text: 'WEIGHT OFF', colour: 'dim' };   // switched off on the weight tile
     if (d.scaleWaiting) return { text: 'SCALE PROBLEM', colour: 'red' };
     if (d.scaleHold) return { text: 'ZEROING SCALE...', colour: 'amber' };
@@ -552,28 +552,45 @@ const discreet = (() => {
 
   // ---- the water tank (Skorch, V2.4.0, 2026-12-23) ----
   // No sensor: the machine counts the water since the last TANK REFILLED. With little left a shot waits for an
-  // answer. "How much is really left" sets the count right and teaches it (only if no water was added).
-  let tankSentAt = 0;
+  // answer (V2.4.6): not empty yet, and when to ask again; it's empty, which teaches the count; or refilled already.
+  let tankSentAt = 0, tankWasAsking = false;
   function tankText() {
     return d.tank.on ? 'About ' + d.tank.leftL.toFixed(1) + ' of ' + d.tank.sizeL.toFixed(1) + ' litres left, by the machine\'s count.'
       : d.tank.sizeL > 0 ? 'Not watched in PID only.' : 'Not watched: the size is 0.';
   }
   function tankTick() {
-    if (d.tank.ask) ['sizeOv', 'refillOv'].forEach((id) => $(id).classList.add('hidden'));   // the question is never behind another card
-    $('tankOv').classList.toggle('hidden', !(online && d.tank.ask && Date.now() - tankSentAt > 1500));
+    if (d.tank.ask && !tankWasAsking) ['sizeOv', 'refillOv'].forEach((id) => $(id).classList.add('hidden'));   // a new question is never behind another card
+    tankWasAsking = d.tank.ask;
+    $('tankOv').classList.toggle('hidden', !(online && d.tank.ask && $('refillOv').classList.contains('hidden') && Date.now() - tankSentAt > 1500));
+    setText($('tankWhy'), "By the machine's count the water is low" + (d.brewOn ? ', so the pump is waiting.' : '.') + ' Please look in the tank.');
+    setText($('tankCancel'), d.brewOn ? 'CANCEL SHOT' : 'CLOSE');
     $('btnTank').classList.toggle('hidden', !d.tank.on);
     $('profRow').classList.toggle('one', !d.tank.on);
     setText($('refillNow'), tankText());
     setText($('sizeNow'), tankText());
     $('sizeTune').classList.toggle('hidden', !d.tank.on);
   }
-  async function tankSend(action, part, done) {
+  async function tankSend(action, more, done) {
     tankSentAt = Date.now();
     tankTick();
-    try { await api.tank(action, part); if (done) showToast(done); }
+    try { await api.tank(action, more); if (done) showToast(done); }
     catch (e) { showToast('Not done: ' + e.message); }
   }
-  function tankLeft(part) { tankSend('left', part, 'Thank you: the count is set right'); }
+  // the full-screen question: after TANK REFILLED or I'VE REFILLED IT, or what to do next after IT'S EMPTY
+  function refillOpen(empty) {
+    setText($('refillTitle'), empty ? 'FILL THE TANK' : 'TANK REFILLED?');
+    setText($('refillText'), empty ? 'Turn the brew switch off, and fill the tank to its MAX line. Then tell the machine, so that it counts from there.'
+      : 'Only confirm if you have just filled the tank to its MAX line. The machine counts the water from there' + (d.tank.ask && d.brewOn ? ', and the shot starts.' : '.'));
+    setText($('refillYes'), empty ? 'THE TANK IS FULL NOW' : 'YES, THE TANK IS FULL');
+    setText($('refillNo'), empty ? 'LATER' : 'CANCEL');
+    $('refillOv').classList.remove('hidden');
+    tankTick();
+  }
+  function tankEmpty() {
+    $('sizeOv').classList.add('hidden');
+    refillOpen(true);
+    tankSend('left', { part: 0 });
+  }
   function sizeStep(dir) { $('sizeL').value = clamp(Math.round(((parseFloat($('sizeL').value) || 0) + dir * 0.1) * 10) / 10, 0, 20).toFixed(1); }
   function sizeOpen() {
     if (!online || !d) { showToast('No answer from the machine'); return; }
@@ -1355,10 +1372,12 @@ const discreet = (() => {
     $('maintCancel').addEventListener('click', () => maintAnswer('maintenanceCancel', 'Shot cancelled. Turn the brew switch off'));
     $('maintGo').addEventListener('click', () => maintAnswer('maintenanceContinue'));
     // the water tank
-    $('tankGo').addEventListener('click', () => tankSend('continue'));
-    $('tankCancel').addEventListener('click', () => tankSend('cancel', undefined, 'Shot cancelled. Turn the brew switch off'));
-    document.querySelectorAll('[data-left]').forEach((b) => b.addEventListener('click', () => tankLeft(Number(b.dataset.left))));
-    $('btnTank').addEventListener('click', () => $('refillOv').classList.remove('hidden'));
+    document.querySelectorAll('[data-remind]').forEach((b) => b.addEventListener('click', () => tankSend('continue', { shots: Number(b.dataset.remind) })));
+    $('tankCancel').addEventListener('click', () => tankSend('cancel', undefined, d.brewOn ? 'Shot cancelled. Turn the brew switch off' : ''));
+    $('tankEmpty').addEventListener('click', tankEmpty);
+    $('sizeEmpty').addEventListener('click', tankEmpty);
+    $('tankFull').addEventListener('click', () => refillOpen(false));
+    $('btnTank').addEventListener('click', () => refillOpen(false));
     $('refillNo').addEventListener('click', () => $('refillOv').classList.add('hidden'));
     $('refillYes').addEventListener('click', () => { $('refillOv').classList.add('hidden'); tankSend('refilled', undefined, 'The tank is full: counting from here'); });
     $('sizeMinus').addEventListener('click', () => sizeStep(-1));

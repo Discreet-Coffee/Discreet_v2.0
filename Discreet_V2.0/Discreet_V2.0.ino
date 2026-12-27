@@ -9,6 +9,7 @@
 //    storage settings                            the SD card and the saved settings
 //    buzzer faults                               beeps and error codes
 //    temperature pressure pump valve             the machine
+//    steam_watch                                 steaming: is the steam valve open, and is it over
 //    load_cell ble_scale scale                   weighing
 //    shot profile control machine_status         the shot, pressure profiles and the commands
 //    predict                                     predicted weight with no scale (flow_lab: its calibration)
@@ -38,6 +39,7 @@
 #include "scale.h"
 #include "settings.h"
 #include "shot.h"
+#include "steam_watch.h"
 #include "storage.h"
 #include "tank.h"
 #include "temperature.h"
@@ -129,7 +131,8 @@ void setup() {
   // 4. The machine
   temperature::begin();
   shot::begin();                            // brew switch input, before the dimmer starts
-  shot::setWaterCheck(tank::low);           // little water left: a shot asks first (tank.h)
+  shot::setWaterCheck(tank::mustAsk);       // little water left: a shot asks first (tank.h)
+  shot::setSteamCheck(temperature::steamMode);   // steam on: the brew switch does not start the pump (shot.h)
   pump::begin();
   network::startName();
   scale::begin();
@@ -149,6 +152,8 @@ void loop() {
   temperature::update(now);
   valve::setFitted(settings::active().valveRelay);   // the 3-way valve relay setting (V2.4.0)
   shot::update(now);
+  steam_watch::brewSwitch(shot::brewSwitchOn());
+  if (shot::brewSwitchOn() && !shot::heldForSteam()) steam_watch::dismiss();   // a shot or a flush: "steaming finished" is over
   flow_lab::update(now);                    // the test shot log (flow_lab.h)
   opv_check::update(now);                   // E2 back on when no OPV check is running (opv_check.h)
   install_test::update(now);                // the new install test's heater part (install_test.h)

@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <cstring>
 #include <functional>
 #include <vector>
 #include "config.h"
@@ -78,8 +79,8 @@ int main() {
     CHECK(r.firstHead == HeadsUpCode::kScaleNotBelievable && r.trust == ScaleTrust::kIgnored && r.cutAtMs < 0, "faster than 8 g/s: H3, weight stop off, no cut"); }
   { Result r = run([](long ms) { return (ms >= 8000 && ms < 8200) ? 40.0f : 0.0f; }, 20000);   // a 2 sample spike once the lockout has passed
     CHECK(r.cutAtMs < 0 && r.heads == 0 && r.trust == ScaleTrust::kTrusted, "a 2 reading spike neither cuts the shot nor fails the scale"); }
-  { Result r = run([](long ms) { return ms >= 8000 ? 40.0f : 0.0f; }, 20000);                  // sustained, and believable by then
-    CHECK(r.cutAtMs >= 8500 && r.cutAtMs <= 8900, "3 readings in a row over target do cut the shot (a jump straight to 40 g: once it has been still for 0.5 s)"); }
+  { Result r = run([](long ms) { return ms < 2000 ? 0.0f : ms < 14000 ? fminf(34.0f, (ms - 2000) * 0.004f) : 36.0f; }, 20000);   // 34 g, and from 14 s 36 g
+    CHECK(r.cutAtMs >= 14250 && r.cutAtMs <= 14260 && r.heads == 0, "3 readings in a row over target do cut the shot, at the third"); }
   printf("The cup being moved (Skorch, 2026-12-18):\n");
   // coffee from 3 s at 2 g/s (18 g at 12 s, 36 g at 21 s); pushed into place at 12 s: jumps about between 40 and 48 g for 0.6 s
   { Result r = run([](long ms) { return ms < 3000 ? 0.0f : (ms >= 12000 && ms < 12600) ? ((ms / 100) % 2 ? 48.0f : 40.0f) : (ms - 3000) * 0.002f; }, 30000);
@@ -88,12 +89,36 @@ int main() {
   // the same coffee, then from 13 s the reading jumps between 2 and 6 g (far below the 20 g it had) for 4 s
   { Result r = run([](long ms) { return ms < 3000 ? 0.0f : (ms >= 13000 && ms < 17000) ? ((ms / 100) % 2 ? 6.0f : 2.0f) : (ms - 3000) * 0.002f; }, 20000, 90, 1);
     CHECK(r.firstHead == HeadsUpCode::kScaleNotBelievable, "jumping about for longer than 1.5 s is judged as usual: H3"); }
-  { Result r = run([](long ms) { return ms < 5000 ? 0.0f : (ms < 7000 ? 20.0f : 10.0f); }, 20000, 90, 1);
+  { Result r = run([](long ms) { return ms < 2000 ? 0.0f : (ms < 7000 ? (ms - 2000) * 0.004f : 10.0f); }, 20000, 90, 1);   // 20 g at 7 s, then 10 g
     CHECK(r.firstHead == HeadsUpCode::kScaleNotBelievable, "weight falling more than 5 g below its peak: H3"); }
-  { Result r = run([](long ms) { return ms < 5000 ? 0.0f : 30.0f; }, 20000, 30, 1);   // weight before the 5 s lockout ends
+  { Result r = run([](long ms) { return ms < 2000 ? 0.0f : fminf(30.0f, (ms - 2000) * 0.007f); }, 20000, 30, 1);   // 7 g/s: 29 g before the 5 s lockout ends
     CHECK(r.heads == 0 && r.cutAtMs >= r.pumpStartMs + (long)C::kLockoutMs - 20 && r.cutAtMs <= r.pumpStartMs + (long)C::kLockoutMs + 400, "no weight cut-off before the 5 second lockout, then it cuts"); }
   { Result r = run([](long) { return 0.0f; }, 20000, 36, 1, [](long ms) { if (ms == 6000) fakeLoadCellValid(false); });
     CHECK(r.firstHead == HeadsUpCode::kLoadCellNotResponding && r.trust == ScaleTrust::kIgnored && r.e10AtMs < 0, "load cell stops answering mid-shot: H4, weight stop off, the shot carries on"); }
+
+  printf("A hand or a spoon on the scale (2026-12-25):\n");
+  // coffee from 3 s at 2 g/s (35 g at 20.5 s). Something comes to rest on the scale and goes away again
+  { auto coffee = [](long ms) { return ms < 3000 ? 0.0f : (ms - 3000) * 0.002f; }; bool allRight = true, allQuiet = true;
+    for (float grams : {12.0f, 30.0f, 50.0f, 80.0f, 250.0f}) for (long len : {300, 700, 1500, 4000}) for (long at : {7000, 12000, 15500}) {
+      Result r = run([&](long ms) { return coffee(ms) + (ms >= at && ms < at + len ? grams : 0.0f); }, 30000);
+      if (r.cutAtMs < 20400 || r.cutAtMs > 21000) { allRight = false; printf("   %.0f g for %ld ms at %ld ms: stopped at %ld ms\n", grams, len, at, r.cutAtMs); }
+      if (r.heads || r.trust != ScaleTrust::kTrusted) allQuiet = false; }
+    CHECK(allRight, "12 to 250 g for up to 4 s, however still: the shot stops at 35 g of coffee as usual, not early"); CHECK(allQuiet, "and no H3: the weight stop stays on"); }
+  { Result r = run([](long ms) { return (ms < 3000 ? 0.0f : (ms - 3000) * 0.002f) + (ms >= 18000 && ms < 25000 ? 60.0f : 0.0f); }, 30000);
+    CHECK(r.cutAtMs >= 20400 && r.cutAtMs <= 21200, "a hand on the cup while the coffee gets to 35 g: it stops by the pace the coffee had"); }
+  { Result r = run([](long ms) { return (ms < 3000 ? 0.0f : (ms - 3000) * 0.002f) + (ms >= 10000 && ms < 13000 ? ((ms / 100) % 2 ? 58.0f : 45.0f) : 0.0f); }, 30000);
+    CHECK(r.cutAtMs >= 20400 && r.cutAtMs <= 21000 && r.heads == 0, "a hand that is not still, for 3 s: the same"); }
+  { Result r = run([](long ms) { return (ms < 3000 ? 0.0f : (ms - 3000) * 0.002f) + (ms >= 11000 ? 50.0f : 0.0f); }, 40000);
+    CHECK(r.cutAtMs < 0 && r.firstHead == HeadsUpCode::kScaleNotBelievable && r.heads == 1 && r.trust == ScaleTrust::kIgnored, "left on the scale for good: H3 and no weight stop, but never a shot stopped by a spoon"); }
+  { long h3At = -1; Result r = run([](long ms) { return (ms < 3000 ? 0.0f : (ms - 3000) * 0.002f) + (ms >= 11000 ? 50.0f : 0.0f); }, 40000, 36, 1, [&](long ms) { if (h3At < 0 && !fakeHeadsUps().empty()) h3At = ms; });
+    CHECK(h3At >= 11000 + (long)C::kRestMaxMs && h3At <= 11000 + (long)C::kRestMaxMs + 500 && strstr(scale::checkNote(), "not coffee"), "H3 after 8 s, not sooner, and /api/status says why"); }
+  // a shaky scale (3 g up or down from one reading to the next, all the way) is not something left on it
+  { Result r = run([](long ms) { return ms < 2000 ? 0.0f : (ms < 3000 ? 0.0f : (ms - 3000) * 0.002f) + ((ms / 100) % 3 == 0 ? 3.0f : (ms / 100) % 3 == 1 ? 0.0f : 1.0f); }, 30000);
+    CHECK(r.heads == 0 && r.trust == ScaleTrust::kTrusted && r.cutAtMs >= 19000 && r.cutAtMs <= 21500, "a shaky scale: no H3, and it still stops at about the weight"); }
+  { Result r = run([](long ms) { return ms < 5000 ? 0.0f : (ms - 5000) * 0.0095f; }, 20000);   // 9.5 g/s from 5 s: 35 g at 8.7 s
+    CHECK(r.heads == 0 && r.cutAtMs >= 8700 && r.cutAtMs <= 9000, "a gush with hardly any coffee in the way (9.5 g/s, less than the pump can do): not taken for a hand, and stopped at the weight"); }
+  { Result r = run([](long ms) { return ms < 3000 ? 0.0f : (ms - 3000) * 0.002f + (ms >= 12000 ? 3.0f : 0.0f); }, 30000);
+    CHECK(r.heads == 0 && r.cutAtMs >= 18900 && r.cutAtMs <= 19500, "a cup that reads 3 g more once it is in the middle: believed, 35 g is 35 g"); }
 
   printf("A load cell that answered once counts as fitted:\n");
   { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeLoadCellValid(false); fakeBle(false, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
@@ -105,12 +130,16 @@ int main() {
   { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(true, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; int bleTares0 = fakeBleTares(); scale::startShot(start);
     CHECK(scale::source() == ScaleSource::kBluetooth && scale::holding(), "Bluetooth chosen, pump held");
     long releasedAt = -1, cutAt = -1;
-    for (long ms = 0; ms < 15000; ms++) { fakeNow() = start + ms; fakeBle(true, ms < 9000 ? 0.0f : 40.0f); scale::update(fakeNow());
+    for (long ms = 0; ms < 15000; ms++) { fakeNow() = start + ms; fakeBle(true, ms < 3000 ? 0.0f : ms < 10000 ? fminf(34.0f, (ms - 3000) * 0.006f) : 36.0f); scale::update(fakeNow());   // 34 g, and from 10 s 36 g
       if (releasedAt < 0 && !scale::holding()) releasedAt = ms; if (cutAt < 0 && scale::cutOffReached(fakeNow(), 36, 1)) cutAt = ms; }
     CHECK(fakeBleTares() == bleTares0 + 1, "the Bluetooth scale is zeroed once, after the settle");
     CHECK(releasedAt >= 2000 && releasedAt <= 2400, "pump released about 2.2 s in (0.4 s settle, 0.7 s for the scale to zero, 1 s at zero)");
-    CHECK(cutAt >= 9500 && cutAt <= 9900 && fakeHeadsUps().empty(), "cut-off after 3 readings over target, not a single one (a jump straight to 40 g: once still for 0.5 s)");
+    CHECK(cutAt >= 10200 && cutAt <= 10300 && fakeHeadsUps().empty(), "cut-off after 3 readings over target, not a single one");
     scale::endShot(); }
+  // the link hangs: the scale repeats its last weight, then catches up in one go. 3 g/s from 3 s: 35 g at 14.7 s
+  { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(true, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start); long cutAt = -1; float shown = 0;
+    for (long ms = 0; ms < 20000 && cutAt < 0; ms++) { fakeNow() = start + ms; if (!(ms >= 9000 && ms < 11000)) shown = ms < 3000 ? 0.0f : (ms - 3000) * 0.003f; fakeBle(true, shown); scale::update(fakeNow()); if (scale::cutOffReached(fakeNow(), 36, 1)) cutAt = ms; }
+    CHECK(cutAt >= 14600 && cutAt <= 15000 && fakeHeadsUps().empty() && scale::trust() == ScaleTrust::kTrusted, "a link that hangs for 2 s and catches up by 6 g at once: that is coffee, no H3, and it stops at the weight"); scale::endShot(); }
   { fakeHeadsUps().clear(); fakeBle(true, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start); long e10 = -1;
     for (long ms = 0; ms < 8000; ms++) { fakeNow() = start + ms; fakeBle(true, ms < 1000 ? 0.0f : 3.0f); scale::update(fakeNow()); if (e10 < 0 && faults::isActive(FaultCode::kScaleProblem)) e10 = ms; }
     CHECK(e10 >= 4500 && e10 <= 4700 && scale::holding(), "3 g on the Bluetooth scale after zeroing: E10 after two tries (about 4.6 s), pump waits"); scale::endShot(); }

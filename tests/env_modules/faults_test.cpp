@@ -42,6 +42,9 @@ int main() {
   // heads-up and good news sound once
   buzzer::silence(); faults::headsUp(HeadsUpCode::kBluetoothScaleLost); CHECK(beeps(10000) == 2, "H1: two short");
   faults::goodNews(GoodNews::kSteamReady); CHECK(beeps(10000) == 1, "steam ready = 1 short beep");
+  faults::goodNews(GoodNews::kSteamFinished); CHECK(beeps(10000) == 2, "steaming finished, now flush: 2 short (it needs you)"); faults::goodNews(GoodNews::kSteamHoldsPump); CHECK(beeps(10000) == 2, "steam holds the pump: 2 short");
+  faults::goodNews(GoodNews::kSteamTimedOut); CHECK(beeps(10000) == 1, "steam switched off by itself: 1 short");
+  CHECK(std::string(faults::name(GoodNews::kSteamFinished)) == "Steaming finished: now flush the boiler" && std::string(faults::name(GoodNews::kSteamHoldsPump)).size() > 10 && std::string(faults::name(GoodNews::kSteamTimedOut)).size() > 10, "and they say what it is");
   faults::headsUp(HeadsUpCode::kNone); faults::goodNews(GoodNews::kNone); CHECK(beeps(5000) == 0, "none is silent");
   CHECK(std::string(faults::name(FaultCode::kNoWifi)) == "No Wi-Fi" && std::string(faults::name(HeadsUpCode::kSettingsReset)) == "Settings reset to defaults", "names");
   CHECK(std::string(faults::name(GoodNews::kWifiConnected)) == "Wi-Fi connected" && std::string(faults::name(GoodNews::kSteamReady)) == "Steam ready", "good news names");

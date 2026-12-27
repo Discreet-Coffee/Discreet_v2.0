@@ -1,6 +1,6 @@
 # Discreet ☕
 
-> **Latest release: V2.4.0 (24 Dec 2026),** for touchscreen [V1.5.0](https://github.com/Discreet-Coffee/Screen_Discreet/releases/tag/v1.5.0). It is safer than V2.2.1, so please update. What has not been tried on a real machine yet is listed in the [release notes](https://github.com/Discreet-Coffee/Discreet_v2.0/releases/latest). Report anything odd on the [Discord](https://discreetcoffee.co.uk/discord).
+> **Latest release: V2.4.6 (27 Dec 2026),** for touchscreen [V1.5.4](https://github.com/Discreet-Coffee/Screen_Discreet/releases/tag/v1.5.4). Steaming ends by itself now, and the water tank question is easier to answer ([release notes](https://github.com/Discreet-Coffee/Discreet_v2.0/releases/latest)). Still on V2.2.1? Please update: it is safer. Report anything odd on the [Discord](https://discreetcoffee.co.uk/discord).
 
 A free ESP32 espresso machine controller: PID temperature control, pressure
 profiling, pre-infusion and bloom, a weight stop with a Bluetooth scale or a load cell,
@@ -18,6 +18,9 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
 ## Features
 
 - **PID temperature control** with a solid state relay, brew and steam targets
+- **Steaming that ends by itself**: the machine notices when the steam valve is shut again, beeps, and goes
+  back to brew. Steam left on with nobody steaming goes off after 10 minutes, and the brew switch does not
+  start the pump while steam is on
 - **Pressure profiling**: closed-loop pump control through a dimmer
 - **Pre-infusion** (time and pressure) **and bloom** (a pause with the pump off)
 - **Pressure profiles**: JSON files in `profiles/` on the SD card, up to 20 steps, each
@@ -31,7 +34,7 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
   pump. Off until you switch it on, and it learns your machine from your first 5 shots
   ([how it works](https://discreetcoffee.co.uk/predicted-weight))
 - **Water tank**: the machine counts the water it uses and asks you to check the tank before a
-  shot when little is left. Tell it once what is really left and it learns your machine. Set
+  shot when little is left. Not empty yet? It reminds you later. Tell it when it is, and it learns your machine. Set
   your tank's size under Settings, Advanced (0 = plumbed in)
 - **Tests for a new build**: the new install test checks the pressure one bar at a time, then the valve
   and the heater, and the OPV check compares the pressure sensor with your OPV. A new machine starts

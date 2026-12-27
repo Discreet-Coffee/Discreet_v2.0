@@ -11,6 +11,7 @@
 #include "scale.h"
 #include "settings.h"
 #include "shot.h"
+#include "steam_watch.h"
 #include "temperature.h"
 #include "valve.h"
 
@@ -21,6 +22,7 @@ void collect(MachineStatus& s) {
   s.targetTempC   = static_cast<float>(temperature::targetDisplayC());
   s.heaterOn      = temperature::heaterOn();
   s.steaming      = temperature::steamMode();
+  s.steamState    = steam_watch::state();
 
   s.pressureBar   = static_cast<float>(pressure::bar());
   s.pumpPower     = pump::appliedPower();   // the real drive, not the stored figure (2026-12-03)

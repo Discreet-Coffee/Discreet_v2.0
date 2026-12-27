@@ -14,10 +14,12 @@
 #include "flow_lab.h"
 #include "machine_status.h"
 #include "own_network.h"
+#include "pressure.h"
 #include "profile.h"
 #include "scale.h"
 #include "settings.h"
 #include "shot.h"
+#include "steam_watch.h"
 #include "tank.h"
 #include "temperature.h"
 #include "types.h"
@@ -41,6 +43,18 @@ const char* shotStateName(ShotState s) {
     case ShotState::kAborted:       return "aborted";
   }
   return "unknown";
+}
+
+const char* steamStateName(SteamState s) {
+  switch (s) {
+    case SteamState::kOff:      return "off";
+    case SteamState::kHeating:  return "heating";
+    case SteamState::kReady:    return "ready";
+    case SteamState::kSteaming: return "steaming";
+    case SteamState::kFinished: return "finished";
+    case SteamState::kTimedOut: return "timedOut";
+  }
+  return "off";
 }
 
 const char* scaleSourceName(ScaleSource s) {
@@ -261,16 +275,22 @@ void handlePredict(WebServer& server) {
 }
 
 // POST /api/tank: the water tank (tank.h, Skorch 2026-12-23).
-//   {"action":"refilled"}               just filled to the MAX line
-//   {"action":"left","part":0.33}       this part of the tank is really left, and no water was added since the last
-//                                       refill: sets the level and teaches the count. A shot waiting to be told starts
-//   {"action":"continue"} or "cancel"   the answers to the question before a shot (/api/status tank.ask)
+// The answers to the question before a shot (/api/status tank.ask), which can also be given at any other time:
+//   {"action":"continue","shots":3}     not empty yet: the shot goes ahead, and the third one after it asks again (1 = the
+//                                       next one, also without "shots")
+//   {"action":"left","part":0}          it's empty, and no water was added since the last refill: teaches the count, and the
+//                                       shot is off. (Any other part, 0.33: from touchscreens before V1.5.4. A shot waiting to be told starts)
+//   {"action":"refilled"}               just filled to the MAX line. A shot that is waiting starts
+//   {"action":"cancel"}                 the shot is off
 void handleTank(WebServer& server) {
   JsonDocument doc;
   if (!readBody(server, doc)) return;
   const char* action = doc["action"] | "";
   bool saved = true;
   if (strcmp(action, "continue") == 0) {
+    const int shots = doc["shots"] | 1;
+    if (shots < 1 || shots > config::kTankRemindMax) { sendError(server, 400, "shots must be 1 to 20"); return; }
+    tank::putOff(shots);
     shot::continueAnyway();
   } else if (strcmp(action, "cancel") == 0) {
     shot::cancelForTank();
@@ -279,11 +299,13 @@ void handleTank(WebServer& server) {
     return;
   } else if (strcmp(action, "refilled") == 0) {
     saved = tank::refilled();
+    shot::continueAnyway();
   } else if (strcmp(action, "left") == 0) {
     const float part = doc["part"] | -1.0f;
     if (!(part >= 0.0f && part < 1.0f)) { sendError(server, 400, "part must be 0 or more, and under 1"); return; }
     saved = tank::tellLeft(part);
-    if (!tank::low()) shot::continueAnyway();
+    if (part <= 0.0f) shot::cancelForTank();
+    else if (!tank::low()) shot::continueAnyway();
   } else {
     sendError(server, 400, "Unknown action");
     return;
@@ -375,7 +397,11 @@ String statusJson() {
   doc["temperatureC"]  = s.temperatureC;
   doc["targetTempC"]   = s.targetTempC;
   doc["heaterOn"]      = s.heaterOn;
-  doc["steaming"]      = s.steaming;
+  doc["steaming"]      = s.steaming;                    // steam mode is on
+  JsonObject steam = doc["steam"].to<JsonObject>();     // steaming (steam_watch.h, V2.4.2)
+  steam["state"]    = steamStateName(s.steamState);     // off, heating, ready, steaming, finished or timedOut (the last two: back in brew mode)
+  steam["pumpHeld"] = shot::heldForSteam();             // the brew switch is on, and the pump stays off
+  if (!s.settings.pidOnly) steam["boilerBar"] = pressure::boilerBarNow();   // the pressure in the boiler, steam or not: the steaming screen's graph (V2.4.4)
   doc["pressureBar"]   = s.pressureBar;
   doc["pumpPower"]     = s.pumpPower;
   doc["shotState"]     = shotStateName(s.shotState);
@@ -393,7 +419,8 @@ String statusJson() {
   water["on"]    = tank::watched();                     // false: no size set, or PID only
   water["leftL"] = roundf(tank::leftG() / 10.0f) / 100.0f;
   water["low"]   = tank::low();
-  water["ask"]   = shot::tankAsk();                     // a shot waits for an answer (POST /api/tank)
+  water["ask"]   = shot::tankAsk();                     // the question is open (POST /api/tank); a shot waits for it if the brew switch is on
+  water["remindIn"] = tank::remindIn();                 // put off: this many shots go ahead before it asks again (V2.4.6)
   doc["weightG"]       = s.weightG;
   doc["weightOn"]      = s.settings.weightOn;        // the weight tile's switch (2026-12-11)
   doc["predictedG"]    = s.predictedG;               // predicted weight (predict.h), whatever the source

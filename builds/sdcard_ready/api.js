@@ -30,7 +30,7 @@ const api = (() => {
     getConfig: () => request('GET', '/api/config'),
     saveConfig: (config) => request('POST', '/api/config', config),
     limits: () => request('GET', '/api/limits'),
-    tank: (action, part) => request('POST', '/api/tank', part === undefined ? { action } : { action, part }),   // the water tank (V2.4.0)
+    tank: (action, more) => request('POST', '/api/tank', Object.assign({ action }, more)),   // the water tank (V2.4.0)
     predictCup: (cupG) => request('POST', '/api/predict', { cupG }),
     predictSkip: () => request('POST', '/api/predict', { skip: true }),
     wifi: (ssid, password) => request('POST', '/api/wifi', { ssid, password }),            // your Wi-Fi, tried at once (follow it in /api/status "wifi")

@@ -5,6 +5,8 @@
 //  addresses were removed on 2026-12-02). Changes are POST requests with a JSON body.
 //
 //    GET  /api/status        everything the screen shows (also "firmware", the version from config.h, "built", and "memory", the free heap and spare stack)
+//                            "steam" (V2.4.2): state off, heating, ready, steaming, finished or timedOut (steam_watch.h); pumpHeld: the
+//                            brew switch is on, but the pump stays off while steam is on; boilerBar (V2.4.4: always, but not in PID only): the pressure in the boiler now
 //    POST /api/adjust        {"parameter":"preinfusionS","delta":1}
 //    POST /api/command       {"command":"tare"}   (steamOn, steamOff, tare, continueShot, flushOn, flushOff,
 //                                                 wifiUseHome, wifiStayOwn,
@@ -15,9 +17,9 @@
 //    POST /api/config        save settings (any or all of them)
 //    POST /api/predict       {"cupG":41.0} or {"skip":true}  after a learning shot: what was in the cup
 //                            (/api/status predictAsk.pending; skip also closes a scale report). The numbers are refitted
-//    POST /api/tank          {"action":"refilled"}, {"action":"left","part":0.33}, {"action":"continue"} or
-//                            {"action":"cancel"}: the water tank (tank.h). /api/status has "tank":
-//                            {"on":true,"leftL":1.24,"low":false,"ask":false}
+//    POST /api/tank          {"action":"continue","shots":3} (not empty yet), {"action":"left","part":0} (it's empty),
+//                            {"action":"refilled"} or {"action":"cancel"}: the water tank (tank.h). /api/status has "tank":
+//                            {"on":true,"leftL":1.24,"low":false,"ask":false,"remindIn":0}
 //    POST /api/calibrate     {"knownWeightG":100}  start load cell calibration
 //    GET  /api/calibration   how that is going
 //    GET  /api/limits        the default, minimum and maximum of every setting (from settings_table.h)

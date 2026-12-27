@@ -76,12 +76,16 @@ double s_tuneAskTargetG = 0;
 enum class Ask : uint8_t { kNone, kMaintenance, kTank };
 Ask  s_ask = Ask::kNone;
 bool s_askGo = false;                    // the answer was to carry on (done in update(), with its clock)
-bool (*s_waterLow)() = nullptr;          // tank::low (setWaterCheck)
+bool (*s_mustAskTank)() = nullptr;       // tank::mustAsk (setWaterCheck)
+bool     s_tankOpen = false;             // the brew switch went off before that question was answered: it stays on the screens
 bool     s_tankOff = false;              // the brew switch went off while it was asking about the tank...
 uint32_t s_tankOffMs = 0;                // ...at this time: on again soon after means carry on
 bool     s_pidOnlyPump = false;          // PID only: the pump is at full power, and the brew switch alone works it
 
 uint32_t s_testMaxMs = 0;                // its time limit (E8), fixed when it starts
+
+bool (*s_steamIsOn)() = nullptr;         // temperature::steamMode (setSteamCheck)
+bool s_heldForSteam = false;             // this brew-switch-on came while steam was on: no pump until the switch has been off
 
 bool switchIsOn() { return digitalRead(pins::kDimmerSync) == LOW; }
 
@@ -142,7 +146,7 @@ void ask(Ask what) {
 bool mustAskAboutTank(uint32_t nowMs) {
   const bool carryOn = s_tankOff && nowMs - s_tankOffMs < config::kTankAgainMs;
   s_tankOff = false;
-  return !carryOn && s_waterLow != nullptr && s_waterLow();
+  return !carryOn && s_mustAskTank != nullptr && s_mustAskTank();
 }
 
 // The brew switch going off: it must read off for a run of passes AND a minimum time.
@@ -180,6 +184,9 @@ void startFlush() {
 // FLUSH was tapped, but the brew switch got here first (V2.3.15): the shot that has just started becomes the flush.
 void turnIntoFlush(uint32_t nowMs) {
   s_ask = Ask::kNone;
+  if (s_heldForSteam) valve::close();              // (normal again: the group valve opens for the flush)
+  s_heldForSteam = false;
+  s_aborted = false;
   s_profileTargetBar = 0;
   s_noPressureSinceMs = 0;
   s_clockStartMs = nowMs;
@@ -214,7 +221,19 @@ void startShot(uint32_t nowMs) {
   s_stepPumpStarted = false;
 
   s_ask = Ask::kNone;
+  s_tankOpen = false;
   s_tuneAsk = false;                              // a new shot: the last one is not asked about any more
+  s_flushShot = false;
+  s_testShot = false;
+  s_heldForSteam = s_steamIsOn != nullptr && s_steamIsOn();
+  if (s_heldForSteam) {                           // the water is at steam heat (shot.h): nothing until the switch goes off
+    s_useProfile = false;
+    s_aborted = true;
+    stopPumpAndEnd(ShotState::kAborted);
+    valve::release();                             // the group valve stays shut too, where the relay is fitted: no steam out of the group
+    faults::goodNews(GoodNews::kSteamHoldsPump);
+    return;
+  }
   s_flushShot = s_flushMode;
   if (s_flushShot) {
     startFlush();
@@ -279,6 +298,7 @@ void endShot() {
   s_stepPumpStarted = false;
   s_flushShot = false;
   s_ask = Ask::kNone;
+  s_heldForSteam = false;
 }
 
 // A flush: just the pump, until the brew switch goes off or flush mode is stopped.
@@ -391,7 +411,7 @@ double stepEndBar(const profile::Step& s, double fromBar, uint32_t inStepMs, dou
 bool stepOver(const profile::Step& s, uint32_t inStepMs, double pressureBar) {
   if (inStepMs >= static_cast<uint32_t>(s.seconds) * 1000u) return true;
   if (s.untilPressureBar > 0 && pressureBar >= s.untilPressureBar) return true;
-  if (s.untilWeightG > 0 && scale::trust() == ScaleTrust::kTrusted && scale::shotWeightG() >= s.untilWeightG) return true;
+  if (s.untilWeightG > 0 && scale::trust() == ScaleTrust::kTrusted && scale::coffeeG() >= s.untilWeightG) return true;
   return false;
 }
 
@@ -477,7 +497,8 @@ void update(uint32_t nowMs) {
   const bool flushAsked = s_flushAsked;
   s_flushAsked = false;
   if (!s_brewOn) return;
-  if (flushAsked && !s_flushShot && !s_testShot && !s_aborted && !s_weightReached && nowMs - s_switchOnMs < config::kFlushLateMs) turnIntoFlush(nowMs);
+  const bool justStarted = !s_flushShot && !s_testShot && !s_aborted && !s_weightReached && nowMs - s_switchOnMs < config::kFlushLateMs;
+  if (flushAsked && (justStarted || s_heldForSteam)) turnIntoFlush(nowMs);   // (FLUSH is what the pump was held for: steam is off by then, control.cpp)
 
   if (s_flushShot) {
     if (!s_aborted) runFlush(nowMs);
@@ -546,6 +567,7 @@ void update(uint32_t nowMs) {
   if (switchWentOff(nowMs)) {
     s_tankOff = s_ask == Ask::kTank;
     s_tankOffMs = nowMs;
+    s_tankOpen = tankAsk();
     endShot();
   }
 }
@@ -574,10 +596,19 @@ static void cancel(Ask what) {
 bool maintenanceAsk()        { return s_ask == Ask::kMaintenance && !s_askGo; }
 void continueInMaintenance() { carryOn(Ask::kMaintenance); }
 void cancelInMaintenance()   { cancel(Ask::kMaintenance); }
-void setWaterCheck(bool (*waterIsLow)()) { s_waterLow = waterIsLow; }
-bool tankAsk()               { return s_ask == Ask::kTank && !s_askGo; }
-void continueAnyway()        { carryOn(Ask::kTank); }
-void cancelForTank()         { cancel(Ask::kTank); }
+void setWaterCheck(bool (*mustAsk)())     { s_mustAskTank = mustAsk; }
+void setSteamCheck(bool (*steamIsOn)())   { s_steamIsOn = steamIsOn; }
+bool heldForSteam()          { return s_brewOn && s_heldForSteam; }
+bool tankAsk()               { return s_tankOpen || (s_ask == Ask::kTank && !s_askGo); }
+void continueAnyway() {
+  carryOn(Ask::kTank);
+  s_tankOpen = false;
+}
+void cancelForTank() {
+  cancel(Ask::kTank);
+  s_tankOpen = false;
+  s_tankOff = false;                              // (the brew switch on again soon after this is not "carry on")
+}
 
 void addTestRunner(const TestRunner* runner) {
   if (runner && s_testRunnerCount < kMaxTestRunners) s_testRunners[s_testRunnerCount++] = runner;

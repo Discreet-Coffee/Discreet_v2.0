@@ -81,12 +81,22 @@ void continueInMaintenance();
 void cancelInMaintenance();
 
 // The water tank (tank.h, Skorch 2026-12-23): when little may be left, the pump waits the same way and the
-// screens ask the user to check the tank. Turning the brew switch off and on again within 10 s also carries
-// on, so a machine with no touchscreen is never stuck. Flush mode and the tests do not ask.
-void setWaterCheck(bool (*waterIsLow)());
-bool tankAsk();
+// screens ask the user to look in the tank. The question stays open when the brew switch goes off (Skorch, V2.4.6:
+// it went away before he could answer), until it is answered or the switch goes on again. Turning the switch
+// off and on again within 10 s also carries on, so a machine with no touchscreen is never stuck. Flush mode and
+// the tests do not ask.
+void setWaterCheck(bool (*mustAsk)());
+bool tankAsk();               // the question is open; a shot waits for it only while brewSwitchOn()
 void continueAnyway();
 void cancelForTank();
+
+// Steam mode (Skorch, 2026-12-27): the water is far too hot for coffee, so the brew switch going on while
+// steam is on does not start the pump: two short beeps, and nothing more until the switch has been off,
+// also when steam mode ends in between. The valve relay, if it is fitted, keeps the group valve shut as well, or
+// the switch would let the steam out through the group. FLUSH does start the pump. A shot that is already running when STEAM is
+// tapped runs on. Not in PID only: there the switch works the pump by itself.
+void setSteamCheck(bool (*steamIsOn)());
+bool heldForSteam();
 
 // The cup question (learning, Skorch 2026-12-21): once the brew switch goes off after a logged
 // shot (LOG SHOTS on) with no scale to weigh it (at least 5 s of pumping, no error), the screen and the web

@@ -2,15 +2,17 @@
 
 *Machine firmware and web pages, rewritten from the prototype into separate modules. Read this before you flash anything.*
 
-## Where things stand (24 Dec 2026)
+## Where things stand (27 Dec 2026)
 
-- **Released on 24 December 2026: machine V2.4.0 and screen V1.5.0**, the first since V2.2.1 and V1.3.3. What it holds is in CHANGELOG.md, and what has
-  not been tried on a real machine is in the release notes and TESTING.md.
+- **Released on 27 December 2026: machine V2.4.6 and screen V1.5.4** (before that V2.4.0 and V1.5.0, on 24 December). What it holds is in CHANGELOG.md, and what has
+  not been tried on a real machine is in TESTING.md.
 - **On Skorch's machine and screen since 24 December:** the released builds. V2.4.0 went on by USB after a full wipe on 23 December. The
-  new install test has passed every time, with the relay on, two shots were pulled, and a shot stopped by itself on the weight (TESTING.md).
+  new install test has passed every time, with the relay on, and shots stop by themselves on the weight: two with coffee on 25 December (TESTING.md).
+- **On his machine and screen now: V2.4.6 and V1.5.4** (27 December, the released files): the machine notices when steaming is over and goes back to brew by itself. Full power all the time in steam mode, and
+  only the pressure says when the steam valve is opened and shut. V2.4.1 is in it (25 December: a hand or a spoon on the scale mid-shot no longer ends the shot early).
 - **After it:** small releases as V2.4.x and V1.5.x. What to do next is in TODO.md: predicted weight stopping real shots, the ideas
   from the Wi-Fi trouble (item 43), and the rest of the review of 22 December, one point at a time (item 41).
-- **Tests:** 31 suites, run in WSL on Skorch's PC and on GitHub on every push to `main` or `dev`.
+- **Tests:** 33 suites, run in WSL on Skorch's PC and on GitHub on every push to `main` or `dev`.
 - **Every flashed version:** a CHANGELOG.md entry, a "V2.x.y: ..." commit and a tag (CLAUDE.md).
 
 ## The project documents
@@ -35,7 +37,7 @@ Their open ideas are TODO item 44; to read one: `git show aa83d4c:docs/REVIEW_RE
 
 | Folder or file | What it is |
 | --- | --- |
-| `Discreet_V2.0/` | The firmware: `Discreet_V2.0.ino` + 58 `.h` and `.cpp` files, one sketch folder (the folder and the `.ino` must share a name) |
+| `Discreet_V2.0/` | The firmware: `Discreet_V2.0.ino` + 62 `.h` and `.cpp` files, one sketch folder (the folder and the `.ino` must share a name) |
 | `sdcard/` | The web pages and styles to copy to the SD card |
 | `tests/` | The test harness, `run_all.sh` (needs g++, node and ArduinoJson 7.4.3, the firmware's own version, since 2026-12-16) and `test_results.txt` (the last full run) |
 | `builds/` | The ready-to-flash `.bin` files and `sdcard_ready/` (the card contents, with a `config.json` holding placeholder Wi-Fi details, and `profiles/` with three starter profiles) |
@@ -49,6 +51,7 @@ Their open ideas are TODO item 44; to read one: `git show aa83d4c:docs/REVIEW_RE
 | Storage | `storage`, `settings` | The SD card, safe saving, recovery, and the saved settings |
 | Alerts | `buzzer`, `faults` | The three beeps and the error list |
 | The machine | `temperature`, `pressure`, `pump`, `valve` | Heater and PID, pressure sensor, pump dimmer, release valve relay |
+| Steaming | `steam_watch` | Is the steam valve open, and has it been shut again? Worked out from the boiler pressure (V2.4.4). `temperature` then goes back to brew; `shot` keeps the pump off while steam is on (`shot::setSteamCheck`) |
 | Weighing | `load_cell`, `ble_scale`, `scale` | The two scales, and the rules for trusting them |
 | Predicted weight | `predict`; `flow_lab` | The weight in the cup worked out from the pump (2026-12-11). Its calibration: the pump test, learning (every shot logged, the numbers refitted after each cup weight) and `/predict.json` |
 | Water tank | `tank` | How much water is left, counted from what the pump moves since the last TANK REFILLED (2026-12-23). Kept in `/tank.json`. Low: a shot asks first (`shot::setWaterCheck`) |
@@ -85,7 +88,7 @@ Since 2026-12-23 a beep only says how serious it is: 2 long = an error, 2 short 
 
 Since 2026-12-03 every error beeps once when raised (no 10 s repeats).
 
-**Heads-ups** (2 short): H1 Bluetooth scale lost, H2 scale failed the zero check (not used since 2026-12-03, replaced by E10), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (since V2.1.2: the machine carries on; send the developer a screenshot of the Defaults page footer), H8 running its own Wi-Fi (since V2.2.0: it could not join your Wi-Fi, or lost it, so it started "Discreet Coffee"; everything still works), H9 brew switch was on at start-up (since V2.3.17: the pump waits until it has been turned off once). **Good news** (1 short; 2 when the pump waits: 5 Maintenance, 6 low water): 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready (numbers changed by Skorch 2026-12-02).
+**Heads-ups** (2 short): H1 Bluetooth scale lost, H2 scale failed the zero check (not used since 2026-12-03, replaced by E10), H3 scale reading not believable, H4 load cell not responding, H5 settings backup used, H6 settings reset to defaults, H7 memory low (since V2.1.2: the machine carries on; send the developer a screenshot of the Defaults page footer), H8 running its own Wi-Fi (since V2.2.0: it could not join your Wi-Fi, or lost it, so it started "Discreet Coffee"; everything still works), H9 brew switch was on at start-up (since V2.3.17: the pump waits until it has been turned off once). **Good news** (1 short; 2 when it needs you: 5 Maintenance and 6 low water, where the pump waits, 7 steaming finished, now flush, and 8 the brew switch went on while steam is on): 1 SD found, 2 Wi-Fi connected, 3 Bluetooth scale connected, 4 steam ready (numbers changed by Skorch 2026-12-02), 9 steam switched off, nobody steamed for 10 minutes (7 to 9 since V2.4.2).
 
 ## Interfaces
 

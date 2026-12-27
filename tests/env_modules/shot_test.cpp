@@ -15,7 +15,7 @@
 namespace settings { Settings& fakeActive(); LiveSettings& fakeLive(); }
 void fakeLoadCellSample(float); void fakeLoadCellValid(bool); void fakeLoadCellReset(); void fakeBle(bool, float);
 void fakeProfile(const profile::Profile* p);
-std::vector<HeadsUpCode>& fakeHeadsUps();
+std::vector<HeadsUpCode>& fakeHeadsUps(); std::vector<GoodNews>& fakeGoodNews();
 static int failures = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s  (line %d)\n", msg, __LINE__); failures++; } } while (0)
 namespace C = config;
@@ -42,6 +42,16 @@ int main() {
     g_switchOn = false; run(200); shot::begin(); fakeHeadsUps().clear(); run(150); g_switchOn = true; run(50); CHECK(shot::brewSwitchOn() && h9() == 0, "started with it off: ready 0.15 s later, nothing said"); g_switchOn = false; run(200);
     shot::begin(); pump::stop(); settings::fakeActive().pidOnly = true; g_switchOn = true; run(3000); CHECK(h9() == 1 && !shot::brewSwitchOn() && DimHistory::last() == 0, "PID only: H9 too, and no pump until the switch has been off once"); g_switchOn = false; run(200); CHECK(DimHistory::last() == 255, "then it is ready at full power");
     settings::fakeActive().pidOnly = false; run(50); fakeLoadCellValid(true); }
+
+  printf("Brew switch on while steam is on (V2.4.2):\n");
+  { static bool steamOn; steamOn = true; shot::setSteamCheck([]() { return steamOn; }); freshShot(); fakeGoodNews().clear(); g_switchOn = true; run(5000);
+    CHECK(shot::brewSwitchOn() && shot::heldForSteam() && DimHistory::last() == 0 && pump::power() == 0 && !shot::pressureReadable() && shot::shotSeconds() == 0, "the pump stays off"); CHECK(valve::isReleased(), "and the relay keeps the group valve shut: no steam out of the group");
+    CHECK(fakeGoodNews().size() == 1 && fakeGoodNews()[0] == GoodNews::kSteamHoldsPump && beepFor(fakeGoodNews()[0]) == Beep::kLook && !faults::isActive(FaultCode::kNoPressure), "said once, two short beeps, and no error");
+    steamOn = false; run(5000); CHECK(shot::heldForSteam() && DimHistory::last() == 0, "steam switched off with the brew switch still on: the pump does not start by itself");
+    g_switchOn = false; run(200); CHECK(!shot::heldForSteam() && !shot::brewSwitchOn() && shot::state() == ShotState::kIdle && !shot::tuneAskPending(), "switch off: over"); CHECK(!valve::isReleased(), "the relay is back to normal");
+    setPressure(1.0); g_switchOn = true; run(2500); CHECK(!shot::heldForSteam() && shot::state() == ShotState::kPreinfusion && DimHistory::last() > 0, "and on again: a normal shot"); steamOn = true; run(1000); CHECK(!shot::heldForSteam() && shot::state() != ShotState::kAborted && shot::shotSeconds() >= 1, "STEAM tapped during a shot: the shot runs on"); g_switchOn = false; run(200);
+    freshShot(); g_switchOn = true; run(20000); CHECK(shot::heldForSteam(), "held for 20 s"); steamOn = false; shot::setFlushMode(true); run(50); CHECK(shot::flushing() && !shot::heldForSteam() && !valve::isReleased() && DimHistory::last() > 0, "FLUSH (which switches steam off, control.cpp): the pump runs, the switch is on already"); g_switchOn = false; run(200); shot::setFlushMode(false);
+    freshShot(); steamOn = true; settings::fakeActive().pidOnly = true; run(100); g_switchOn = true; run(1000); CHECK(DimHistory::last() == 255 && !shot::heldForSteam(), "PID only: the switch works the pump by itself, as on a standard machine"); g_switchOn = false; run(200); settings::fakeActive().pidOnly = false; run(50); shot::setSteamCheck(nullptr); }
 
   printf("Load cell shot: hold, then pump, with the shot clock restarting:\n");
   { freshShot(); g_switchOn = true; run(50);
@@ -215,6 +225,12 @@ int main() {
     for (long ms = 0; ms < 17000; ms++) { g_weight = ms < 9000 ? 0.0f : (ms - 9000) * 0.002f; pass(); if (ms == 12000) stepAt12 = shot::profileStep(); if (ms == 16000) stepAt16 = shot::profileStep(); }
     CHECK(stepAt12 == 1 && stepAt16 == 2, "the step ends once the cup holds 10 g (load cell)");
     g_switchOn = false; run(200); }
+  // the same step with a knock at 10 s (one reading of 40 g) and a hand of 50 g from 11 to 12.5 s: the coffee gets to 10 g at 14 s
+  { freshShot(); start({pressureStep(9, 60, false, 0, 10), pressureStep(6, 60, false, 0, 0)}, 0, false);
+    g_switchOn = true; long nextMs = -1;
+    for (long ms = 0; ms < 17000; ms++) { g_weight = (ms < 9000 ? 0.0f : (ms - 9000) * 0.002f) + (ms >= 10000 && ms < 10100 ? 40.0f : 0.0f) + (ms >= 11000 && ms < 12500 ? 50.0f : 0.0f); pass(); if (nextMs < 0 && shot::profileStep() == 2) nextMs = ms; }
+    CHECK(nextMs >= 13900 && nextMs <= 14300, "a knock and a hand on the scale do not end the step: only the coffee does");
+    g_switchOn = false; run(200); }
   { freshShot(); start({pressureStep(9, 60, false, 0, 0)}, 30, true); g_switchOn = true; long stopMs = -1;
     for (long ms = 0; ms < 40000; ms++) { g_weight = ms < 9000 ? 0.0f : (ms - 9000) * 0.002f; pass(); if (stopMs < 0 && shot::state() == ShotState::kWeightReached) stopMs = ms; if (stopMs >= 0 && ms > stopMs + 300) break; }
     CHECK(stopMs >= 9000 + 14000 && stopMs <= 9000 + 14000 + 1500, "the profile's 30 g stop (less the 1 g offset) is used, not the 36 g setting");
@@ -259,8 +275,10 @@ int main() {
     fakeNow() += 60000; g_switchOn = true; run(100); CHECK(shot::tankAsk(), "still low: the next shot asks again");
     shot::cancelForTank(); run(5000); CHECK(!shot::tankAsk() && DimHistory::last() == 0 && shot::brewSwitchOn(), "cancel: the pump stays off with the brew switch on");
     shot::continueAnyway(); run(100); CHECK(DimHistory::last() == 0, "too late to continue"); off();
-    g_switchOn = true; run(100); CHECK(shot::tankAsk() && DimHistory::last() == 0, "after a cancel, straight on again asks again"); off(); CHECK(!shot::tankAsk() && shot::state() == ShotState::kIdle, "the brew switch off closes it");
-    run(3000); g_switchOn = true; run(100); CHECK(!shot::tankAsk() && DimHistory::last() > 0, "off at the question and on again within 10 s: carry on, no touchscreen needed"); run(1000); off();
+    g_switchOn = true; run(100); CHECK(shot::tankAsk() && DimHistory::last() == 0, "after a cancel, straight on again asks again"); off(); run(60000); CHECK(shot::tankAsk() && shot::state() == ShotState::kIdle && !shot::brewSwitchOn() && DimHistory::last() == 0, "the brew switch off: the question stays open, with no shot waiting (Skorch, 2026-12-27)");
+    shot::continueAnyway(); CHECK(!shot::tankAsk(), "answered then: it closes"); run(100); CHECK(DimHistory::last() == 0, "and nothing starts by itself"); g_switchOn = true; run(100); CHECK(shot::tankAsk() && DimHistory::last() == 0, "(the tank decides whether the next one asks: tank_test)"); off();
+    shot::cancelForTank(); CHECK(!shot::tankAsk(), "CLOSE: it closes"); run(1000); g_switchOn = true; run(100); CHECK(shot::tankAsk() && DimHistory::last() == 0, "and the brew switch on again soon after that is not carry on: it asks"); off();
+    run(3000); g_switchOn = true; run(100); CHECK(!shot::tankAsk() && DimHistory::last() > 0, "off at the question and on again within 10 s: carry on, no touchscreen needed"); run(1000); off(); CHECK(!shot::tankAsk(), "and the question does not come back by itself");
     g_switchOn = true; run(100); CHECK(shot::tankAsk(), "that was for one shot only"); off(); run(11000); g_switchOn = true; run(100); CHECK(shot::tankAsk() && DimHistory::last() == 0, "on again after more than 10 s: it asks"); off();
     fakeNow() += 60000; shot::setFlushMode(true); g_switchOn = true; run(100); CHECK(!shot::tankAsk() && DimHistory::last() > 0, "a flush does not ask"); off(); shot::setFlushMode(false);
     begin(); shot::setFlushMode(true); run(50); CHECK(!shot::tankAsk() && shot::flushing() && DimHistory::last() > 0, "FLUSH just after the switch: no question, it flushes"); off(); shot::setFlushMode(false);

@@ -60,7 +60,10 @@ int main() {
       CHECK(a.code == 200 && settings::live().bloomS == before, "and a huge negative one at -1000"); }
     a = server.request(HTTP_POST, "/api/adjust", {}, "[1]"); CHECK(a.code == 400, "not an object refused");
     a = server.request(HTTP_POST, "/api/adjust", {}, "garbage"); CHECK(a.code == 400, "not JSON refused");
+    CHECK(d["steaming"] == false && d["steam"]["state"] == "off" && d["steam"]["pumpHeld"] == false && d["steam"]["boilerBar"].is<float>(), "brewing: steam off, and the pressure in the boiler");
     a = server.request(HTTP_POST, "/api/command", {}, "{\"command\":\"steamOn\"}"); CHECK(a.code == 200 && temperature::steamMode(), "POST /api/command steamOn");
+    { analogValues()[pins::kPressureSensor] = 683; JsonDocument st; deserializeJson(st, server.request(HTTP_GET, "/api/status").body); analogValues()[pins::kPressureSensor] = 0;   // 683 of 4095: 2.0 bar
+      CHECK(st["steaming"] == true && st["steam"]["state"] == "heating" && st["targetTempC"] == 135 && st["steam"]["boilerBar"] == 2.0 && st["pressureBar"] == 0, "steaming: how far it is, and the pressure in the boiler (the one on the dial stays 0)"); }
     a = server.request(HTTP_POST, "/api/command", {}, "{\"command\":\"steamOff\"}"); CHECK(a.code == 200 && !temperature::steamMode(), "steamOff");
     a = server.request(HTTP_POST, "/api/command", {}, "{\"command\":\"explode\"}"); CHECK(a.code == 400, "unknown command refused");
     CHECK(!server.hasRoute("/api/adjust", HTTP_GET), "changes need POST: GET /api/adjust has no route");
@@ -218,11 +221,17 @@ int main() {
     CHECK(post("{\"action\":\"left\",\"part\":1}").code == 400 && post("{\"action\":\"left\",\"part\":-1}").code == 400 && post("{\"action\":\"left\"}").code == 400 && post("{\"action\":\"drain\"}").code == 400 && post("{}").code == 400, "a part outside 0 to 1, none at all, or an unknown action: refused");
     CHECK(fabs(tank::leftG() - 210) < 1, "and nothing changed");
     // a shot with the tank low: it asks, and each answer does what it says
-    const bool wasOn = settings::active().weightOn; settings::fakeActive().weightOn = false; tk.request(HTTP_POST, "/api/profiles/select", {}, "{\"name\":\"\"}"); shot::setWaterCheck(tank::low);
+    const bool wasOn = settings::active().weightOn; settings::fakeActive().weightOn = false; tk.request(HTTP_POST, "/api/profiles/select", {}, "{\"name\":\"\"}"); shot::setWaterCheck(tank::mustAsk);
     auto sw = [&](bool on, int ms) { for (int i = 0; i < ms; i++) { fakeNow() += 1; pinInputs()[pins::kDimmerSync] = on ? ((fakeNow() % 10 != 9) ? 0 : 1) : 1; shot::update(fakeNow()); } };
     sw(false, 300); fakeNow() += 60000; sw(true, 100); CHECK(water()["tank"]["ask"] == true && water()["shotState"] == "hold", "tank low, brew switch on: the status asks");
     CHECK(post("{\"action\":\"cancel\"}").code == 200, "cancel"); sw(true, 100); CHECK(water()["tank"]["ask"] == false && water()["shotState"] == "aborted", "the shot is off"); sw(false, 300);
-    fakeNow() += 60000; sw(true, 100); CHECK(post("{\"action\":\"continue\"}").code == 200, "continue"); sw(true, 100); CHECK(water()["tank"]["ask"] == false && water()["shotState"] == "preinfusion" && tank::low(), "the shot runs, and the tank still counts as low"); sw(false, 300);
+    fakeNow() += 60000; sw(true, 100); CHECK(post("{\"action\":\"continue\"}").code == 200, "continue"); sw(true, 100); CHECK(water()["tank"]["ask"] == false && water()["shotState"] == "preinfusion" && tank::low() && water()["tank"]["remindIn"] == 1, "the shot runs, the tank still counts as low, and the next one asks"); sw(false, 300); tank::putOff(0);
+    CHECK(post("{\"action\":\"continue\",\"shots\":0}").code == 400 && post("{\"action\":\"continue\",\"shots\":21}").code == 400 && tank::remindIn() == 0, "a reminder in no shots, or in 21: refused");
+    fakeNow() += 60000; sw(true, 100); CHECK(post("{\"action\":\"continue\",\"shots\":3}").code == 200, "not empty yet, remind me in 3"); sw(true, 100); CHECK(water()["shotState"] == "preinfusion" && water()["tank"]["remindIn"] == 3 && water()["tank"]["low"] == true, "the shot runs, and the status says when it asks again"); sw(false, 300); tank::putOff(0);
+    fakeNow() += 60000; sw(true, 100); sw(false, 5000); CHECK(water()["tank"]["ask"] == true && water()["brewSwitchOn"] == false && water()["shotState"] == "idle", "the brew switch goes off with no answer: the question stays");
+    CHECK(post("{\"action\":\"left\",\"part\":0}").code == 200 && water()["tank"]["ask"] == false && tank::leftG() < 0.5f, "it's empty: the question is answered"); sw(true, 100); CHECK(water()["tank"]["ask"] == true && water()["shotState"] == "hold", "and a shot straight after that still asks: it has not been filled");
+    CHECK(post("{\"action\":\"left\",\"part\":0}").code == 200, "it's empty, with a shot waiting"); sw(true, 100); CHECK(water()["tank"]["ask"] == false && water()["shotState"] == "aborted", "the shot is off"); sw(false, 300);
+    fakeNow() += 60000; sw(true, 100); CHECK(post("{\"action\":\"refilled\"}").code == 200, "refilled, with a shot waiting"); sw(true, 100); CHECK(water()["tank"]["ask"] == false && water()["shotState"] == "preinfusion" && tank::leftG() > 2090, "the count is full, and the shot starts"); sw(false, 300); tank::tellLeft(0.1f);
     fakeNow() += 60000; sw(true, 100); CHECK(post("{\"action\":\"left\",\"part\":0.05}").code == 200, "hardly any left"); sw(true, 100); CHECK(water()["tank"]["ask"] == true, "still low: it goes on asking");
     CHECK(post("{\"action\":\"left\",\"part\":0.5}").code == 200, "half is left"); sw(true, 100); CHECK(water()["shotState"] == "preinfusion" && fabs(tank::leftG() - 1050) < 1, "half is plenty: the shot starts"); sw(false, 300);
     CHECK(post("{\"action\":\"refilled\"}").code == 200 && fabs(tank::leftG() - 2100) < 0.1, "refilled: full");

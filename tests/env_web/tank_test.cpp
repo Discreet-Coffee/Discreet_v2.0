@@ -64,7 +64,21 @@ int main() {
     settings::fakeActive().tankLitres = 0.8f; useUp(201); CHECK(!tank::low(), "a 0.8 l tank with 201 g left: not yet"); useUp(199); CHECK(tank::low(), "a small tank warns at a quarter");
     settings::fakeActive().tankLitres = 3.0f; CHECK(near(tank::leftG(), 3000 - 601, 2) && !tank::low(), "a bigger size typed in: the water used stays the same"); settings::fakeActive().tankLitres = 2.1f; }
 
-  printf("Being taught how much is really left:\n");
+  printf("Not empty yet, remind me later (Skorch, 2026-12-27):\n");
+  { tank::refilled(); useUp(250); CHECK(tank::low() && tank::mustAsk() && tank::remindIn() == 0, "little left: the next shot asks"); auto shot = [](long ms) { g_bar = 7; run(ms, true); run(300, false); };
+    tank::putOff(3); CHECK(tank::low() && !tank::mustAsk() && tank::remindIn() == 3, "remind me in 3 shots: the shot that is waiting goes ahead"); shot(8000); CHECK(tank::remindIn() == 2 && !tank::mustAsk(), "that one is over: the next one goes ahead too");
+    flush(3000); CHECK(tank::remindIn() == 2, "a flush is not a shot"); shot(0); CHECK(tank::remindIn() == 2, "nor is a brew switch that pumped nothing"); CHECK(file().find("\"remindIn\":2") != std::string::npos, "it is on the card");
+    tank::begin(); CHECK(tank::remindIn() == 2 && tank::low() && !tank::mustAsk(), "switched off and on: it still knows"); shot(8000); CHECK(tank::remindIn() == 1 && !tank::mustAsk(), "the second one goes ahead"); shot(8000); CHECK(tank::remindIn() == 0 && tank::mustAsk(), "and the third one after the question asks again");
+    tank::putOff(1); CHECK(!tank::mustAsk(), "remind me next shot: this one goes ahead"); shot(8000); CHECK(tank::mustAsk(), "and the next one asks"); tank::putOff(5); for (int i = 0; i < 4; i++) shot(6000); CHECK(!tank::mustAsk(), "in 5: four more after this one"); shot(6000); CHECK(tank::mustAsk(), "then it asks");
+    tank::putOff(5); tank::tellLeft(0); CHECK(tank::remindIn() == 0 && tank::mustAsk(), "it's empty: no more putting off"); tank::putOff(5); tank::refilled(); CHECK(tank::remindIn() == 0 && !tank::mustAsk(), "refilled: that is over, and there is plenty");
+    tank::putOff(500); CHECK(tank::remindIn() == config::kTankRemindMax, "never put off for ever"); tank::putOff(-3); CHECK(tank::remindIn() == 0, "nor less than nothing"); }
+
+  printf("Empty is what teaches it:\n");
+  { put("/tank.json", "{\"countedG\":0,\"rate\":0.792,\"offsetG\":0,\"table\":0}"); tank::begin(); useUp(250); for (int i = 0; i < 3; i++) { tank::putOff(3); flush(9000); } const float counted = (2100 - tank::leftG()) / tank::rate(); CHECK(tank::low() && tank::leftG() < 100, "not empty yet, for as long as the user says so");
+    CHECK(tank::tellLeft(0) && tank::leftG() < 0.5f && near(tank::rate(), 2100 / counted, 0.01), "it's empty: the whole tank has gone for that count"); const float learnt = tank::rate(); tank::refilled(); CHECK(near(tank::rate(), learnt, 0.001) && near(tank::leftG(), 2100, 0.1), "and the next tankful is counted with it");
+    put("/tank.json", "{\"countedG\":0,\"rate\":1,\"offsetG\":0}"); tank::begin(); CHECK(tank::rate() == first, "(untaught again, for the checks below)"); }
+
+  printf("Being told how much is really left (touchscreens before V1.5.4):\n");
   { tank::refilled(); useUp(300); const float counted = (2100 - tank::leftG()) / first;
     CHECK(tank::tellLeft(1.0f / 3) && near(tank::leftG(), 700, 0.5) && !tank::low(), "it thought 300 g, a third is left: now 700 g");
     CHECK(near(tank::rate(), 1400 / counted, 0.005), "and it learns that it counts too much");
@@ -82,6 +96,7 @@ int main() {
   { tank::refilled(); useUp(900); tank::tellLeft(0.5f); const float r = tank::rate(); tank::begin(); CHECK(near(tank::leftG(), 1050, 1) && near(tank::rate(), r, 0.002) && r != first, "read back, with what it learnt");
     predict::Calibration c = predict::calibration(); const predict::Calibration was = c; c.rows[c.rowCount - 1].gPerS += 0.5f; CHECK(predict::setCalibration(c) && tank::rate() == first, "a new pump test changes the table: what was learnt with the old one no longer counts");
     tank::refilled(); useUp(900); tank::tellLeft(0.5f); CHECK(tank::rate() != first && near(tank::leftG(), 1050, 0.5), "and it can be taught again"); predict::setCalibration(was); CHECK(tank::rate() == first, "back to the first table: not mixed up with that one either");
+    put("/tank.json", "{\"countedG\":10,\"rate\":1,\"offsetG\":0,\"remindIn\":900}"); tank::begin(); CHECK(tank::remindIn() == config::kTankRemindMax, "a damaged reminder is held at its limit"); put("/tank.json", "{\"countedG\":10,\"rate\":1,\"offsetG\":0}"); tank::begin(); CHECK(tank::remindIn() == 0 && near(tank::leftG(), 2100 - 10 * first, 0.5), "a file from before V2.4.6: no reminder");
     const char* bad[] = {"", "rubbish", "{\"countedG\":-5,\"rate\":1}", "{\"countedG\":5,\"rate\":9}", "{\"rate\":1}"};
     gone("/tank.bak"); gone("/tank.tmp"); for (const char* b : bad) { put("/tank.json", b); tank::begin(); CHECK(near(tank::leftG(), 2100, 0.1) && tank::rate() == first, "a damaged file: it starts full, at the normal rate"); }
     gone("/tank.json"); put("/tank.tmp", "{\"countedG\":300,\"rate\":1,\"offsetG\":0}"); tank::begin(); CHECK(near(tank::leftG(), 2100 - 300 * first, 0.5), "a save cut off part way: the new copy is used");

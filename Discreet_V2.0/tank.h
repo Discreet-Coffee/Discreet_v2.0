@@ -8,8 +8,8 @@
 //
 //    left = tank size - (rate x water counted + offset)
 //
-//  Pumps differ, so until the user has said how much is really left the count is taken 10% higher, on purpose: better
-//  a warning too early than a dry tank. The user's first answer puts the rate right for this machine, for good. Only
+//  Pumps differ, so until the user has said "it's empty" once the count is taken 10% higher, on purpose: better
+//  a warning too early than a dry tank. That answer puts the rate right for this machine, for good. Only
 //  a new pump test, which changes the table, sets it back.
 //
 //  The tank size is a setting (tankLitres; 0 = nothing to watch, for a machine
@@ -17,10 +17,11 @@
 //  cannot count and does not ask.
 //
 //  With little left (config.h kTankWarnG) the next shot waits, and the screens ask
-//  the user to check the tank (shot.h tankAsk). The same card can teach the count: if
-//  no water was added since the last refill, the user says how much is really left.
-//  That sets the level at once, and the rate, so from then on the count fits what
-//  this machine's pump really moves.
+//  the user to look in the tank (shot.h tankAsk). Skorch's answers, V2.4.6: not empty
+//  yet, and remind me at the next shot, in 3 or in 5; it's empty; I have refilled it.
+//  "It's empty" (as low as they want it to go) stops the shot and teaches the count: the
+//  tank size has really gone since the last refill. It used to ask whether a third, a
+//  half or two thirds was left, but nobody can see that: a wrong answer taught it wrong.
 //
 //  Kept in /tank.json on the card, so it survives switching off. Written when the
 //  brew switch goes off, and on each answer. A card without the file starts full.
@@ -37,11 +38,14 @@ void update(uint32_t nowMs);   // every pass of the main loop, after everything 
 bool  watched();               // there is a tank size, and the machine runs the pump
 float sizeG();                 // 1 ml of water = 1 g
 float leftG();                 // the estimate, from 0 to the tank size
-bool  low();                   // little enough left to ask before a shot
+bool  low();                   // little left, by the count
+bool  mustAsk();               // ...and a shot asks first: the user has not put the question off
+int   remindIn();              // this many shots go ahead before it asks again; 0 = the next one asks
 float rate();                  // real water / water counted: 1.1 until it is taught, and after a new pump test
 
 // The user's answers. False if the card could not be written (the answer still counts until a restart).
+void putOff(int shots);        // not empty yet: the shot that is waiting goes ahead, and the one this many after it asks again (1 = the next)
 bool refilled();               // just filled to the MAX line
-bool tellLeft(float part);     // this part of the tank (0 to 1) is really left, and nothing was added since the last refill
+bool tellLeft(float part);     // this part of the tank (0 to 1; 0 = it's empty) is really left, and nothing was added since the last refill
 
 }  // namespace tank

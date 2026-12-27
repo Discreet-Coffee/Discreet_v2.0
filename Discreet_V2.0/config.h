@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.4.0";
+constexpr const char* kFirmwareVersion = "V2.4.6";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -69,7 +69,28 @@ constexpr double   kHeaterOnOutput        = 127;    // heater is on when PID out
 constexpr float    kThermocoupleMinC      = 0;      // a reading at or below this is not valid (0.0 = data line stuck low)
 constexpr float    kOverTemperatureC      = 170;    // NEW. Error E6, heater locked out
 constexpr float    kSteamReadyBelowC      = 5;      // steam ready when reading > steam target minus this
-constexpr float    kSteamEndedBelowC      = 20;     // steam over when reading < steam target minus this
+
+// ---------------------------------------------------------------------------
+//  3b. Steaming (steam_watch.h). NEW (2026-12-27, Skorch)
+//  The heater is simply on, all the time (V2.4.4). On his machine the boiler's own steam thermostat cuts it at 139 C as shown and
+//  gives it back at 110, about 70 s later: so steam at the beep. The pressures are from his logs of 27 December. TUNE.
+// ---------------------------------------------------------------------------
+constexpr double   kSteamHeaterOffOverC   = 10;     // the heater goes off this far over the steam temperature...
+constexpr double   kSteamHeaterMaxC       = 165;    // ...and at this at the sensor whatever is set, so E6 (170) stays out of it
+// The steam valve. Shut: 2 bar at "ready", 3.3 after steaming, 12 with the boiler full of water. Open: 0.8 to 1.0.
+constexpr uint8_t  kSteamHighReadings     = 24;     // opened: a fall from the highest of the last 6 s...
+constexpr double   kSteamOpensTo          = 0.65;   // ...to under this part of it...
+constexpr double   kSteamOpensByBar       = 0.4;    // ...by at least this much
+constexpr double   kSteamStillLowTimes    = 1.25;   // under this many times the pressure while open it is still open
+constexpr double   kSteamFollowDown       = 0.5;    // and that pressure is followed this quickly down...
+constexpr double   kSteamFollowUp         = 0.05;   // ...and up (parts of the difference, each reading)
+constexpr uint32_t kSteamRealMs           = 10000;  // down for less than this is a purge: steam stays on
+constexpr double   kSteamShutTimes        = 2.0;    // shut again: this many times the pressure while it was open...
+constexpr double   kSteamShutByBar        = 0.4;    // ...at least this much more...
+constexpr uint32_t kSteamShutMs           = 1500;   // ...for this long
+constexpr double   kSteamAgainBelowC      = 15;     // cooled down this far under the target: "heating" again, and another beep when it is ready
+constexpr uint32_t kSteamIdleMs           = 600000; // 10 minutes and nobody steams: back to brew (Skorch)
+static_assert(kSteamHeaterMaxC < kOverTemperatureC, "the heater stops before E6");
 
 // ---------------------------------------------------------------------------
 //  4. Pressure sensor (0 to 3.3 V)
@@ -144,12 +165,23 @@ constexpr uint8_t  kImplausibleSamples    = 3;      // in a row before the scale
 constexpr uint8_t  kCutoffSamples         = 3;      // in a row at or over target before the pump stops. TUNE
 // The cup being moved (Skorch, 2026-12-18): pushing the cup into the middle of the scale makes
 // the weight jump about for half a second or so. A reading that changes by more than coffee could
-// add since the last one (kMaxFlowGPerS) plus this margin starts a pause: no cut-off and no
-// "not believable" check until the weight has stopped jumping for kDisturbSettleMs. A pause
-// lasting over kDisturbMaxMs is judged as usual (a scale that is really wrong still gets H3).
+// add since the last one (kMaxFlowGPerS) plus this margin starts a pause: no "not believable"
+// check until the weight has stopped jumping for kDisturbSettleMs. A pause lasting over
+// kDisturbMaxMs is judged as usual (a scale that is really wrong still gets H3).
 constexpr float    kDisturbMarginG        = 1.5f;   // TUNE
 constexpr uint32_t kDisturbSettleMs       = 500;    // TUNE
 constexpr uint32_t kDisturbMaxMs          = 1500;   // TUNE
+// A hand or a spoon on the scale (2026-12-25): the weight goes up faster than the pump could make
+// it (kPumpMaxGPerS) and stays there. That is not coffee, however still it is, so the pause lasts
+// until it has gone, but no longer than kRestMaxMs (then H3). In every pause the shot goes by the
+// pace the coffee had over about the last kPaceMs, so it still stops at about the right weight.
+// (On Skorch's 16 logged shots: typically 1.5 g over after 6 s, 5 g at the very worst within 8 s.
+// Then it drifts.)
+constexpr float    kPumpMaxGPerS          = 12.0f;  // the pump with nothing in its way moves about 10
+constexpr uint32_t kRestMaxMs             = 8000;   // TUNE
+constexpr uint32_t kPaceMs                = 2000;   // TUNE
+constexpr float    kSurgeGPerS            = 2.0f;   // in a pause the coffee may have sped up by this much, no more. TUNE
+constexpr uint32_t kBleHangMs             = 2500;   // a Bluetooth scale that repeats itself may be hanging, and then catches up in one go: by this much at the most. TUNE
 
 // ---------------------------------------------------------------------------
 //  8. Bluetooth scale connection
@@ -436,10 +468,11 @@ constexpr const char* kTankTempPath       = "/tank.tmp";
 constexpr const char* kTankBackupPath     = "/tank.bak";
 constexpr float    kTankWarnG             = 300.0f;  // TUNE. A shot with less than this left asks first: about 3 shots, each with a flush...
 constexpr float    kTankWarnPart          = 0.25f;   // ...or less than this part of a small tank
-constexpr float    kTankLearnPart         = 0.25f;   // "how much is really left" teaches the rate only once this part of the tank has gone
-constexpr float    kTankFirstRate         = 1.1f;    // until the user has said how much is really left, count 10% more: better a warning too early than a dry tank
+constexpr float    kTankLearnPart         = 0.25f;   // "it's empty" teaches the rate only once this part of the tank has gone
+constexpr float    kTankFirstRate         = 1.1f;    // until the user has said that it is empty, count 10% more: better a warning too early than a dry tank
 constexpr float    kTankMinRate           = 0.5f;    // the limits of that rate (real water / water counted)
 constexpr float    kTankMaxRate           = 2.0f;
+constexpr int      kTankRemindMax         = 20;      // "not empty yet, remind me in so many shots": the most it takes (the screens offer 1, 3 and 5)
 constexpr uint32_t kTankAgainMs           = 10000;   // brew switch off and on again within this: start without asking (no touchscreen needed)
 
 // ---------------------------------------------------------------------------

@@ -14,6 +14,126 @@ need each other are named in both.
 
 ---
 
+## V2.4.6 (2026-12-27) - flashed and released 2026-12-27
+
+The release holds everything from V2.4.1 on.
+
+**The water tank question: not empty yet, it's empty, or refilled.** Goes with touchscreen V1.5.4; older ones still work, with their old buttons. Changed web files: `index.html`, `app.js`, `api.js`, `app.css`.
+
+- **Why.** Skorch, with his own tank low: it "was kind of like below a third, so I didn't really feel like I could tap a third", and when he turned the brew switch off the question was gone before he could answer.
+  The third he had chosen earlier had also taught the machine a wrong rate (0.79; it was 1.09).
+- **NOT EMPTY YET: NEXT SHOT, IN 3 SHOTS or IN 5 SHOTS.** The shot goes ahead, and that many shots later it asks again. Flushes and tests do not count, and it is remembered when the machine is switched off.
+- **IT'S EMPTY** (as low as you want it to go): no shot, the count goes to nothing, and the machine learns how fast this tank empties. This is the only answer that teaches it now. Then the screen says to fill the tank and tap when it is full.
+- **I'VE REFILLED IT:** for a tank that was filled without telling the machine. It asks once more, counts from full, and starts the waiting shot.
+- **The question stays** when the brew switch goes off, until it is answered or the switch goes on again. Off and on within 10 seconds still carries on, for a machine with no touchscreen.
+- 1/3, 1/2 and 2/3 are gone, under CONFIGURE TANK SIZE too: there it is IT'S EMPTY NOW, for a tank that ran dry with no warning.
+- `POST /api/tank`: `{"action":"continue","shots":3}`; `left` with part 0 also calls off a waiting shot; `refilled` also starts it. `/api/status` has `tank.remindIn`, and `tank.ask` can now be true with the brew switch off. `remindIn` is in `/tank.json` too.
+- **Tested on the PC:** 33 of 33 suites, the whole tank story on the virtual machine with the real touchscreen program and with the phone page in a browser, and every phone card at 360 and 384 wide. ESP32 build 1,284,461 bytes, no warnings.
+- **On the machine** (Skorch's, over Wi-Fi, with the page files): all 18 settings and the tank count kept, no alerts. The question itself on it: not yet.
+
+## V2.4.5 (2026-12-27) - flashed 2026-12-27
+
+**Purging the steam wand before the beep is not steaming.** Touchscreen V1.5.3 is still the right one.
+
+- **Why.** On his first jug with V2.4.4 Skorch purged the wand on the way up, at about 115 C, to get the water out, "a lot of people do that", and the screen said that he was steaming. Now nothing changes on it until the
+  first beep: it goes on saying that it is heating up.
+- **It always beeps when it is ready.** V2.4.4 left the beep out if the valve happened to be open at that moment.
+- **A valve that is still open at the beep** counts as steaming from the beep on, so shutting it within 10 seconds finishes nothing, and opening it a little early for the jug is all right.
+- **Tested on the PC:** 33 of 33 suites, with both of his real jugs in them (the second read off his photo of the touchscreen's graph), and the story on the virtual machine with a purge before the beep.
+- **On the machine:** settings and tank count kept, no alerts. A purge on it: not yet.
+
+## V2.4.4 (2026-12-27) - flashed 2026-12-27
+
+**Steam made simple: full power, steam at the beep, and only the pressure says when it is over.** Touchscreen V1.5.3 shows that pressure; older ones carry on as they were.
+
+- **Why.** On V2.4.3 the machine's own steam thermostat cut the heater again (27 December, 17:25, at 135.5 C as shown): stopping in time does not work. Skorch: "we'll just have it that the user has to steam when he hits the beeps",
+  and "when you're steaming, the heat is just on 100% of the time". The model of the boiler and everything that hung on it is gone.
+- **The heater** is on all the time in steam mode, and off only at 10 C over the steam temperature (145 with 135 set), or at 165 at the sensor. The PID has no say in steam mode. E6 is as it was.
+- **The end of steaming:** the pressure drops when the valve is opened, stays down for 10 seconds or more, and doubles when it is shut: back to brew, two short beeps. On the log of his real jug, finished about 2.5 s after shutting.
+- **Temperature alone was tried first** (his own idea) on the log of that jug, with 270 settings: none worked. It climbed faster while he steamed (2.5 C in 4 s) than after he shut the valve (2 C in 4 s).
+- **E7 (heater not heating)** counts in steam mode only until it has been at steam heat. After that the heater is on and the temperature does not rise, which would have locked the heater after 5 minutes.
+- **PID only:** it no longer finishes by itself, because there may be no pressure sensor. BREW or CLOSE ends it, or the 10 minutes.
+- `/api/status` has `steam.boilerBar` all the time now, for the graph; the numbers of the model are gone.
+- **Tested on the PC:** 33 of 33 suites, with the logs of the jug and of both thermostat cuts, and the story on the virtual machine with the real touchscreen program.
+- **Weaker, and known:** if the thermostat cuts in during the jug, there is no heat to double the pressure when the valve is shut. It then finishes once the heat is back: 24 to 26 s later on the PC. A valve turned well down can be taken for shut.
+- **On the real machine** (Skorch, 27 December, his photo of the graph): a whole jug of about 38 s, started at the beep. Back to brew by itself about 1.5 s after the valve was shut. The temperature rose from 131 to 140.5 C and the
+  machine's own thermostat does not seem to have cut in. One fault: a purge before the beep was called steaming (V2.4.5).
+
+## V2.4.3 (2026-12-27) - flashed 2026-12-27
+
+**The heater stops in time in steam mode, and the pressure says when the steam valve is open.** From Skorch's first logged steaming, on V2.4.2. Touchscreen V1.5.2 is still the
+right one. No web files changed.
+
+- **Never too hot for the machine's own steam thermostat** (Skorch: "as soon as the boiler hits 140, it trips the second thermostat... we need to make sure it never hits 140"). Waiting at steam heat, the
+  heater went off at 136 C, the heat that was already on its way took it to 139, and the thermostat cut in: 70 seconds without heat, until it had cooled down to 110. The model that watches the steaming knew
+  within 0.3 C how far it would still climb, so now the heater stops when that would be 1 C over the target (2 C while the steam valve is open).
+- **The steam valve, by the pressure.** Shut, the boiler was at 2 to 12 bar; open, at 0.8 to 1.0; and it doubled within a second and a half of being shut. So an open valve is noticed within
+  half a second, and the end about 3 seconds after it is shut (V2.4.2: 7 seconds). The missing heat is the second opinion, for a valve that is only turned down, and it still decides by itself
+  where the pressure sensor cannot see the boiler (PID only).
+- **The thermostat cutting in is no longer taken for steaming.** On V2.4.2 no heat arrived, so it looked like steam, and when the heat came back like the end of it.
+- **From 10 seconds of steaming it counts** (it was 20), so small jugs end by themselves too. Purges do not count, however many.
+- **The brew switch while steam is on:** with the 3-way valve relay fitted the group valve stays shut as well. The switch opens it, which would let the steam out through the group.
+- Cooled down by more than 15 C in steam mode (the thermostat, or a lot of steam): it says that it is heating up again, and beeps when it is ready.
+- E7 (heater not heating) only counts the time the heater is really on. Until now that was the same thing.
+- **Tested on the PC:** 33 of 33 suites, shot_vs_prototype 0 differences. Both logs of the real session are in the tests: a purge and the jug are noticed within 0.3 s, it finishes 2.5 s after the valve was shut, the
+  thermostat is not taken for steaming, and the heater would have stopped 8.8 s before it cut in, for 136 C. Thousands of pretend sessions on 20 boilers fitted to those logs (within 0.8 C on the way up, through the
+  thermostat and back): the thermostat cuts in in 0 to 0.1% of them, purges finish nothing, the end is noticed in 97 to 100%. The whole story on the virtual machine, with the real touchscreen program.
+- **Weaker:** a valve that is turned down to half or less can be taken for shut (up to 1% of the pretend sessions).
+- **On the machine:** settings, tank count and profiles kept, no alerts. Real steaming with it: the thermostat cut in all the same, 12 s after the beep, so V2.4.4 does it another way.
+
+## V2.4.2 (2026-12-27) - flashed 2026-12-27
+
+**Steaming: the machine notices when you have finished, and goes back to brew by itself.** The touchscreen's part of it needs V1.5.2; older ones carry on
+as they were. V2.4.1 (below) is in here too: it was never on a machine. No web files changed.
+
+- **It knows when you are steaming** (Skorch's idea). There is no sensor on the steam valve, but the temperature gives it away: with the valve open it hardly
+  climbs, however hard the heater works, and once the valve is shut it shoots up. When it has been shut again the machine goes back to brew, beeps (2 short)
+  and says "Steaming finished: now flush the boiler". For a second jug: tap STEAM again. A short purge of the wand does not count, and with a very small
+  jug (under about 20 s) it may stay in steam mode, as before.
+- **How.** Going by the climb alone took the steam away in the middle of the jug in 5 to 20% of the pretend sessions: just after "steam ready" the heater
+  also works hard with the valve shut, because the water is still catching up with the metal the sensor sits in. So a small model of a boiler with its
+  valve shut runs beside the real one and gets the same heat (`steam_watch`). What the real one lacks went out as steam. The model was made from recordings
+  of Skorch's machine, and it learns how strong the heater is each time the boiler warms up for steam.
+- **Steam left on, and nobody steams for 10 minutes:** back to brew (1 short beep). It used to stay at steam heat until somebody switched it off.
+- **The brew switch while steam is on** used to pull a normal shot, at 135 C. Now the pump stays off (2 short beeps) until the switch has been off once, also
+  when steam mode ends in between. FLUSH does start it. A shot that is already running when STEAM is tapped runs on. PID only is as before.
+- **STEAM and FLUSH** are never on together: the last one tapped counts.
+- **"Steam ready"** now beeps every time STEAM is tapped, also when the boiler is still hot. Before, only once it had cooled by 20 C.
+- New: good news 7, 8 and 9, and "steam" in `/api/status`: the state, whether the pump is held, and three numbers for the log of a test (the heat that is
+  missing, the strength of the heater, and what the pressure sensor reads).
+- **Tested on the PC:** 33 of 33 suites, shot_vs_prototype 0 differences. New: `steaming` (three pretend boilers with a steam valve, and Skorch's own steaming of
+  22 December 2026) and a whole-firmware session from STEAM to the next shot. On his recording it notices him steaming, never takes the steam away, and would have
+  finished 9 s after he stopped. On thousands of pretend sessions with boilers like his: the steam taken away too early in at most 0.13% of them (one purge, then
+  the milk), and the end noticed about 12 s after the valve is shut, 17 s at the most in 9 out of 10. The whole of it was also played on the virtual machine with the real touchscreen
+  program.
+- **Weaker, on the same pretend sessions:** two purges with a pause between them, and then waiting (8% finish by mistake: tap STEAM again); opening the valve before
+  "steam ready" (the end is noticed in 75%); boilers very different from his (1 to 3% too early).
+- **On the machine** (Skorch, 27 December, logged 4 times a second): the first jug, 42 seconds, was noticed, and it went back to brew by itself 7 seconds after the valve was shut. Then FLUSH for
+  21 seconds until the screen said cool enough (103 C), and it settled at 88 to 92 C for a target of 90. Before that, waiting at steam heat, the machine's own thermostat cut the heater at 139 C, and
+  this version took that for steaming: see V2.4.3.
+
+## V2.4.1 (2026-12-25) - built, not on a machine yet
+
+**A hand or a spoon on the scale no longer ends a shot early.** Works with touchscreen V1.5.0. No web files changed.
+
+- **What was wrong.** In the middle of a shot the machine waited until the weight had been still for half a second, and then believed it. A hand resting
+  on the scale is still too, so its weight counted as coffee: the shot stopped early, or the scale was given up on (H3) and the shot did not stop by itself
+  at all. It was found on the website's pretend machine, never on a real one. On Skorch's 16 logged shots, with a pretend hand of 25 to 300 g on the load
+  cell for up to 2 seconds, only 1 shot in 3 stopped where it should. A light touch of a second was enough. A profile step that waits for a weight was
+  fooled by one knock.
+- **Now:** a weight that goes up faster than the pump could make it (12 g a second) is not coffee, however still it is. Until it has gone, the shot goes by
+  the pace the coffee had just before, so it still stops at about the right weight. Something left on the scale for 8 seconds is H3, as before: no more
+  weight stop, or predicted weight takes over once it is set up (from the coffee, not the spoon). Profile steps go by the same weight.
+- **A Bluetooth scale whose link hangs** and then catches up in one go is not taken for a hand.
+- **The same as before:** a shot with nothing on the scale but the cup stops at exactly the same moment as with V2.4.0 (3,200 replays of the 16 logged
+  shots, with both kinds of scale, and 2,784 made-up ones). A lifted cup is still H3, and so is a scale that jumps about.
+- **Tested on the PC:** with that pretend hand, for up to 4 seconds, every logged shot now stops within about 3 g of where it should (3.2 g at the very
+  worst, nearly always within 1 g). On the pretend machine, with the whole firmware, 60 shots with a hand on the scale all stopped at 36.4 g, as with
+  nobody near it (3 of the same 60 with V2.4.0). New tests in `scale`, `predicted_weight` and `shot_new_features`, which V2.4.0 fails. Four old checks
+  let the weight leap from 0 to 40 g at once, which is exactly what is no longer coffee: they check the same as before, with coffee that arrives as coffee
+  does.
+- **Not tested:** a real hand on a real scale. Light things (under about 10 g on a load cell) are still taken for coffee, as before.
+
 ## V2.4.0 (2026-12-24) - public release
 
 **Everything since the last public release, V2.2.1 (9 December).** Works with touchscreen V1.5.0. The detail is in the entries below.

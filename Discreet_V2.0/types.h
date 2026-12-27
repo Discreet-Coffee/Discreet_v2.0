@@ -45,6 +45,18 @@ enum class ShotState : uint8_t {
 };
 
 // ---------------------------------------------------------------------------
+//  Steaming (steam_watch.h)
+// ---------------------------------------------------------------------------
+enum class SteamState : uint8_t {
+  kOff      = 0,   // brewing
+  kHeating  = 1,   // steam mode, on the way up
+  kReady    = 2,   // at steam heat, the steam valve is shut
+  kSteaming = 3,   // the steam valve is open, after the beep (before it, that is only purging the steam wand)
+  kFinished = 4,   // shut again: back in brew mode, and the boiler still has to be flushed
+  kTimedOut = 5,   // nobody steamed for a long time: back in brew mode
+};
+
+// ---------------------------------------------------------------------------
 //  Codes, shown on the touchscreen and the web page. Zero means "none".
 //  The beeper only says how serious it is (Beep, below).
 // ---------------------------------------------------------------------------
@@ -77,7 +89,7 @@ enum class HeadsUpCode : uint8_t {        // heads-ups, shown as H1, H2...: two 
   kBrewSwitchOnAtStart  = 9,   // H9 (V2.3.17): the pump waits until the brew switch has been off once (shot.h)
 };
 
-enum class GoodNews : uint8_t {           // one short beep, or two when the pump waits for an answer. Numbers: Skorch (2026-12-02)
+enum class GoodNews : uint8_t {           // one short beep, or two when it needs you (beepFor, below). Numbers: Skorch (2026-12-02)
   kNone                   = 0,
   kSdCardFound            = 1,
   kWifiConnected          = 2,
@@ -85,6 +97,9 @@ enum class GoodNews : uint8_t {           // one short beep, or two when the pum
   kSteamReady             = 4,
   kMaintenanceAsk         = 5,   // V2.4.0: brew switch on in Maintenance; the pump waits for an answer (shot.h)
   kTankAsk                = 6,   // V2.4.0: brew switch on, and the water tank may be nearly empty; the pump waits for an answer (shot.h)
+  kSteamFinished          = 7,   // V2.4.2: the steam valve is shut again, so it went back to brew; now flush (steam_watch.h)
+  kSteamHoldsPump         = 8,   // V2.4.2: brew switch on while steam is on; the pump stays off (shot.h)
+  kSteamTimedOut          = 9,   // V2.4.2: nobody steamed for 10 minutes, so it went back to brew
 };
 
 enum class BeepKind : uint8_t { kGoodNews, kHeadsUp, kError };
@@ -106,7 +121,9 @@ struct AlertEvent {
 
 inline Beep beepFor(FaultCode)   { return Beep::kProblem; }
 inline Beep beepFor(HeadsUpCode) { return Beep::kLook; }
-inline Beep beepFor(GoodNews c)  { return c == GoodNews::kMaintenanceAsk || c == GoodNews::kTankAsk ? Beep::kLook : Beep::kInfo; }
+inline Beep beepFor(GoodNews c) {
+  return c == GoodNews::kMaintenanceAsk || c == GoodNews::kTankAsk || c == GoodNews::kSteamFinished || c == GoodNews::kSteamHoldsPump ? Beep::kLook : Beep::kInfo;
+}
 
 // ---------------------------------------------------------------------------
 //  Settings
@@ -176,7 +193,8 @@ struct MachineStatus {
   float temperatureC       = 0;    // current temperature, display value
   float targetTempC        = 0;    // what the heater is aiming for, display value
   bool  heaterOn           = false;
-  bool  steaming           = false;
+  bool  steaming           = false;   // steam mode is on
+  SteamState steamState    = SteamState::kOff;
 
   // Pressure and pump
   float   pressureBar      = 0;
