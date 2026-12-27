@@ -76,7 +76,8 @@ double s_tuneAskTargetG = 0;
 enum class Ask : uint8_t { kNone, kMaintenance, kTank };
 Ask  s_ask = Ask::kNone;
 bool s_askGo = false;                    // the answer was to carry on (done in update(), with its clock)
-bool (*s_waterLow)() = nullptr;          // tank::low (setWaterCheck)
+bool (*s_mustAskTank)() = nullptr;       // tank::mustAsk (setWaterCheck)
+bool     s_tankOpen = false;             // the brew switch went off before that question was answered: it stays on the screens
 bool     s_tankOff = false;              // the brew switch went off while it was asking about the tank...
 uint32_t s_tankOffMs = 0;                // ...at this time: on again soon after means carry on
 bool     s_pidOnlyPump = false;          // PID only: the pump is at full power, and the brew switch alone works it
@@ -145,7 +146,7 @@ void ask(Ask what) {
 bool mustAskAboutTank(uint32_t nowMs) {
   const bool carryOn = s_tankOff && nowMs - s_tankOffMs < config::kTankAgainMs;
   s_tankOff = false;
-  return !carryOn && s_waterLow != nullptr && s_waterLow();
+  return !carryOn && s_mustAskTank != nullptr && s_mustAskTank();
 }
 
 // The brew switch going off: it must read off for a run of passes AND a minimum time.
@@ -220,6 +221,7 @@ void startShot(uint32_t nowMs) {
   s_stepPumpStarted = false;
 
   s_ask = Ask::kNone;
+  s_tankOpen = false;
   s_tuneAsk = false;                              // a new shot: the last one is not asked about any more
   s_flushShot = false;
   s_testShot = false;
@@ -565,6 +567,7 @@ void update(uint32_t nowMs) {
   if (switchWentOff(nowMs)) {
     s_tankOff = s_ask == Ask::kTank;
     s_tankOffMs = nowMs;
+    s_tankOpen = tankAsk();
     endShot();
   }
 }
@@ -593,12 +596,19 @@ static void cancel(Ask what) {
 bool maintenanceAsk()        { return s_ask == Ask::kMaintenance && !s_askGo; }
 void continueInMaintenance() { carryOn(Ask::kMaintenance); }
 void cancelInMaintenance()   { cancel(Ask::kMaintenance); }
-void setWaterCheck(bool (*waterIsLow)()) { s_waterLow = waterIsLow; }
+void setWaterCheck(bool (*mustAsk)())     { s_mustAskTank = mustAsk; }
 void setSteamCheck(bool (*steamIsOn)())   { s_steamIsOn = steamIsOn; }
 bool heldForSteam()          { return s_brewOn && s_heldForSteam; }
-bool tankAsk()               { return s_ask == Ask::kTank && !s_askGo; }
-void continueAnyway()        { carryOn(Ask::kTank); }
-void cancelForTank()         { cancel(Ask::kTank); }
+bool tankAsk()               { return s_tankOpen || (s_ask == Ask::kTank && !s_askGo); }
+void continueAnyway() {
+  carryOn(Ask::kTank);
+  s_tankOpen = false;
+}
+void cancelForTank() {
+  cancel(Ask::kTank);
+  s_tankOpen = false;
+  s_tankOff = false;                              // (the brew switch on again soon after this is not "carry on")
+}
 
 void addTestRunner(const TestRunner* runner) {
   if (runner && s_testRunnerCount < kMaxTestRunners) s_testRunners[s_testRunnerCount++] = runner;

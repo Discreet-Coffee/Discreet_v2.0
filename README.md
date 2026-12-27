@@ -34,7 +34,7 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
   pump. Off until you switch it on, and it learns your machine from your first 5 shots
   ([how it works](https://discreetcoffee.co.uk/predicted-weight))
 - **Water tank**: the machine counts the water it uses and asks you to check the tank before a
-  shot when little is left. Tell it once what is really left and it learns your machine. Set
+  shot when little is left. Not empty yet? It reminds you later. Tell it when it is, and it learns your machine. Set
   your tank's size under Settings, Advanced (0 = plumbed in)
 - **Tests for a new build**: the new install test checks the pressure one bar at a time, then the valve
   and the heater, and the OPV check compares the pressure sensor with your OPV. A new machine starts

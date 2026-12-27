@@ -81,10 +81,12 @@ void continueInMaintenance();
 void cancelInMaintenance();
 
 // The water tank (tank.h, Skorch 2026-12-23): when little may be left, the pump waits the same way and the
-// screens ask the user to check the tank. Turning the brew switch off and on again within 10 s also carries
-// on, so a machine with no touchscreen is never stuck. Flush mode and the tests do not ask.
-void setWaterCheck(bool (*waterIsLow)());
-bool tankAsk();
+// screens ask the user to look in the tank. The question stays open when the brew switch goes off (Skorch, V2.4.6:
+// it went away before he could answer), until it is answered or the switch goes on again. Turning the switch
+// off and on again within 10 s also carries on, so a machine with no touchscreen is never stuck. Flush mode and
+// the tests do not ask.
+void setWaterCheck(bool (*mustAsk)());
+bool tankAsk();               // the question is open; a shot waits for it only while brewSwitchOn()
 void continueAnyway();
 void cancelForTank();
 

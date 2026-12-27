@@ -14,6 +14,21 @@ need each other are named in both.
 
 ---
 
+## V2.4.6 (2026-12-27) - flashed 2026-12-27
+
+**The water tank question: not empty yet, it's empty, or refilled.** Goes with touchscreen V1.5.4; older ones still work, with their old buttons. Changed web files: `index.html`, `app.js`, `api.js`, `app.css`.
+
+- **Why.** Skorch, with his own tank low: it "was kind of like below a third, so I didn't really feel like I could tap a third", and when he turned the brew switch off the question was gone before he could answer.
+  The third he had chosen earlier had also taught the machine a wrong rate (0.79; it was 1.09).
+- **NOT EMPTY YET: NEXT SHOT, IN 3 SHOTS or IN 5 SHOTS.** The shot goes ahead, and that many shots later it asks again. Flushes and tests do not count, and it is remembered when the machine is switched off.
+- **IT'S EMPTY** (as low as you want it to go): no shot, the count goes to nothing, and the machine learns how fast this tank empties. This is the only answer that teaches it now. Then the screen says to fill the tank and tap when it is full.
+- **I'VE REFILLED IT:** for a tank that was filled without telling the machine. It asks once more, counts from full, and starts the waiting shot.
+- **The question stays** when the brew switch goes off, until it is answered or the switch goes on again. Off and on within 10 seconds still carries on, for a machine with no touchscreen.
+- 1/3, 1/2 and 2/3 are gone, under CONFIGURE TANK SIZE too: there it is IT'S EMPTY NOW, for a tank that ran dry with no warning.
+- `POST /api/tank`: `{"action":"continue","shots":3}`; `left` with part 0 also calls off a waiting shot; `refilled` also starts it. `/api/status` has `tank.remindIn`, and `tank.ask` can now be true with the brew switch off. `remindIn` is in `/tank.json` too.
+- **Tested on the PC:** 33 of 33 suites, the whole tank story on the virtual machine with the real touchscreen program and with the phone page in a browser, and every phone card at 360 and 384 wide. ESP32 build 1,284,461 bytes, no warnings.
+- **On the machine** (Skorch's, over Wi-Fi, with the page files): all 18 settings and the tank count kept, no alerts. The question itself on it: not yet.
+
 ## V2.4.5 (2026-12-27) - flashed 2026-12-27
 
 **Purging the steam wand before the beep is not steaming.** Touchscreen V1.5.3 is still the right one.

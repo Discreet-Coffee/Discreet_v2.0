@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.4.5";
+constexpr const char* kFirmwareVersion = "V2.4.6";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -468,10 +468,11 @@ constexpr const char* kTankTempPath       = "/tank.tmp";
 constexpr const char* kTankBackupPath     = "/tank.bak";
 constexpr float    kTankWarnG             = 300.0f;  // TUNE. A shot with less than this left asks first: about 3 shots, each with a flush...
 constexpr float    kTankWarnPart          = 0.25f;   // ...or less than this part of a small tank
-constexpr float    kTankLearnPart         = 0.25f;   // "how much is really left" teaches the rate only once this part of the tank has gone
-constexpr float    kTankFirstRate         = 1.1f;    // until the user has said how much is really left, count 10% more: better a warning too early than a dry tank
+constexpr float    kTankLearnPart         = 0.25f;   // "it's empty" teaches the rate only once this part of the tank has gone
+constexpr float    kTankFirstRate         = 1.1f;    // until the user has said that it is empty, count 10% more: better a warning too early than a dry tank
 constexpr float    kTankMinRate           = 0.5f;    // the limits of that rate (real water / water counted)
 constexpr float    kTankMaxRate           = 2.0f;
+constexpr int      kTankRemindMax         = 20;      // "not empty yet, remind me in so many shots": the most it takes (the screens offer 1, 3 and 5)
 constexpr uint32_t kTankAgainMs           = 10000;   // brew switch off and on again within this: start without asking (no touchscreen needed)
 
 // ---------------------------------------------------------------------------

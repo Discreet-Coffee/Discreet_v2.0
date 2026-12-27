@@ -131,7 +131,7 @@ void setup() {
   // 4. The machine
   temperature::begin();
   shot::begin();                            // brew switch input, before the dimmer starts
-  shot::setWaterCheck(tank::low);           // little water left: a shot asks first (tank.h)
+  shot::setWaterCheck(tank::mustAsk);       // little water left: a shot asks first (tank.h)
   shot::setSteamCheck(temperature::steamMode);   // steam on: the brew switch does not start the pump (shot.h)
   pump::begin();
   network::startName();

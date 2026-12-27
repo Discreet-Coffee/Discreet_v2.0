@@ -32,6 +32,8 @@ plugged into the PC.** Claude's exact steps are in the workspace, `tools/release
 - [x] V2.4.2 and touchscreen V1.5.2, the first steaming, logged (27 December): it went back to brew by itself 7 s after the valve was shut, and the flush ended at the right temperature. Waiting at steam heat the machine's own thermostat cut in, which led to V2.4.3 (TESTING.md)
 - [x] V2.4.4 and V1.5.3: a real jug (27 December, a photo of the graph, no log): back to brew by itself about 1.5 s after the valve was shut. A purge before the beep was called steaming, which led to V2.4.5
 - [ ] **V2.4.5: purge the wand while it heats up.** The screen must go on saying that it is heating up, and the machine must still beep
+- [ ] **V2.4.6 and V1.5.4: the tank question.** At the next warning: IN 3 SHOTS, and see that the third shot after it asks. Then IT'S EMPTY once it is as low as he wants it: how early was the first warning?
+- [ ] At the next release: the guides' pictures of the tank question (touchscreen and phone page) and what the website says about 1/3, 1/2 and 2/3
 - [ ] Ideas from it, none agreed yet: the steam temperature setting goes to 150 C, but a Gaggia with its own 145 C thermostat cannot get over about 137 as shown
 - [ ] V2.4.2: the brew switch while steam is on (no pump, two short beeps, the touchscreen says why)
 - [ ] V2.4.1, once it is on the machine: in the middle of a shot, rest a hand on the scale for 2 or 3 seconds. The shot must carry on and still stop at its weight. Then a normal shot, to see that nothing else changed

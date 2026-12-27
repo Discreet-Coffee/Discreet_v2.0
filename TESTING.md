@@ -24,7 +24,7 @@ Run `tests/run_all.sh`. The tests use stand-ins for the Arduino libraries, so th
 | `memory_watch` | H7 sounds once when the lowest free memory drops under 20 KB or any task's spare stack under 0.5 KB, never while memory is healthy, and only once per power-on (added 2026-12-04) |
 | `web_page_scripts` | The real page scripts run against the real JSON the firmware produces |
 
-Last run: **33 suites passed, 0 failed** on 2026-12-27 (V2.4.5, on Skorch's PC; `test_results.txt`). It was 22 on 2026-12-04 (V2.1.2).
+Last run: **33 suites passed, 0 failed** on 2026-12-27 (V2.4.6, on Skorch's PC; `test_results.txt`). It was 22 on 2026-12-04 (V2.1.2).
 
 Two problems the tests found and that are fixed: settings recovery wrote a truncated file (the JSON library was editing the text in place); and the hold state from one shot leaked into the next.
 
@@ -36,6 +36,7 @@ Built with ESP32 core 2.0.17 and the prototype's libraries. V2.1.2: flash 1,208,
 
 | Test | Date | Result | Notes |
 | --- | --- | --- | --- |
+| The tank question, V2.4.6 and screen V1.5.4 | 2026-12-27 | Pass, on the PC only | 33 suites, 75 touchscreen scenes, and the virtual machine with the real touchscreen program and the phone page: all three reminders, a restart in between, empty, refilled with a shot waiting, and the brew switch off before the answer |
 | Steaming, V2.4.5 | 2026-12-27 | Pass, on the PC only | 33 suites and the virtual machine's story, 0 problems. A purge on the way up is not called steaming, on both of his real jugs too; one beep each time; finished within 2.5 s of shutting |
 | **A real jug, V2.4.4 and screen V1.5.3** | 2026-12-27 | **Pass, with one fault** | Real machine, Skorch, from his photo of the graph (no log). STEAM at 87 C, a purge at about 115 C (12 bar to 0.2), the beep 47 s after STEAM, the valve opened at once (4 bar to 1.2, then 0.8), about 38 s of steaming, 131 to 140.5 C, no sign of the machine's own thermostat. Shut: back to brew about 1.5 s later. The fault: the purge was called steaming; put right in V2.4.5 |
 | Steaming, V2.4.4 and screen V1.5.3 | 2026-12-27 | Pass, on the PC only | 33 suites, 71 touchscreen scenes, and the virtual machine's story with 0 problems. Log of the real jug: finished about 2.5 s after shutting. Both logs of a thermostat cut: not taken for steaming |
