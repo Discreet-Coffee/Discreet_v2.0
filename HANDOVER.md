@@ -8,8 +8,8 @@
   not been tried on a real machine is in the release notes and TESTING.md.
 - **On Skorch's machine and screen since 24 December:** the released builds. V2.4.0 went on by USB after a full wipe on 23 December. The
   new install test has passed every time, with the relay on, and shots stop by themselves on the weight: two with coffee on 25 December (TESTING.md).
-- **On his machine and screen now: V2.4.3 and V1.5.2** (27 December, not released): the machine notices when steaming is over and goes back to brew by itself. V2.4.2 did on the first real jug; V2.4.3 goes by
-  the pressure too, and stops the heater before it is hot enough for the machine's own thermostat. V2.4.1 is in it (25 December: a hand or a spoon on the scale mid-shot no longer ends the shot early).
+- **On his machine and screen now: V2.4.4 and V1.5.3** (27 December, not released): the machine notices when steaming is over and goes back to brew by itself. Full power all the time in steam mode, and
+  only the pressure says when the steam valve is opened and shut. V2.4.1 is in it (25 December: a hand or a spoon on the scale mid-shot no longer ends the shot early).
 - **After it:** small releases as V2.4.x and V1.5.x. What to do next is in TODO.md: predicted weight stopping real shots, the ideas
   from the Wi-Fi trouble (item 43), and the rest of the review of 22 December, one point at a time (item 41).
 - **Tests:** 33 suites, run in WSL on Skorch's PC and on GitHub on every push to `main` or `dev`.
@@ -51,7 +51,7 @@ Their open ideas are TODO item 44; to read one: `git show aa83d4c:docs/REVIEW_RE
 | Storage | `storage`, `settings` | The SD card, safe saving, recovery, and the saved settings |
 | Alerts | `buzzer`, `faults` | The three beeps and the error list |
 | The machine | `temperature`, `pressure`, `pump`, `valve` | Heater and PID, pressure sensor, pump dimmer, release valve relay |
-| Steaming | `steam_watch` | Is the steam valve open, and has it been shut again? Worked out from the temperature and the heater with a small model of the boiler (2026-12-27). `temperature` then goes back to brew; `shot` keeps the pump off while steam is on (`shot::setSteamCheck`) |
+| Steaming | `steam_watch` | Is the steam valve open, and has it been shut again? Worked out from the boiler pressure (V2.4.4). `temperature` then goes back to brew; `shot` keeps the pump off while steam is on (`shot::setSteamCheck`) |
 | Weighing | `load_cell`, `ble_scale`, `scale` | The two scales, and the rules for trusting them |
 | Predicted weight | `predict`; `flow_lab` | The weight in the cup worked out from the pump (2026-12-11). Its calibration: the pump test, learning (every shot logged, the numbers refitted after each cup weight) and `/predict.json` |
 | Water tank | `tank` | How much water is left, counted from what the pump moves since the last TANK REFILLED (2026-12-23). Kept in `/tank.json`. Low: a shot asks first (`shot::setWaterCheck`) |

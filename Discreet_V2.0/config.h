@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.4.3";
+constexpr const char* kFirmwareVersion = "V2.4.4";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -72,55 +72,25 @@ constexpr float    kSteamReadyBelowC      = 5;      // steam ready when reading 
 
 // ---------------------------------------------------------------------------
 //  3b. Steaming (steam_watch.h). NEW (2026-12-27, Skorch)
-//  A model of a boiler with its steam valve shut, made from recordings of Skorch's Gaggia Classic (22 and 23
-//  December 2026). On his first logged steaming (27 December) it said within 0.3 C how far the temperature would
-//  still climb. The pressures are from that log. TUNE, with a log of real steaming (TESTING.md).
+//  The heater is simply on, all the time (V2.4.4). On his machine the boiler's own steam thermostat cuts it at 139 C as shown and
+//  gives it back at 110, about 70 s later: so steam at the beep. The pressures are from his logs of 27 December. TUNE.
 // ---------------------------------------------------------------------------
-constexpr double   kBoilerHeat            = 4.7;    // flat out, the heater warms the element by this many degrees a second
-constexpr double   kBoilerElementLoses    = 0.12;   // each second the element passes on this part of its difference to the metal...
-constexpr double   kBoilerMetalGains      = 0.33;   // ...which warms the metal by this part of it
-constexpr double   kBoilerMetalLoses      = 0.29;   // and the same from the metal...
-constexpr double   kBoilerWaterGains      = 0.0235; // ...to the water
-constexpr uint8_t  kSteamLagReadings      = 14;     // 3.5 s from the heater to the sensor
-// How a surprise of 1 degree in the reading is shared out: over the element, the metal, the water, and
-// the strength of the heater (while it is learning) or the missing heat (after that).
-constexpr double   kSteamLearnShare[4]    = {1.22, 0.430, 0.832, 0.050};
-constexpr double   kSteamWatchShare[4]    = {0.040, 0.435, 2.22, -0.217};
-constexpr double   kSteamStrengthMin      = 0.5;    // the weakest and the strongest heater it will believe in
-constexpr double   kSteamStrengthMax      = 1.8;
-constexpr double   kSteamLearnBelowC      = 15;     // learning stops this far under the steam target
-// The valve, by the pressure. Shut: 2 bar at "ready", 3.3 after steaming, 12 with the boiler full of water. Open: 0.8 to 1.0.
-constexpr double   kSteamSeenBar          = 1.2;    // the sensor can see the boiler: it has read this much since STEAM was tapped
+constexpr double   kSteamHeaterOffOverC   = 10;     // the heater goes off this far over the steam temperature...
+constexpr double   kSteamHeaterMaxC       = 165;    // ...and at this at the sensor whatever is set, so E6 (170) stays out of it
+// The steam valve. Shut: 2 bar at "ready", 3.3 after steaming, 12 with the boiler full of water. Open: 0.8 to 1.0.
 constexpr uint8_t  kSteamHighReadings     = 24;     // opened: a fall from the highest of the last 6 s...
 constexpr double   kSteamOpensTo          = 0.65;   // ...to under this part of it...
 constexpr double   kSteamOpensByBar       = 0.4;    // ...by at least this much
-constexpr double   kSteamFollowDown       = 0.5;    // while it is open its pressure is followed this quickly down...
+constexpr double   kSteamStillLowTimes    = 1.25;   // under this many times the pressure while open it is still open
+constexpr double   kSteamFollowDown       = 0.5;    // and that pressure is followed this quickly down...
 constexpr double   kSteamFollowUp         = 0.05;   // ...and up (parts of the difference, each reading)
-constexpr double   kSteamShutSureTimes    = 2.0;    // shut again: this many times the pressure while it was open...
-constexpr double   kSteamShutTimes        = 1.5;    // ...or this many, and the heat no longer goes missing either:
-constexpr double   kSteamShutHeatPart     = 0.5;    //    under this part of what usually went missing
-constexpr double   kSteamShutByBar        = 0.4;    // (at least this much more, in both cases)
-constexpr uint32_t kSteamRisenMs          = 1500;   // for this long
-constexpr double   kSteamRiseTimes        = 1.25;   // it is being shut from the moment the pressure is this many times what it was while open
-constexpr uint32_t kSteamTurnedDownMs     = 20000;  // still on its way after this long, and at least kSteamShutPart of the heat still goes missing: only turned down
-constexpr uint32_t kSteamRealByPressureMs = 10000;  // open for less than this is a purge: steam stays on
-// The valve, by the heat alone, where the pressure sensor cannot see the boiler
-constexpr double   kSteamOpenOver         = 0.78;   // open: this much heat missing (degrees a second)...
-constexpr uint32_t kSteamOpenMs           = 3000;   // ...for this long
-constexpr double   kSteamShutPart         = 0.5;    // shut again: under this part of what usually went missing...
-constexpr double   kSteamUsualMin         = 0.75;   // ...which counts as this much at least...
+constexpr uint32_t kSteamRealMs           = 10000;  // down for less than this is a purge: steam stays on
+constexpr double   kSteamShutTimes        = 2.0;    // shut again: this many times the pressure while it was open...
+constexpr double   kSteamShutByBar        = 0.4;    // ...at least this much more...
 constexpr uint32_t kSteamShutMs           = 1500;   // ...for this long
-constexpr uint32_t kSteamRealMs           = 20000;  // it takes longer to notice this way, so only this long is not a purge
-// The heater in steam mode. At 139 C as shown (147 at the sensor) the machine's own steam thermostat cut in on Skorch's machine, and
-// the heat came back at 110 C, 70 s later. The heat already on its way is worth about 3 C, so the heater stops before it is that hot.
-constexpr double   kSteamPeakOverC        = 1.0;    // with the heater off it may still get this far over the target, no further...
-constexpr double   kSteamPeakOpenOverC    = 2.0;    // ...or this far while the steam valve is open: more steam, and still in time if it is shut all at once
-constexpr uint8_t  kSteamPeakReadings     = 24;     // looked for in the next 6 s
 constexpr double   kSteamAgainBelowC      = 15;     // cooled down this far under the target: "heating" again, and another beep when it is ready
-constexpr uint32_t kSteamIdleMs           = 600000; // 10 minutes at steam heat and nobody steams: back to brew (Skorch)
-constexpr uint32_t kSteamGapMs            = 1500;   // no readings for this long: the model starts again
-static_assert(kSteamLagReadings < 32, "the heater's past is kept in 32 bits");
-static_assert(kSteamPeakReadings > kSteamLagReadings, "the heat on its way has to have arrived");
+constexpr uint32_t kSteamIdleMs           = 600000; // 10 minutes and nobody steams: back to brew (Skorch)
+static_assert(kSteamHeaterMaxC < kOverTemperatureC, "the heater stops before E6");
 
 // ---------------------------------------------------------------------------
 //  4. Pressure sensor (0 to 3.3 V)

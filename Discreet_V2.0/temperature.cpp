@@ -71,7 +71,7 @@ void applySettings(bool resetTarget) {
 // steaming is over, or nobody came (Skorch, 2026-12-27).
 void watchSteam(uint32_t nowMs) {
   const bool lookAtPressure = s_steamMode && !settings::active().pidOnly;     // (PID only: there may be no pressure sensor)
-  const steam_watch::Event event = steam_watch::update(s_input, s_steamTarget, s_heaterOn, lookAtPressure ? pressure::boilerBarNow() : steam_watch::kNoBar, nowMs);
+  const steam_watch::Event event = steam_watch::update(s_input, s_steamTarget, lookAtPressure ? pressure::boilerBarNow() : steam_watch::kNoBar, nowMs);
   if (event == steam_watch::Event::kNone) return;
   if (event == steam_watch::Event::kReady) {
     faults::goodNews(GoodNews::kSteamReady);
@@ -82,9 +82,11 @@ void watchSteam(uint32_t nowMs) {
   faults::goodNews(event == steam_watch::Event::kFinished ? GoodNews::kSteamFinished : GoodNews::kSteamTimedOut);
 }
 
-// E7: heater at full output for a long time without the temperature rising. (In steam mode it can be off at full output: readAndControl)
+// E7: heater at full output for a long time without the temperature rising. In steam mode only on the way up: at steam heat it is on
+// all the time and rises no further, because of the steam or the machine's own thermostat.
 void watchHeaterWorks(uint32_t nowMs) {
-  if (s_output < config::kHeaterFullOutput || !s_heaterOn) {
+  const bool full = s_steamMode ? s_heaterOn && !steam_watch::beenReady() : s_output >= config::kHeaterFullOutput;
+  if (!full) {
     s_fullSinceMs = 0;
     return;
   }
@@ -127,10 +129,9 @@ void readAndControl(uint32_t nowMs) {
   }
 
   s_pid.Compute();
-  bool heat = s_output >= config::kHeaterOnOutput;
-  // Steam mode: the heater stops in time, before it is hot enough for the machine's own steam thermostat (Skorch, 2026-12-27)
-  if (heat && s_steamMode && steam_watch::enoughHeat(s_steamTarget)) heat = false;
-  setHeater(heat);
+  // Steam mode: full power all the time, and off only well over the steam temperature (Skorch, 2026-12-27, V2.4.4). The PID runs on
+  // beside it, so it is ready for "Brew".
+  setHeater(s_steamMode ? s_input < fmin(s_steamTarget + config::kSteamHeaterOffOverC, config::kSteamHeaterMaxC) : s_output >= config::kHeaterOnOutput);
   watchHeaterWorks(nowMs);
   watchSteam(nowMs);
 }

@@ -393,12 +393,7 @@ String statusJson() {
   JsonObject steam = doc["steam"].to<JsonObject>();     // steaming (steam_watch.h, V2.4.2)
   steam["state"]    = steamStateName(s.steamState);     // off, heating, ready, steaming, finished or timedOut (the last two: back in brew mode)
   steam["pumpHeld"] = shot::heldForSteam();             // the brew switch is on, and the pump stays off
-  if (s.steamState != SteamState::kOff) {               // for the log of a test
-    steam["missing"]   = round(steam_watch::missingHeat() * 100) / 100.0;
-    steam["strength"]  = round(steam_watch::heaterStrength() * 100) / 100.0;
-    steam["boilerBar"] = pressure::boilerBarNow();
-    steam["peakC"]     = round((steam_watch::peakAheadC() - s.settings.tempOffsetC) * 100) / 100.0;   // the hottest it would still get, as shown
-  }
+  if (!s.settings.pidOnly) steam["boilerBar"] = pressure::boilerBarNow();   // the pressure in the boiler, steam or not: the steaming screen's graph (V2.4.4)
   doc["pressureBar"]   = s.pressureBar;
   doc["pumpPower"]     = s.pumpPower;
   doc["shotState"]     = shotStateName(s.shotState);

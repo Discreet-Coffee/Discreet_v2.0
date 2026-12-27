@@ -6,7 +6,7 @@
 //
 //    GET  /api/status        everything the screen shows (also "firmware", the version from config.h, "built", and "memory", the free heap and spare stack)
 //                            "steam" (V2.4.2): state off, heating, ready, steaming, finished or timedOut (steam_watch.h); pumpHeld: the
-//                            brew switch is on, but the pump stays off while steam is on; and three numbers for the log of a test
+//                            brew switch is on, but the pump stays off while steam is on; boilerBar (V2.4.4: always, but not in PID only): the pressure in the boiler now
 //    POST /api/adjust        {"parameter":"preinfusionS","delta":1}
 //    POST /api/command       {"command":"tare"}   (steamOn, steamOff, tare, continueShot, flushOn, flushOff,
 //                                                 wifiUseHome, wifiStayOwn,

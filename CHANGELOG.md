@@ -14,6 +14,22 @@ need each other are named in both.
 
 ---
 
+## V2.4.4 (2026-12-27) - flashed 2026-12-27
+
+**Steam made simple: full power, steam at the beep, and only the pressure says when it is over.** Touchscreen V1.5.3 shows that pressure; older ones carry on as they were.
+
+- **Why.** On V2.4.3 the machine's own steam thermostat cut the heater again (27 December, 17:25, at 135.5 C as shown): stopping in time does not work. Skorch: "we'll just have it that the user has to steam when he hits the beeps",
+  and "when you're steaming, the heat is just on 100% of the time". The model of the boiler and everything that hung on it is gone.
+- **The heater** is on all the time in steam mode, and off only at 10 C over the steam temperature (145 with 135 set), or at 165 at the sensor. The PID has no say in steam mode. E6 is as it was.
+- **The end of steaming:** the pressure drops when the valve is opened, stays down for 10 seconds or more, and doubles when it is shut: back to brew, two short beeps. On the log of his real jug, finished about 2.5 s after shutting.
+- **Temperature alone was tried first** (his own idea) on the log of that jug, with 270 settings: none worked. It climbed faster while he steamed (2.5 C in 4 s) than after he shut the valve (2 C in 4 s).
+- **E7 (heater not heating)** counts in steam mode only until it has been at steam heat. After that the heater is on and the temperature does not rise, which would have locked the heater after 5 minutes.
+- **PID only:** it no longer finishes by itself, because there may be no pressure sensor. BREW or CLOSE ends it, or the 10 minutes.
+- `/api/status` has `steam.boilerBar` all the time now, for the graph; the numbers of the model are gone.
+- **Tested on the PC:** 33 of 33 suites, with the logs of the jug and of both thermostat cuts, and the story on the virtual machine with the real touchscreen program.
+- **Weaker, and known:** if the thermostat cuts in during the jug, there is no heat to double the pressure when the valve is shut. It then finishes once the heat is back: 24 to 26 s later on the PC. A valve turned well down can be taken for shut.
+- **Not tested:** real steaming.
+
 ## V2.4.3 (2026-12-27) - flashed 2026-12-27
 
 **The heater stops in time in steam mode, and the pressure says when the steam valve is open.** From Skorch's first logged steaming, on V2.4.2. Touchscreen V1.5.2 is still the
@@ -34,7 +50,7 @@ right one. No web files changed.
   thermostat is not taken for steaming, and the heater would have stopped 8.8 s before it cut in, for 136 C. Thousands of pretend sessions on 20 boilers fitted to those logs (within 0.8 C on the way up, through the
   thermostat and back): the thermostat cuts in in 0 to 0.1% of them, purges finish nothing, the end is noticed in 97 to 100%. The whole story on the virtual machine, with the real touchscreen program.
 - **Weaker:** a valve that is turned down to half or less can be taken for shut (up to 1% of the pretend sessions).
-- **On the machine:** settings, tank count and profiles kept, no alerts. Real steaming with it: not yet.
+- **On the machine:** settings, tank count and profiles kept, no alerts. Real steaming with it: the thermostat cut in all the same, 12 s after the beep, so V2.4.4 does it another way.
 
 ## V2.4.2 (2026-12-27) - flashed 2026-12-27
 
