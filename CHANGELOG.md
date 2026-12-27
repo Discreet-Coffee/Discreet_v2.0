@@ -14,7 +14,9 @@ need each other are named in both.
 
 ---
 
-## V2.4.6 (2026-12-27) - flashed 2026-12-27
+## V2.4.6 (2026-12-27) - flashed and released 2026-12-27
+
+The release holds everything from V2.4.1 on.
 
 **The water tank question: not empty yet, it's empty, or refilled.** Goes with touchscreen V1.5.4; older ones still work, with their old buttons. Changed web files: `index.html`, `app.js`, `api.js`, `app.css`.
 
