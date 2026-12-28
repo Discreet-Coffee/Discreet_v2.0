@@ -7,10 +7,13 @@
 //    GET  /api/status        everything the screen shows (also "firmware", the version from config.h, "built", and "memory", the free heap and spare stack)
 //                            "steam" (V2.4.2): state off, heating, ready, steaming, finished or timedOut (steam_watch.h); pumpHeld: the
 //                            brew switch is on, but the pump stays off while steam is on; boilerBar (V2.4.4: always, but not in PID only): the pressure in the boiler now
+//                            "weightG" is smoothed for showing, and "loadCellNoiseG" is how much one reading differs from the next
+//                            by itself: about 0.05 on a good load cell, so a way to check its wiring (V2.4.8, shown_weight.h)
 //    POST /api/adjust        {"parameter":"preinfusionS","delta":1}
 //    POST /api/command       {"command":"tare"}   (steamOn, steamOff, tare, continueShot, flushOn, flushOff,
 //                                                 wifiUseHome, wifiStayOwn,
 //                                                 weightOn, weightOff, valveRelayOn, valveRelayOff,
+//                                                 valveRelayHigh, valveRelayLow (its jumper on H or L, V2.4.8),
 //                                                 maintenanceContinue, maintenanceCancel)
 //    POST /api/wifi          {"ssid":"MyNet","password":"..."}  new Wi-Fi details: saved, then tried at once (V2.2.1)
 //    GET  /api/config        the saved settings

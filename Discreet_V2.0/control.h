@@ -37,6 +37,8 @@ enum class Command : uint8_t {
   kWeightOff,      // weighing off: no zeroing and no weight stop. Ignored while the brew switch is on
   kValveRelayOn,   // the 3-way valve relay is fitted (V2.4.0). Saved. Ignored while the brew switch is on
   kValveRelayOff,  // it is not: never driven, and predicted weight goes off
+  kValveRelayHigh, // its jumper is on H (V2.4.8). Saved. Ignored while the brew switch is on
+  kValveRelayLow,  // its jumper is on L
   kMaintenanceContinue,   // a shot in Maintenance: carry on (shot.h)
   kMaintenanceCancel,
 };

@@ -87,7 +87,7 @@ const char* restartReason() {
 }
 
 void setup() {
-  valve::begin();                           // first of all, so the relay can never pulse on at start-up
+  valve::begin();                           // first of all: the relay's pin is left alone, so it can not pulse on at start-up
   temperature::heaterOff();                 // and the heater is driven off, not left floating during Wi-Fi
   Serial.begin(config::kSerialBaud);
   delay(config::kBootSettleMs);
@@ -103,6 +103,7 @@ void setup() {
   //    the card running breaks the card.
   storage::begin();
   const LoadSource loaded = settings::load();
+  valve::setOnHigh(settings::active().valveRelayHigh);   // now it is known which signal is "off": driven from here on
   const bool cardWasThere = storage::isMounted();
   storage::end();
 
@@ -151,6 +152,7 @@ void loop() {
   pressure::update(shot::pressureReadable(), now);
   temperature::update(now);
   valve::setFitted(settings::active().valveRelay);   // the 3-way valve relay setting (V2.4.0)
+  valve::setOnHigh(settings::active().valveRelayHigh);   // and which way its jumper is (V2.4.8)
   shot::update(now);
   steam_watch::brewSwitch(shot::brewSwitchOn());
   if (shot::brewSwitchOn() && !shot::heldForSteam()) steam_watch::dismiss();   // a shot or a flush: "steaming finished" is over

@@ -422,6 +422,7 @@ String statusJson() {
   water["ask"]   = shot::tankAsk();                     // the question is open (POST /api/tank); a shot waits for it if the brew switch is on
   water["remindIn"] = tank::remindIn();                 // put off: this many shots go ahead before it asks again (V2.4.6)
   doc["weightG"]       = s.weightG;
+  doc["loadCellNoiseG"] = roundf(s.loadCellNoiseG * 100.0f) / 100.0f;
   doc["weightOn"]      = s.settings.weightOn;        // the weight tile's switch (2026-12-11)
   doc["predictedG"]    = s.predictedG;               // predicted weight (predict.h), whatever the source
   doc["pumpedG"]       = s.pumpedG;
@@ -459,6 +460,7 @@ String statusJson() {
   set["logShots"]       = s.settings.logShots;
   set["predictLearned"] = s.settings.predictLearned;
   set["valveRelay"]     = s.settings.valveRelay;
+  set["valveRelayHigh"] = s.settings.valveRelayHigh;
   set["tankLitres"]     = s.settings.tankLitres;
 
   JsonObject live = doc["live"].to<JsonObject>();

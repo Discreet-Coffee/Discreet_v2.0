@@ -67,6 +67,10 @@ void run(Command command) {
     case Command::kValveRelayOff:
       if (!shot::brewSwitchOn()) settings::setValveRelay(command == Command::kValveRelayOn);
       break;
+    case Command::kValveRelayHigh:
+    case Command::kValveRelayLow:
+      if (!shot::brewSwitchOn()) settings::setValveRelayHigh(command == Command::kValveRelayHigh);
+      break;
     case Command::kMaintenanceContinue: shot::continueInMaintenance(); break;
     case Command::kMaintenanceCancel:   shot::cancelInMaintenance(); break;
   }
@@ -98,6 +102,8 @@ const CommandName kCommands[] = {
     {"weightOff", Command::kWeightOff},
     {"valveRelayOn", Command::kValveRelayOn},
     {"valveRelayOff", Command::kValveRelayOff},
+    {"valveRelayHigh", Command::kValveRelayHigh},
+    {"valveRelayLow", Command::kValveRelayLow},
     {"maintenanceContinue", Command::kMaintenanceContinue},
     {"maintenanceCancel", Command::kMaintenanceCancel},
 };

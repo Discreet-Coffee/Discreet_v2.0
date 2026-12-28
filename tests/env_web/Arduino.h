@@ -23,7 +23,8 @@ inline std::map<int, int>& analogValues() { static std::map<int, int> p; return 
 inline uint32_t millis() { return fakeNow(); }
 inline std::map<int, int>& pinModes() { static std::map<int, int> p; return p; }
 inline void pinMode(int pin, int mode) { pinModes()[pin] = mode; }
-inline void digitalWrite(int pin, int level) { pinLevels()[pin] = level; if (pin == 4) edges().push_back({fakeNow(), level}); }
+inline std::map<int, int>& pinSeen() { static std::map<int, int> p; return p; }      // every level a pin has ever been given: 1 = LOW, 2 = HIGH, 3 = both
+inline void digitalWrite(int pin, int level) { pinLevels()[pin] = level; pinSeen()[pin] |= level ? 2 : 1; if (pin == 4) edges().push_back({fakeNow(), level}); }
 inline int digitalRead(int pin) { return pinInputs().count(pin) ? pinInputs()[pin] : pinLevels()[pin]; }
 inline int analogRead(int pin) { return analogValues()[pin]; }
 #ifndef constrain

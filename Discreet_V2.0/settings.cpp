@@ -43,6 +43,7 @@ float getValue(const Settings& s, Id id) {
     case Id::kLogShots:       return s.logShots ? 1.0f : 0.0f;
     case Id::kPredictLearned: return s.predictLearned ? 1.0f : 0.0f;
     case Id::kValveRelay:     return s.valveRelay ? 1.0f : 0.0f;
+    case Id::kValveRelayHigh: return s.valveRelayHigh ? 1.0f : 0.0f;
     case Id::kTankLitres:     return s.tankLitres;
     case Id::kCount:          break;
   }
@@ -68,6 +69,7 @@ void setValue(Settings& s, Id id, float v) {
     case Id::kLogShots:       s.logShots = (v != 0.0f); break;
     case Id::kPredictLearned: s.predictLearned = (v != 0.0f); break;
     case Id::kValveRelay:     s.valveRelay = (v != 0.0f); break;
+    case Id::kValveRelayHigh: s.valveRelayHigh = (v != 0.0f); break;
     case Id::kTankLitres:     s.tankLitres = v; break;
     case Id::kCount:          break;
   }
@@ -76,7 +78,7 @@ void setValue(Settings& s, Id id, float v) {
 Id idAt(uint8_t i) { return static_cast<Id>(i); }
 
 // The on/off settings, kept as true/false in the file.
-bool isSwitch(Id id) { return id == Id::kPidOnly || id == Id::kWeightOn || id == Id::kPredictTune || id == Id::kPredictOn || id == Id::kLogShots || id == Id::kPredictLearned || id == Id::kValveRelay; }
+bool isSwitch(Id id) { return id == Id::kPidOnly || id == Id::kWeightOn || id == Id::kPredictTune || id == Id::kPredictOn || id == Id::kLogShots || id == Id::kPredictLearned || id == Id::kValveRelay || id == Id::kValveRelayHigh; }
 
 bool numberAcceptable(const Spec& spec, float v) {
   return !isnan(v) && !isinf(v) && v >= spec.minValue && v <= spec.maxValue &&
@@ -334,6 +336,13 @@ bool setValveRelay(bool fitted) {
   s_active.valveRelay = fitted;
   keepConsistent(s_saved);
   keepConsistent(s_active);
+  s_revision++;
+  return writeSavedToCard();
+}
+
+bool setValveRelayHigh(bool high) {
+  s_saved.valveRelayHigh  = high;
+  s_active.valveRelayHigh = high;
   s_revision++;
   return writeSavedToCard();
 }

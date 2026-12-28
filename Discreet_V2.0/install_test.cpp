@@ -357,8 +357,8 @@ void runValve(double bar) {
   } else {
     char text[200];
     s_valve = Outcome::kFailed;
-    snprintf(text, sizeof(text), "The pressure would not go: %.1f bar left after %u clicks. Check the relay's wiring to the 3-way valve. "
-             "If no relay is fitted, switch it off in Settings, Advanced.", bar, static_cast<unsigned>(s_clicks));
+    snprintf(text, sizeof(text), "The pressure would not go: %.1f bar left after %u clicks. Check the relay's wiring and its jumper (H or L, "
+             "as in Settings, Advanced). If no relay is fitted, switch it off there.", bar, static_cast<unsigned>(s_clicks));
     say(text);
     finish(Phase::kFailed);
   }

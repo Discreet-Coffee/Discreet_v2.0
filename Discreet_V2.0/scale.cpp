@@ -355,6 +355,7 @@ void update(uint32_t nowMs) {
   }
 
   updateCalibration(nowMs);
+  load_cell::setPouring(s_shotActive && !s_holding);
 
   if (!s_shotActive || s_source == ScaleSource::kNone) return;
   if (s_holding) updateHold(nowMs);
@@ -469,6 +470,9 @@ float weightG() {
   if (load_cell::valid()) return load_cell::weightG();
   return 0.0f;
 }
+
+float shownG() { return !ble_scale::connected() && load_cell::valid() ? load_cell::shownG() : weightG(); }
+float noiseG() { return load_cell::valid() ? load_cell::noiseG() : 0.0f; }
 
 float predictedWeightG() { return predictedNowG(); }
 

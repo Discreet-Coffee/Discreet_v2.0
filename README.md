@@ -140,6 +140,10 @@ switch off while an update runs.
 **A 3-way valve relay fitted?** Since V2.4.0, switch on **3-way valve relay fitted** (Settings,
 Advanced), or shots don't let the pressure go at the end.
 
+**Its jumper, L or H.** Since V2.4.8 it can be on either. If a 5 V relay comes on when the machine starts, with the
+jumper on L, put it on H and switch on **Its jumper is on H** below that switch (on the web page, not on the
+touchscreen). The two must match: the wrong way round, the valve stays shut while you brew.
+
 ---
 
 ## Building it yourself
@@ -178,7 +182,7 @@ and ArduinoJson 7.4.3, the same as the firmware). They run the firmware logic ag
 | Pressure sensor (0 to 12 bar, 0 to 3.3 V) | 34 |
 | Buzzer | 4 |
 | Load cell (HX711) DT / SCK | 16 / 17 |
-| Pressure release relay (active low) | 27 |
+| Pressure release relay (its High/Low jumper on L, or on H: see below) | 27 |
 
 ---
 

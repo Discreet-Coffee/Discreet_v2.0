@@ -30,7 +30,7 @@ static String decode(size_t from) {
   return out; }
 static bool headsUpSeen(uint8_t n) { AlertEvent ev[16]; const uint8_t k = faults::recentEvents(ev, 16); for (uint8_t i = 0; i < k; i++) if (ev[i].kind == BeepKind::kHeadsUp && ev[i].number == n) return true; return false; }
 static void runLoop(uint32_t ms, double temp = 93.0) { uint32_t end = fakeNow() + ms; while (fakeNow() < end) { fakeNow() += 1; ThermoFake::value() = temp; if (fakeNow() % 100 == 0) load_cell::step(fakeNow()); loop(); } }
-static void bootScenario() { wifiApOn() = false; edges().clear(); pinLevels().clear(); pinInputs().clear(); pinInputs()[pins::kDimmerSync] = 1; fakeNow() = 100000; fakeState().mountOk = true; wifiUp() = true; HxFake::ready() = true; HxFake::units() = 0; ThermoFake::value() = 93; PidFake::forced() = 0; }
+static void bootScenario() { wifiApOn() = false; edges().clear(); pinLevels().clear(); pinSeen().clear(); pinInputs().clear(); pinInputs()[pins::kDimmerSync] = 1; fakeNow() = 100000; fakeState().mountOk = true; wifiUp() = true; HxFake::ready() = true; HxFake::units() = 0; ThermoFake::value() = 93; PidFake::forced() = 0; }
 
 int main(int argc, char** argv) {
   const int only = argc > 1 ? atoi(argv[1]) : 0; int idx = 0;
@@ -108,10 +108,13 @@ int main(int argc, char** argv) {
     CHECK(wifiApOn() && wifi_mode::ownReason() == wifi_mode::OwnReason::kNotSet && !headsUpSeen(8), "no Wi-Fi set: its own network, with no H8"); }
   }
   idx++; if (only == 0 || only == idx) {
-  // The valve relay is a setting (V2.3.13), off in settings files from before it: once as not fitted, once as fitted.
-  for (const bool relay : {false, true}) {
-  printf("A whole shot with the load cell, the valve relay %s:\n", relay ? "fitted" : "not fitted");
-  { wipe(); put("/config.json", legacy); bootScenario(); setup(); runLoop(15000); size_t e0 = edges().size();
+  // The valve relay is a setting (V2.3.13), off in settings files from before it: once as not fitted, once as fitted, and once
+  // with its jumper on H (V2.4.8).
+  struct Way { bool fitted, high; };
+  for (const Way way : {Way{false, false}, Way{true, false}, Way{true, true}}) { const bool relay = way.fitted; const int on = way.high ? HIGH : LOW, off = way.high ? LOW : HIGH;
+  printf("A whole shot with the load cell, the valve relay %s:\n", !relay ? "not fitted" : way.high ? "fitted, its jumper on H" : "fitted");
+  { std::string file(legacy); if (way.high) file.insert(1, "\"valveRelayHigh\":true,"); wipe(); put("/config.json", file.c_str()); bootScenario(); setup(); runLoop(15000); size_t e0 = edges().size();
+    CHECK(pinSeen()[pins::kValveRelay] == (way.high ? 1 : 2), "from the first moment the relay is only ever told to be off");
     CHECK(!settings::active().valveRelay, "an old settings file: relay not fitted"); settings::setValveRelay(relay);
     HxFake::units() = 0; load_cell::step(fakeNow()); 
     // brew switch on, pressure builds, water starts to reach the cup after pre-infusion
@@ -126,10 +129,10 @@ int main(int argc, char** argv) {
     printf("  [debug] sawHold=%d pre=%d ext=%d stopMs=%ld state=%d trust=%d source=%d holding=%d fault=%d weight=%.1f lcvalid=%d\n", sawHold, sawPreinf, sawExtraction, stopMs, (int)shot::state(), (int)scale::trust(), (int)scale::source(), scale::holding(), (int)faults::current(), scale::weightG(), load_cell::valid());
     CHECK(sawHold && sawPreinf && sawExtraction, "the shot goes through hold, pre-infusion and extraction");
     CHECK(stopMs > 0 && pump::power() == 0 && DimHistory::last() == 0, "stopped by weight, pump off");
-    CHECK(pinLevels()[pins::kValveRelay] == (relay ? LOW : HIGH), relay ? "valve relay released" : "not fitted: the relay is never driven");
+    CHECK(pinLevels()[pins::kValveRelay] == (relay ? on : off), relay ? "valve relay released" : "not fitted: the relay is never driven");
     CHECK(settings::live().preinfusionS == 8, "pre-infusion setting untouched");
     pinInputs()[pins::kDimmerSync] = 1; runLoop(300);
-    CHECK(!shot::brewSwitchOn() && pinLevels()[pins::kValveRelay] == HIGH, "brew switch off: idle, valve closed"); CHECK(decode(e0) == "", "no beeps and no errors during a normal shot");
+    CHECK(!shot::brewSwitchOn() && pinLevels()[pins::kValveRelay] == off, "brew switch off: idle, valve closed"); CHECK(decode(e0) == "", "no beeps and no errors during a normal shot");
     CHECK(settings::active().tankLitres > 2.09f && settings::active().tankLitres < 2.11f && tank::leftG() > 1900 && tank::leftG() < 2095 && has("/tank.json"), "an old settings file: a 2.1 l tank, and the water of this shot is counted and saved"); }
   }
   }

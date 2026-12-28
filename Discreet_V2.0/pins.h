@@ -39,10 +39,7 @@ constexpr uint8_t kLoadCellData  = 16;    // DT
 constexpr uint8_t kLoadCellClock = 17;    // SCK
 
 // ---- Pressure release valve relay -----------------------------------------
-constexpr uint8_t kValveRelay = 27;
-// The relay module switches ON when the pin is LOW. Set to false if you fit an
-// active-high module.
-constexpr bool kValveRelayActiveLow = true;
+constexpr uint8_t kValveRelay = 27;       // on with a low or a high signal: the valveRelayHigh setting (valve.h)
 
 // ---- Spare pins (for the notes of whoever extends this) ---------------------
 //  Free and safe to use:   14

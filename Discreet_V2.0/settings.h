@@ -101,6 +101,9 @@ bool setPredictLearned(bool done);
 // Off also switches predicted weight off: it needs the valve. False if the card could not be written.
 bool setValveRelay(bool fitted);
 
+// Which way that relay's jumper is (V2.4.8): true = H, a high signal switches it on. Saved at once.
+bool setValveRelayHigh(bool high);
+
 // The saved settings as JSON text. legacyKeys = true uses the prototype's key
 // names (and leaves out settings the prototype did not have). Returns the
 // length written, or 0 if the buffer is too small.
