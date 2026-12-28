@@ -32,7 +32,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.4.8";
+constexpr const char* kFirmwareVersion = "V2.4.9";
 
 // ---------------------------------------------------------------------------
 //  2. Control loop timing
@@ -209,9 +209,11 @@ constexpr uint32_t kShownReadingMs        = 70;      // readings closer together
 constexpr uint8_t  kShownStillReadings    = 20;      // still: the average of this many (2 s). TUNE
 constexpr uint8_t  kShownPourReadings     = 30;      // pouring: the line through this many (3 s). TUNE
 constexpr uint8_t  kShownLineReadings     = 10;      // too few for a line, or to follow zero, under this
-constexpr float    kShownHoldG            = 0.1f;    // still: the number changes once the average has moved by this, or by the noise if that is more. TUNE
-constexpr float    kShownChangeG          = 1.0f;    // two readings this far from the rest (or 3 times the noise): put on or lifted off. TUNE
-constexpr float    kShownClimbG           = 0.3f;    // pouring: it climbs by at least this over the line (or by the noise). TUNE
+constexpr float    kShownHoldG            = 0.1f;    // still: the number changes once the average has moved by this ...
+constexpr float    kShownHoldNoises       = 1.5f;    // ... or by this many times the noise, if that is more. TUNE
+constexpr float    kShownChangeG          = 1.0f;    // two readings this far from the rest: put on or lifted off ...
+constexpr float    kShownChangeNoises     = 4.0f;    // ... or this many times the noise, if that is more. TUNE (bursts of 3 times it were common on Skorch's, 28 December 2026)
+constexpr float    kShownClimbG           = 0.3f;    // climbing: by at least this over the line, or by the noise (3 times it with no shot running). TUNE
 constexpr float    kShownNoiseShare       = 0.03f;   // how quickly the noise is learnt: about 3 s
 constexpr float    kShownZeroG            = 1.0f;    // no shot running: less than this counts as zero wandering ...
 constexpr float    kShownZeroShare        = 0.02f;   // ... and is followed this much a reading (about 5 s)

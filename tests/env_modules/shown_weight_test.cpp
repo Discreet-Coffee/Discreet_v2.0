@@ -46,7 +46,17 @@ int main(int argc, char** argv) {
     const Seen now = shots(0.05f, all, false), before = shots(0.05f, all, true); printf("  a shot: %.2f g from the cup (it was %.2f), 95%% of the time under %.2f (%.2f), %.1f steps back a minute (%.1f)\n", now.off, before.off, now.off95, before.off95, now.back, before.back);
     CHECK(now.off < 0.15 && now.off95 < 0.4 && now.back < 1.5 && now.off < before.off / 3, "a real shot: it keeps up with the cup, where it used to trail half a gram behind"); }
 
-  printf("One that jumps about by a gram (28 December 2026, a new board):\n");
+  // The first version (V2.4.8) was tested with even noise, and 14 changes in 45 s got through on the real machine: real noise comes in bursts
+  printf("Skorch's own noise, as recorded on 28 December 2026 (a new board, half a gram, in bursts):\n");
+  { std::vector<float> own; char path[300], line[200]; snprintf(path, sizeof(path), "%s/load_cell_noise_2026-12-28.csv", argc > 1 ? argv[1] : "tests/data"); FILE* f = fopen(path, "r"); float ms, g; while (f && fgets(line, sizeof(line), f)) if (sscanf(line, "%f,%f", &ms, &g) == 2) own.push_back(g); if (f) fclose(f);
+    CHECK(own.size() > 250, "the recording is there"); float mean = 0; for (float x : own) mean += x / own.size(); for (float& x : own) x -= mean; const size_t n = own.size(); auto from = [&](size_t i) { return own[i % (2 * n) < n ? i % n : n - 1 - i % n]; };   // to and fro
+    for (float weight : {0.0f, 212.4f}) { shown_weight::zero(); std::string last; int changes = 0; float worst = 0; for (size_t i = 0; i < 8 * n; i++) { const float v = add(weight + from(i)); if (i < 100) continue; if (!last.empty() && last != text(v)) changes++; last = text(v); worst = std::max(worst, fabsf(v - weight)); }
+      printf("  still at %.1f g for %.0f s: the number changed %d times, %.2f g off at the most, noise %.2f\n", weight, 0.8 * n, changes, worst, shown_weight::noiseG()); CHECK(changes <= 12 && worst < 0.9f, "it stands still: at most one small step in 20 s"); }
+    shown_weight::zero(); for (int i = 0; i < 200; i++) add(from(i)); float most = 0; for (int i = 0; i < 600; i++) { const int b = i % 50; most = std::max(most, fabsf(add(from(i) + (b < 3 ? (i / 50 % 2 ? 1.6f : -1.6f) : 0)))); } printf("  with a burst of 1.6 g more, 0.3 s long, every 5 s: %.2f g off at the most\n", most); CHECK(most < 0.9f, "and it is not taken for something put on it (8 minutes on the real machine had about 15 of those)");
+    std::vector<float> err; int back = 0; double seconds = 0; size_t k = 0; for (auto& c : all) { shown_weight::zero(); for (int i = 0; i < 60; i++) add(from(k++)); float last = 0; for (size_t i = 0; i < c.size(); i++) { const float v = add(c[i] + from(k++), true); if (i % 3 || c[i] < 1) continue; seconds += 0.3; err.push_back(fabsf(v - c[i])); if (v < last - 0.15f) back++; last = v; } }
+    std::sort(err.begin(), err.end()); printf("  a shot: %.2f g from the cup, 95%% of the time under %.2f, %.1f steps back a minute\n", err[err.size() / 2], err[err.size() * 95 / 100], 60 * back / seconds); CHECK(err[err.size() / 2] < 0.4 && err[err.size() * 95 / 100] < 1.0 && 60 * back / seconds < 1.5, "and a shot is followed, with hardly a step back"); }
+
+  printf("One that jumps about by a gram:\n");
   { Seen now = still(1.5f, 0, false), before = still(1.5f, 0, true); printf("  still: the number changes in %.0f%% of the looks (it was %.0f%%), %.2f g off (%.2f)\n", now.changes, before.changes, now.off, before.off);
     CHECK(now.changes < 3 && before.changes > 80 && now.off95 < 1.6, "nothing on it: the number stays put");
     now = still(1.5f, 212.4f, false); CHECK(now.changes < 3 && now.off95 < 1.8, "with a cup on it as well, within about a gram and a half");
@@ -64,6 +74,10 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 40; i++) v = add(900 * 0.003f + 18); CHECK(fabsf(v - 18) < 0.3f, "and what is put on it is weighed from there");
     shown_weight::zero(); for (int i = 0; i < 900; i++) v = add(i * 0.003f, true); CHECK(v > 2.4f, "in a shot nothing is taken for wandering: very slow drops are all counted");
     shown_weight::zero(); float a = 0; for (int i = 0; i < 100; i++) a = add(i < 60 ? i * 0.2f : 12.0f, true); CHECK(fabsf(a - 12) < 0.1f, "the pour stops: so does the number"); }
+
+  printf("Adding a little at a time with no shot running (beans, water):\n");
+  for (float rate : {0.5f, 1.0f, 2.0f, 4.0f}) { shown_weight::zero(); for (int i = 0; i < 150; i++) add(0.05f * gauss()); float w = 0, v = 0, worst = 0; for (int i = 0; w < 18; i++) { w = std::min(18.0f, w + rate / 10); v = add(w + 0.05f * gauss()); if (w > 4) worst = std::max(worst, fabsf(v - w)); } for (int i = 0; i < 25; i++) v = add(18 + 0.05f * gauss());
+    printf("  %.1f g a second: %.2f g behind at the most, and %.1f in the end\n", rate, worst, v); CHECK(worst < 0.4f + 0.3f * rate && fabsf(v - 18) < 0.8f, "followed, a third of a second behind at the most, and right in the end"); }
 
   printf("A fast board (50 readings a second) shows the same:\n");
   { shown_weight::zero(); float v = 0, most = 0; for (int i = 0; i < 1500; i++) { T += 20; const float c = i < 500 ? 0 : (i - 500) * 0.04f; shown_weight::add(c + 0.4f * gauss(), T, true); v = shown_weight::grams(); if (i > 700) most = std::max(most, fabsf(v - c)); } CHECK(most < 1.3f && fabsf(v - 40) < 0.8f, "2 g a second, followed all the way"); }

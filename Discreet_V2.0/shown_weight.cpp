@@ -68,33 +68,29 @@ void add(float g, uint32_t nowMs, bool pouring) {
   s_count = 0;
   s_sinceMs = nowMs;
 
-  // How much they jump about by themselves. A real change counts for little (the limit), or it would look like noise.
-  const float noise = s_noiseG;
-  const float jump = fminf(fabsf(g - s_last), config::kShownChangeG + 4.0f * noise);
-  s_noiseG = noise + config::kShownNoiseShare * (jump / 1.13f - noise);          // (1.13: from the average step to the usual spread)
-  const float hold = fmaxf(config::kShownHoldG, s_noiseG);
-
   const float newest = middleOf(g, s_last, s_before) - s_drift;
   s_before = s_last;
   s_last = g;
   keep(static_cast<uint8_t>((pouring ? config::kShownPourReadings : config::kShownStillReadings) - 1));
   s_w[s_n++] = newest;
 
-  float v = average();
+  // Still: the average. Climbing: the end of the straight line through them. In a shot coffee is expected, so a small climb
+  // will do; with no shot running it has to be a clear one.
+  float v = average(), line = v;
   bool climbing = false;
-  if (pouring && s_n >= config::kShownLineReadings) {
+  if (s_n >= config::kShownLineReadings) {
     const float perReading = slope();
-    climbing = perReading * (s_n - 1) > fmaxf(config::kShownClimbG, s_noiseG);   // by more than the noise
+    line += perReading * ((s_n - 1) / 2.0f + 1.0f);                              // (+ 1: the middle one of three is one behind)
+    climbing = perReading * (s_n - 1) > fmaxf(config::kShownClimbG, (pouring ? 1.0f : 3.0f) * s_noiseG);
     if (climbing) {
-      v += perReading * ((s_n - 1) / 2.0f + 1.0f);                               // (+ 1: the middle one of three is one behind)
       const float a = s_w[s_n - 1], b = s_w[s_n - 2], c = s_w[s_n - 3];
-      v = fminf(v, fmaxf(a, fmaxf(b, c)) + s_noiseG);                            // when the pour stops, so does the number
+      v = fminf(line, fmaxf(a, fmaxf(b, c)) + s_noiseG);                         // when the pour stops, so does the number
     }
   }
 
   // Put on or lifted off: a long way from the rest, on the same side. The number waits for two in a row that agree, so
   // it never shows a weight in between (or for the fourth: it is still moving, being filled fast).
-  const float away = newest - v, limit = fmaxf(config::kShownChangeG, 3.0f * s_noiseG);
+  const float away = newest - v, limit = fmaxf(config::kShownChangeG, config::kShownChangeNoises * s_noiseG);
   if (fabsf(away) > limit) {
     s_far = away > 0 ? (s_far > 0 ? s_far + 1 : 1) : (s_far < 0 ? s_far - 1 : -1);
     const bool agree = s_n > 1 && fabsf(newest - s_w[s_n - 2]) <= limit;
@@ -105,6 +101,11 @@ void add(float g, uint32_t nowMs, bool pouring) {
     return;
   }
   s_far = 0;
+
+  // How far one reading is from the line, by itself (1.25: from the average distance to the usual spread). Never more than
+  // the limit: a cup being put down, or one wild reading, is not noise.
+  s_noiseG = s_noiseG + config::kShownNoiseShare * (1.25f * fminf(fabsf(g - s_drift - line), limit) - s_noiseG);
+  const float hold = fmaxf(config::kShownHoldG, config::kShownHoldNoises * s_noiseG);
 
   if ((climbing && v > s_shownG) || fabsf(v - s_shownG) >= hold) s_shownG = v;
 

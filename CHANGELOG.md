@@ -14,6 +14,21 @@ need each other are named in both.
 
 ---
 
+## V2.4.9 (2026-12-28) - flashed 2026-12-28, not released
+
+**The weight on the screens stands still on a noisy load cell too.** Only `shown_weight` changed; the page files are V2.4.8's, and the weight stop is not touched.
+
+- **Why.** V2.4.8 on Skorch's machine: idle for 8 minutes, the number still changed 16 to 29 times a minute, mostly in bursts of 1 to 2 g. Real noise comes in bursts, several readings off the same way; V2.4.8 was tested with even noise
+  and measured the step from one reading to the next, which a burst hides.
+- **The noise is now how far a reading is from the line through the others,** and never more than what counts as a real change, so a cup being put down is not noise.
+- The number is held until the average has moved by 1.5 times the noise, and something has been put on or lifted off when two readings are 4 times the noise away (at least 1 g).
+- **A clear climb with no shot running is followed as well** (beans or water, a little at a time).
+- **Tested on the PC** with 30 seconds of his own noise, recorded before V2.4.8 went on (`tests/data/load_cell_noise_2026-12-28.csv`): 5 small changes in 4 minutes with a cup on it, none with nothing on it, and none from extra bursts like the
+  ones on his machine. A shot: 0.32 g from the cup, 95% of the time under 0.75.
+- **On the machine** (Skorch's, over Wi-Fi): settings and tank count kept, no alerts. Watched for 9 minutes while it heated from 30 to 90 C: the number changed 15 times in all, where V2.4.8's changed 16 to 29 times a minute, and
+  10 of those were just after his scale's board had restarted (TESTING.md). It showed -450 g for an instant once, when two dead readings came one after the other.
+- **Not tested:** a shot on the real machine.
+
 ## V2.4.8 (2026-12-28) - flashed 2026-12-28, not released
 
 **A steady weight on the screens, and a valve relay that works on 5 V.** Any touchscreen from V1.5.0 on: it shows the machine's number as it is. Changed web files: `app.js`, `app.css`.

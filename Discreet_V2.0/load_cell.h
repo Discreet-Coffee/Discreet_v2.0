@@ -18,7 +18,7 @@ void begin();
 
 float    weightG();       // smoothed weight in grams, zero at the last tare: what the weight stop uses
 float    shownG();        // the same weight for the displays: steady, and quicker when it really changes (shown_weight.h)
-float    noiseG();        // how much one reading differs from the next by itself: about 0.05 g on a good load cell
+float    noiseG();        // how far one reading is off by itself: about 0.05 g on a good load cell
 bool     valid();         // true while readings keep arriving
 uint32_t sampleCount();   // goes up by one for every new reading
 

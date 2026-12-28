@@ -10,8 +10,8 @@
   new install test has passed every time, with the relay on, and shots stop by themselves on the weight: two with coffee on 25 December (TESTING.md).
 - **On his machine and screen now: V2.4.6 and V1.5.4** (27 December, the released files): the machine notices when steaming is over and goes back to brew by itself. Full power all the time in steam mode, and
   only the pressure says when the steam valve is opened and shut. V2.4.1 is in it (25 December: a hand or a spoon on the scale mid-shot no longer ends the shot early).
-- **On his machine since 28 December: V2.4.8,** not released: his new board's 5 V relay has its jumper on H, which is a setting now, and the weight on the screens jumps about much less. His load cell is noisy since the new
-  board went in (0.45 g a reading; it was about 0.05): TODO.md.
+- **On his machine since 28 December: V2.4.9,** not released: his new board's 5 V relay has its jumper on H, which is a setting now (V2.4.8), and the weight on the screens stands still. His load cell is noisy since the new
+  board went in (0.5 g a reading; it was about 0.05), and its HX711 board restarts now and then: TODO.md.
 - **After it:** small releases as V2.4.x and V1.5.x. What to do next is in TODO.md: predicted weight stopping real shots, the ideas
   from the Wi-Fi trouble (item 43), and the rest of the review of 22 December, one point at a time (item 41).
 - **Tests:** 34 suites, run in WSL on Skorch's PC and on GitHub on every push to `main` or `dev`.
