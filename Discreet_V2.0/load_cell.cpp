@@ -6,6 +6,7 @@
 #include "config.h"
 #include "pins.h"
 #include "settings.h"
+#include "shown_weight.h"
 
 namespace load_cell {
 
@@ -19,6 +20,7 @@ volatile float    s_weightG = 0;
 volatile bool     s_valid = false;
 volatile uint32_t s_sampleCount = 0;
 volatile bool     s_tareRequested = false;
+volatile bool     s_pouring = false;
 
 // Only the task touches these.
 bool     s_boardThere = false;    // an HX711 has answered (boardThere)
@@ -90,8 +92,10 @@ void step(uint32_t nowMs) {
       if (s_tareRequested) {
         s_tareOffset = s_smoothed;
         s_tareRequested = false;
+        shown_weight::zero();
       }
       s_weightG = s_smoothed - s_tareOffset;
+      shown_weight::add(raw - s_tareOffset, nowMs, s_pouring);
       s_lastSampleMs = nowMs;
       s_sampleCount = s_sampleCount + 1;
     }
@@ -100,9 +104,12 @@ void step(uint32_t nowMs) {
 }
 
 float    weightG()     { return s_weightG; }
+float    shownG()      { return shown_weight::grams(); }
+float    noiseG()      { return shown_weight::noiseG(); }
 bool     valid()       { return s_valid; }
 uint32_t sampleCount() { return s_sampleCount; }
 void     requestTare() { s_tareRequested = true; }
+void     setPouring(bool on) { s_pouring = on; }
 
 // The least stack the task has had spare since it started, in bytes (-1 if not running).
 int32_t stackSpareBytes() { return s_task ? static_cast<int32_t>(uxTaskGetStackHighWaterMark(s_task)) : -1; }

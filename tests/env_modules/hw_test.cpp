@@ -29,9 +29,17 @@ static void o_GetPressure(unsigned long now, int raw) {
 int main() {
   srand(12345);
   printf("Valve:\n");
-  { valve::begin(); CHECK(pinLevels()[pins::kValveRelay] == HIGH && !valve::isReleased(), "off at start-up = pin HIGH (active-low relay)");
-    valve::release(); CHECK(pinLevels()[pins::kValveRelay] == LOW && valve::isReleased(), "released = pin LOW");
-    valve::close(); CHECK(pinLevels()[pins::kValveRelay] == HIGH && !valve::isReleased(), "closed = pin HIGH"); }
+  { const int pin = pins::kValveRelay; valve::begin(); CHECK(pinModes()[pin] == INPUT && !pinLevels().count(pin) && !valve::isReleased(), "at start-up the pin is left alone: no signal, so the relay is off whichever way its jumper is");
+    valve::close(); CHECK(pinModes()[pin] == INPUT && !pinLevels().count(pin), "and nothing drives it until the settings are read");
+    valve::setOnHigh(false); CHECK(pinModes()[pin] == OUTPUT && pinLevels()[pin] == HIGH && !valve::isReleased(), "jumper on L: off = pin HIGH");
+    valve::release(); CHECK(pinLevels()[pin] == LOW && valve::isReleased(), "released = pin LOW");
+    valve::close(); CHECK(pinLevels()[pin] == HIGH && !valve::isReleased(), "closed = pin HIGH");
+    valve::setOnHigh(true); CHECK(pinLevels()[pin] == LOW && !valve::isReleased(), "jumper on H (V2.4.8): off = pin LOW");
+    valve::release(); CHECK(pinLevels()[pin] == HIGH && valve::isReleased(), "released = pin HIGH");
+    valve::setOnHigh(false); CHECK(pinLevels()[pin] == LOW && valve::isReleased(), "the setting changed while it is released: still released"); valve::setOnHigh(true);
+    valve::close(); CHECK(pinLevels()[pin] == LOW && !valve::isReleased(), "closed = pin LOW");
+    valve::setFitted(false); valve::release(); CHECK(pinLevels()[pin] == LOW && !valve::isReleased(), "not fitted: it stays off that way round too"); valve::setFitted(true);
+    pinLevels().erase(pin); valve::begin(); valve::setOnHigh(true); CHECK(pinModes()[pin] == OUTPUT && pinLevels()[pin] == LOW, "a start with the jumper on H: the first signal it ever gets is off"); }
 
   printf("Pump against the prototype's SetPump (random targets and pressures, 2 million ticks):\n");
   { pump::begin(); long compared = 0, mismatches = 0;

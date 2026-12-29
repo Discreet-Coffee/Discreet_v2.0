@@ -368,7 +368,7 @@ body.wide .tile.opv-tile > .btn, body.wide .tile.opv-tile > .btn + .btn { min-he
 body.wide .opv-tile .nav-what { font-size: 16px; }
 .tank-tune { border-top: 1px solid var(--border); padding-top: 14px; }
 body.wide .cal-tile .btns2 { margin-top: auto; grid-template-columns: 90px 1fr; gap: 8px; }
-body.wide .cal-tile .btn { min-height: 52px; font-size: 16px; }
+body.wide .cal-tile .btn { min-height: 44px; font-size: 16px; }
 body.wide .tile { display: flex; flex-direction: column; padding: 12px 14px; }
 body.wide .tile .btns2 { margin-top: auto; gap: 14px; }
 body.wide .tile .btn.pm { min-height: 56px; font-size: 32px; font-weight: 500; }

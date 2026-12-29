@@ -77,6 +77,7 @@ const discreet = (() => {
       learning: !!pa.learning, learnShots: pa.shots || 0, learnNeed: pa.need || 5, learnDone: pa.done !== false,
       predictOn: !!set.predictOn, pidOnly: !!set.pidOnly,
       valveRelay: set.valveRelay !== false,   // the 3-way valve relay is fitted (V2.4.0; older machines do not say)
+      relayHigh: typeof set.valveRelayHigh === 'boolean' ? set.valveRelayHigh : null,   // its jumper is on H, not L (V2.4.8; null: this machine has no such setting)
       maintAsk: !!j.maintenanceAsk,           // a shot in Maintenance waits for an answer
       // the water tank (V2.4.0): watched, litres left by the count, and a shot waiting for an answer
       tank: { on: !!(j.tank && j.tank.on), leftL: (j.tank && j.tank.leftL) || 0, sizeL: set.tankLitres || 0, ask: !!(j.tank && j.tank.ask) },
@@ -620,12 +621,12 @@ const discreet = (() => {
 
   // ========================================================= Controls page ====
   const CTL = [
-    { title: 'BREW TEMP °C', key: 'brewTempC', colour: 'red', value: () => d.setpoint, range: () => limits.brewTempAdjust },
+    { title: 'CURRENT BREW TEMP °C', key: 'brewTempC', colour: 'red', value: () => d.setpoint, range: () => limits.brewTempAdjust },
     { title: 'PRESSURE bar', key: 'extractionPressureBar', colour: 'blue', value: () => d.pressureSetpoint, range: () => limits.live.extractionPressureBar },
     { title: 'PRE-INFUSION sec', key: 'preinfusionS', colour: 'green', value: () => d.preinfS, range: () => limits.live.preinfusionS },
     { title: 'PRE-INF PRESSURE bar', key: 'preinfusionPressureBar', colour: 'teal', value: () => d.preinfBar, range: () => limits.live.preinfusionPressureBar },
     { title: 'BLOOM sec', key: 'bloomS', colour: 'green', value: () => d.bloomS, range: () => limits.live.bloomS },
-    { title: 'BREW WEIGHT g', key: 'targetWeightG', colour: 'blue', value: () => d.targetWeight, range: () => limits.settings.targetWeightG },
+    { title: 'CURRENT BREW WEIGHT g', key: 'targetWeightG', colour: 'blue', value: () => d.targetWeight, range: () => limits.settings.targetWeightG },
   ];
   let ctlTiles = [], profCard = null;
 
@@ -683,9 +684,9 @@ const discreet = (() => {
   // =========================================== Settings, PID and Advanced ====
   // The saved settings these three pages edit (nine, plus the PID ONLY and TUNE PREDICT switches). Save writes them all at once.
   const FIELDS = {
-    brewTempC:     { title: 'BREW TEMP °C', step: 1, dec: 0, colour: 'red' },
-    steamTempC:    { title: 'STEAM TEMP °C', step: 1, dec: 0, colour: 'red' },
-    targetWeightG: { title: 'BREW WEIGHT g', step: 1, dec: 0, colour: 'blue' },
+    brewTempC:     { title: 'DEFAULT BREW TEMP °C', step: 1, dec: 0, colour: 'red' },
+    steamTempC:    { title: 'DEFAULT STEAM TEMP °C', step: 1, dec: 0, colour: 'red' },
+    targetWeightG: { title: 'DEFAULT BREW WEIGHT g', step: 1, dec: 0, colour: 'blue' },
     pidKp:         { title: 'PID Kp proportional', step: 1, dec: 0, colour: 'red' },
     pidKi:         { title: 'PID Ki integral', step: 0.1, dec: 1, colour: 'blue' },
     pidKd:         { title: 'PID Kd derivative', step: 1, dec: 0, colour: 'green' },
@@ -695,7 +696,7 @@ const discreet = (() => {
   const cfg = { loaded: false, dirty: false, v: {}, saveStage: 0, saveStageAt: 0, saving: false };
   const fieldTiles = {};
   const saveCards = [];
-  let graphTile = null, pidSwitch = null, learnSwitch = null, predictSwitch = null, learnLine = null, calStatusEl = null, calInfoEl = null, relaySwitch = null;
+  let graphTile = null, pidSwitch = null, learnSwitch = null, predictSwitch = null, learnLine = null, calStatusEl = null, calInfoEl = null, relaySwitch = null, jumperSwitch = null;
 
   function fieldStep(key, dir) {
     if (!cfg.loaded) return;
@@ -787,7 +788,20 @@ const discreet = (() => {
     if (!want && cfg.v.predictOn) { cfg.v.predictOn = false; refreshFields(); showToast('Predicted weight is off too: it needs the relay'); }
     await command(want ? 'valveRelayOn' : 'valveRelayOff');
   }
-  function refreshRelay() { if (relaySwitch && d && Date.now() - relaySentAt > 1500) relaySwitch.checked = d.valveRelay; }
+  // Which way the relay's own jumper is, L or H (V2.4.8): sent at once too.
+  async function setJumper() {
+    const high = jumperSwitch.checked;
+    if (!d || d.brewOn) { jumperSwitch.checked = !high; showToast('Not while the brew switch is on'); return; }
+    relaySentAt = Date.now();
+    await command(high ? 'valveRelayHigh' : 'valveRelayLow');
+  }
+  function refreshRelay() {
+    if (!relaySwitch || !d) return;
+    jumperSwitch.closest('.pw-row').classList.toggle('hidden', !d.valveRelay || d.relayHigh === null);
+    if (Date.now() - relaySentAt <= 1500) return;
+    relaySwitch.checked = d.valveRelay;
+    jumperSwitch.checked = !!d.relayHigh;
+  }
 
   // SETTINGS:  Brew temp - Steam temp - Brew weight    - Save
   //            PID >     - ADVANCED > - Wi-Fi + files  - Dark mode
@@ -837,7 +851,10 @@ const discreet = (() => {
     el('div', 'ctitle', cal, '3-WAY VALVE / LOAD CELL');
     relaySwitch = switchRow(cal, '3-way valve relay fitted');
     relaySwitch.addEventListener('change', setRelay);
-    calInfoEl = el('div', 'info-line', cal, 'To calibrate the load cell: with nothing on it, tap TARE. Put exactly 400 g on it, wait 3 seconds, then tap CALIBRATE.');
+    jumperSwitch = switchRow(cal, 'Its jumper is on H');
+    jumperSwitch.addEventListener('change', setJumper);
+    jumperSwitch.closest('.pw-row').classList.add('hidden');      // until the machine says a relay is fitted
+    calInfoEl = el('div', 'info-line', cal, 'To calibrate: tap TARE with nothing on it. Put exactly 400 g on, wait 3 seconds, tap CALIBRATE.');
     calStatusEl = el('div', 'info-line hidden', cal, '');
     const cb = el('div', 'btns2', cal);
     const ct = el('button', 'btn blue', cb, 'TARE'); ct.type = 'button';

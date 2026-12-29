@@ -14,6 +14,60 @@ need each other are named in both.
 
 ---
 
+## The release of V2.4.9 (2026-12-29): the web page's names
+
+Released with touchscreen V1.5.5. It holds everything from V2.4.7 on. The firmware is the V2.4.9 below, byte for byte the build on Skorch's machine since 28 December.
+The names came after the tag `v2.4.9`, so they are in the release's SD card files and on `main`, not in the tag.
+
+**CURRENT on the Controls tab, DEFAULT on the Settings tab.** Changed web file: `app.js`. The touchscreen has the same names from V1.5.5.
+
+- Controls: CURRENT BREW TEMP and CURRENT BREW WEIGHT. Settings: DEFAULT BREW TEMP, DEFAULT STEAM TEMP and DEFAULT BREW WEIGHT (Skorch). Only the names changed.
+- **Tested:** the page script checks, and both tabs opened from the real machine at phone and computer width.
+
+## V2.4.9 (2026-12-28) - flashed 2026-12-28, released 2026-12-29
+
+**The weight on the screens stands still on a noisy load cell too.** Only `shown_weight` changed; the page files are V2.4.8's, and the weight stop is not touched.
+
+- **Why.** V2.4.8 on Skorch's machine: idle for 8 minutes, the number still changed 16 to 29 times a minute, mostly in bursts of 1 to 2 g. Real noise comes in bursts, several readings off the same way; V2.4.8 was tested with even noise
+  and measured the step from one reading to the next, which a burst hides.
+- **The noise is now how far a reading is from the line through the others,** and never more than what counts as a real change, so a cup being put down is not noise.
+- The number is held until the average has moved by 1.5 times the noise, and something has been put on or lifted off when two readings are 4 times the noise away (at least 1 g).
+- **A clear climb with no shot running is followed as well** (beans or water, a little at a time).
+- **Tested on the PC** with 30 seconds of his own noise, recorded before V2.4.8 went on (`tests/data/load_cell_noise_2026-12-28.csv`): 5 small changes in 4 minutes with a cup on it, none with nothing on it, and none from extra bursts like the
+  ones on his machine. A shot: 0.32 g from the cup, 95% of the time under 0.75.
+- **On the machine** (Skorch's, over Wi-Fi): settings and tank count kept, no alerts. Watched for 9 minutes while it heated from 30 to 90 C: the number changed 15 times in all, where V2.4.8's changed 16 to 29 times a minute, and
+  10 of those were just after his scale's board had restarted (TESTING.md). It showed -450 g for an instant once, when two dead readings came one after the other.
+- **Real shots since:** four coffees on 29 December (TESTING.md): the weight stop, the relay on H and the pressure release worked.
+
+## V2.4.8 (2026-12-28) - flashed 2026-12-28, released in V2.4.9
+
+**A steady weight on the screens, and a valve relay that works on 5 V.** Any touchscreen from V1.5.0 on: it shows the machine's number as it is. Changed web files: `app.js`, `app.css`.
+
+- **The weight on the displays no longer jumps about** (new: `shown_weight`). Skorch, on his new board: "just having it jumping around all over the place looks a bit crap", and "you normally put something on a
+  commercial scale and it takes half a second for the numbers to appear". It now does what those scales do (the ideas are in Ohaus's and Hobart's patents, US4782904 and US4379495):
+  - still: the average of the last 2 seconds, held until it has moved by more than the readings jump about by themselves;
+  - something put on or lifted off: the old readings are thrown away, and the new weight is there after three or four readings, with no weights in between;
+  - in a shot: the end of the straight line through the last 3 seconds, so the number climbs evenly and does not trail behind the cup;
+  - no shot running: less than 1 g that stays is slowly taken as the new zero, so an empty scale says 0.0.
+- **The weight stop is not touched.** It keeps its own smoothing. 5,984 shots, real and made up, stop at the same moment as in V2.4.6, to the reading (`fuzz` in the workspace's scale bench: the same fingerprints).
+- **`loadCellNoiseG` in `/api/status`:** how much one reading differs from the next by itself. About 0.05 on a good load cell, so it shows whether a change to the wiring helped.
+- **The valve relay's jumper, L or H, is a setting** (`valveRelayHigh`, off = L as always; the commands `valveRelayHigh` and `valveRelayLow`; "Its jumper is on H" under "3-way valve relay fitted" on the web page, not on the
+  touchscreen). Skorch's new 5 V relay came on at start-up with its jumper on L: the ESP32's high is 3.3 V, which such a module may take for a low when it runs on 5 V. On H there is no such trouble.
+  It replaces `kValveRelayActiveLow` in `pins.h`.
+- **At start-up the relay's pin is left alone until the settings are read,** then driven to "off", the right way round. With no signal a relay is off whichever way its jumper is.
+- The install test's advice when the pressure would not go now mentions the jumper.
+- **Tested on the PC:** 34 of 34 suites (new: `shown_weight`, on the 13 logged shots with noise added), a whole shot on the real firmware with the relay on H, and on the virtual machine the relay's switch and a noisy load cell
+  on the phone page in a browser. With noise as on his new board, the still number changed in 0% of the looks (it was 91%), and in a shot it stepped back 1.7 times a minute (it was 32).
+- **On the machine** (Skorch's, over Wi-Fi, the relay's jumper on H and the setting switched on straight away): all 18 settings and the tank count kept, no alerts, lowest free memory 30 KB. His load cell measured, idle, before the
+  flash: each raw reading 0.45 g off on average, in short bursts (about 0.05 g in December). The number on the screens changed 14 times in 45 seconds, by up to 1.1 g; before, at almost every look. Better, not still: the bursts were
+  not in the noise it was tested with.
+- **Not tested:** a shot on the real machine. A very noisy load cell can still hold up a shot with E10 (on the PC: at 1.5 g a reading in about 1 of 8, at 0.4 g in none). That needs the wiring put right, not smoothing.
+
+## V2.4.7 (2026-12-28) - flashed 2026-12-28, on Skorch's machine only
+
+**A quick change for his new 5 V relay, with its jumper on H:** `kValveRelayActiveLow = false`. Not tested on the PC first, at his request, and never released: on every other machine the relay would be the wrong way round.
+Replaced by the setting in V2.4.8. After it: "it seems to be working now".
+
 ## V2.4.6 (2026-12-27) - flashed and released 2026-12-27
 
 The release holds everything from V2.4.1 on.

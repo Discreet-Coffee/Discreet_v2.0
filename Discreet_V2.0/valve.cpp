@@ -9,27 +9,37 @@ namespace valve {
 namespace {
 bool s_released = false;
 bool s_fitted = true;
-int levelFor(bool released) {
-  const bool high = pins::kValveRelayActiveLow ? !released : released;
-  return high ? HIGH : LOW;
+bool s_driven = false;    // setOnHigh() has been called: until then the pin is left alone
+bool s_onHigh = false;
+void drive() {
+  if (s_driven) digitalWrite(pins::kValveRelay, s_released == s_onHigh ? HIGH : LOW);
 }
 }  // namespace
 
 void begin() {
-  digitalWrite(pins::kValveRelay, levelFor(false));   // off level first ...
-  pinMode(pins::kValveRelay, OUTPUT);                 // ... then drive it
+  pinMode(pins::kValveRelay, INPUT);
+  s_driven = false;
   s_released = false;
+}
+
+void setOnHigh(bool onHigh) {
+  if (s_driven && onHigh == s_onHigh) return;
+  const bool first = !s_driven;
+  s_onHigh = onHigh;
+  s_driven = true;
+  drive();                                            // the right level first ...
+  if (first) pinMode(pins::kValveRelay, OUTPUT);      // ... then drive it
 }
 
 void release() {
   if (!s_fitted) return;
   s_released = true;
-  digitalWrite(pins::kValveRelay, levelFor(true));
+  drive();
 }
 
 void close() {
   s_released = false;
-  digitalWrite(pins::kValveRelay, levelFor(false));
+  drive();
 }
 
 bool isReleased() { return s_released; }

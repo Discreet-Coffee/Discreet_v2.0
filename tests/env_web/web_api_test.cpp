@@ -75,7 +75,7 @@ int main() {
     CHECK(server.request(HTTP_POST, "/api/wifi", {}, "{\"ssid\":\"OpenNet\",\"password\":\"\"}").code == 200, "/api/wifi: no password (an open network) is allowed");
     a = server.request(HTTP_POST, "/api/calibrate", {}, "{\"knownWeightG\":100}"); fakeLoadCellValid(true); CHECK(a.code == 202 || a.code == 409, "calibrate answers 202 started or 409 with a reason");
     a = server.request(HTTP_POST, "/api/calibrate", {}, "{\"knownWeightG\":\"heavy\"}"); CHECK(a.code == 400, "calibrate needs a number");
-    a = server.request(HTTP_GET, "/api/limits"); JsonDocument lim; CHECK(a.code == 200 && !deserializeJson(lim, a.body) && lim["settings"].size() == 18 && lim["live"].size() == 4, "limits: 18 saved (valveRelay and tankLitres V2.4.0, weightOn, predictTrimG and predictTune 2026-12-11, predictOn 2026-12-20, logShots and predictLearned 2026-12-21) and 4 live settings");
+    a = server.request(HTTP_GET, "/api/limits"); JsonDocument lim; CHECK(a.code == 200 && !deserializeJson(lim, a.body) && lim["settings"].size() == 19 && lim["live"].size() == 4, "limits: 19 saved (valveRelayHigh V2.4.8, valveRelay and tankLitres V2.4.0, weightOn, predictTrimG and predictTune 2026-12-11, predictOn 2026-12-20, logShots and predictLearned 2026-12-21) and 4 live settings");
     CHECK(lim["settings"][0]["key"] == "pidKp" && lim["settings"][0]["default"] == 75 && lim["settings"][0]["min"] == 0 && lim["settings"][0]["max"] == 500, "Kp default, min and max come from the table");
     CHECK(lim["settings"][9]["key"] == "loadCellFactor" && lim["settings"][9]["allowZero"] == false && lim["wifi"]["ssidMaxLength"] == 32 && lim["wifi"]["passwordMaxLength"] == 63, "load cell factor may not be zero; Wi-Fi length limits");
     a = server.request(HTTP_GET, "/api/calibration"); JsonDocument c; CHECK(a.code == 200 && !deserializeJson(c, a.body) && !c["state"].isNull() && !c["message"].isNull() && !c["factor"].isNull(), "calibration status");
@@ -146,9 +146,13 @@ int main() {
       pinInputs()[pins::kDimmerSync] = 0; shot::update(fakeNow()); r = ps.request(HTTP_GET, "/api/status"); d.clear(); deserializeJson(d, r.body); CHECK(d["maintenanceAsk"] == true, "a shot in Maintenance: the status asks");
       ps.request(HTTP_POST, "/api/command", {}, "{\"command\":\"maintenanceCancel\"}"); r = ps.request(HTTP_GET, "/api/status"); d.clear(); deserializeJson(d, r.body); CHECK(d["maintenanceAsk"] == false && d["shotState"] == "aborted", "cancel over the web");
       ps.request(HTTP_POST, "/api/command", {}, "{\"command\":\"valveRelayOn\"}"); CHECK(!settings::active().valveRelay, "the relay setting is not changed during a shot");
+      ps.request(HTTP_POST, "/api/command", {}, "{\"command\":\"valveRelayHigh\"}"); CHECK(!settings::active().valveRelayHigh, "nor which way its jumper is");
       pinInputs()[pins::kDimmerSync] = 1; for (int i = 0; i < 200; i++) { fakeNow()++; shot::update(fakeNow()); }
       ps.request(HTTP_POST, "/api/command", {}, "{\"command\":\"valveRelayOn\"}"); r = ps.request(HTTP_GET, "/api/status"); d.clear(); deserializeJson(d, r.body); CHECK(settings::active().valveRelay && d["settings"]["valveRelay"] == true, "valveRelayOn, and the status shows it");
-      ps.request(HTTP_POST, "/api/command", {}, "{\"command\":\"valveRelayOff\"}"); CHECK(!settings::active().valveRelay, "valveRelayOff"); }
+      ps.request(HTTP_POST, "/api/command", {}, "{\"command\":\"valveRelayOff\"}"); CHECK(!settings::active().valveRelay, "valveRelayOff");
+      ps.request(HTTP_POST, "/api/command", {}, "{\"command\":\"valveRelayHigh\"}"); r = ps.request(HTTP_GET, "/api/status"); d.clear(); deserializeJson(d, r.body); CHECK(settings::active().valveRelayHigh && d["settings"]["valveRelayHigh"] == true, "valveRelayHigh (V2.4.8), and the status shows it");
+      ps.request(HTTP_POST, "/api/command", {}, "{\"command\":\"valveRelayLow\"}"); CHECK(!settings::active().valveRelayHigh, "valveRelayLow");
+      CHECK(fabs(d["loadCellNoiseG"].as<double>() - 0.05) < 0.001, "the status says how noisy the load cell is, to a hundredth of a gram"); }
     r = ps.request(HTTP_GET, "/api/profile", {{"name", "Bloom 10 to 7"}}); d.clear();
     CHECK(r.code == 200 && !deserializeJson(d, r.body) && d["steps"].size() == 3 && d["atWeight"] == "rampDown", "GET /api/profile?name= reads it back");
     CHECK(ps.request(HTTP_GET, "/api/profile", {{"name", "Nope"}}).code == 404, "a missing one: 404");

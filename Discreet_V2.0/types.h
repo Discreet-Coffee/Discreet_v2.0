@@ -152,6 +152,7 @@ struct Settings {
   bool  logShots       = false;   // NEW (2026-12-21): log every shot (flow_lab) to calibrate predicted weight. Kept through restarts
   bool  predictLearned = false;   // NEW (2026-12-21): the first 5 learning shots are done; until then, predicted weight on keeps logging on
   bool  valveRelay     = false;   // NEW (V2.4.0): the 3-way valve relay is fitted. Off: the relay is never driven, and predicted weight stays off
+  bool  valveRelayHigh = false;   // NEW (V2.4.8): its High/Low jumper is on H, so a high signal switches it on. Off: on L, as always before
   float tankLitres     = 0;       // NEW (V2.4.0, 2026-12-23): the size of the water tank. 0 = not watched (tank.h)
   char  wifiSsid[kWifiSsidMaxLen + 1]         = {0};
   char  wifiPassword[kWifiPasswordMaxLen + 1] = {0};
@@ -211,6 +212,7 @@ struct MachineStatus {
   ScaleSource scaleSource  = ScaleSource::kNone; // the one chosen for this shot
   ScaleTrust  scaleTrust   = ScaleTrust::kChecking;
   float       weightG      = 0;              // the weight to show: the scale's, or the predicted weight
+  float       loadCellNoiseG = 0;            // how much the load cell's readings jump about by themselves (V2.4.8)
   float       predictedG   = 0;              // the predicted weight (this or the last shot), whatever the source
   float       pumpedG      = 0;              // the water the pump pushed in that shot
   bool        predictReady = false;          // predicted weight may stop a shot (settings predictOn)

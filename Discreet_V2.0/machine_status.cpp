@@ -39,7 +39,8 @@ void collect(MachineStatus& s) {
   // predicted weight (2026-12-11) counts as a weight to show, and is the weight shown
   const bool predicting = (s.scaleSource == ScaleSource::kPredict);
   s.scaleOn       = scale::available() || predicting;
-  s.weightG       = predicting ? scale::predictedWeightG() : scale::weightG();
+  s.weightG       = predicting ? scale::predictedWeightG() : scale::shownG();
+  s.loadCellNoiseG = scale::noiseG();
   s.predictedG    = scale::predictedWeightG();
   s.pumpedG       = predict::pumpedG();
   s.predictReady  = predict::ready();

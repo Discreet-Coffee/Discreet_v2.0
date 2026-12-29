@@ -186,6 +186,7 @@ function run(files, ctx) { vm.createContext(ctx); files.forEach((f) => vm.runInC
       check(remind === '1 NEXT SHOT,3 IN 3 SHOTS,5 IN 5 SHOTS' && !/data-left/.test(page), 'the question before a shot: not empty yet, and when to ask again; no thirds or halves any more');
       check(["IT'S EMPTY<", "I'VE REFILLED IT<", 'CANCEL SHOT<'].every((t) => card('tankOv').includes(t)) && card('sizeOv').includes("IT'S EMPTY NOW<"), 'and empty, refilled or cancel; the size card can also be told that it ran dry'); }
     check(L.readStatus({ settings: {} }).valveRelay === true && L.readStatus({ settings: { valveRelay: false } }).valveRelay === false, 'the relay setting; an older machine counts as fitted');
+    check(L.readStatus({ settings: {} }).relayHigh === null && L.readStatus({ settings: { valveRelayHigh: true } }).relayHigh === true && L.readStatus({ settings: { valveRelayHigh: false } }).relayHigh === false, 'which way the relay\'s jumper is; an older machine has no such setting, so the page does not show it (V2.4.8)');
     [0, 1, 2, 3].forEach((i) => check(L.template(i).temperatureC === 90, 'template ' + i + ' is at 90 C'));
     const files = fs.readdirSync(W + 'profiles').sort();
     check(files.join('|') === 'Blooming Espresso.json|Spring Lever.json|Turbo Shot.json', 'the three starter profiles: ' + files.join(', '));

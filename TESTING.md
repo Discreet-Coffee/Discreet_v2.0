@@ -21,10 +21,11 @@ Run `tests/run_all.sh`. The tests use stand-ins for the Arduino libraries, so th
 | `whole_firmware_scenario_1` to `_8` | The real `setup()` and `loop()` on fake hardware: normal boot, no card (E5), no Wi-Fi (E4), damaged settings (H5, H6), a whole load cell shot to the weight stop, a nearly empty tank, a restart with the brew switch on and E3, and steaming from STEAM to the next shot |
 | `steaming` | Steam mode on three pretend boilers with a steam valve (fitted to Skorch's machine, none with the numbers of the firmware's own model), from STEAM to brew: ready, a purge, a jug, the end, a second jug, CLOSE at every point, nobody steaming, an empty boiler, weak and strong heaters, no readings for 5 s. And his real steaming of 22 December 2026 (`tests/data/steaming_2026-12-22.csv`) (added 2026-12-27) |
 | `install_test` | The whole new install test on a simulated machine (added 2026-12-22): a pass with and without the relay, a relay that does nothing, a 9 bar OPV, a tired pump, a leak, a dry pump, every way of stopping, an overshooting boiler, a stuck and a dead heater, a lost thermocouple, bad PID values, nobody watching. Each pressure passes only after its 2 s, with what it held; a pump that does not stop (2026-12-24) |
+| `shown_weight` | The weight the displays show, on the 13 logged shots with noise added, next to the smoothing before it: a still number that stays put, a cup that is there in a third of a second, a shot that is followed, wild readings, zero wandering, a jug filled fast, a board that reads 50 times a second, and the noise measured about right (added 2026-12-28) |
 | `memory_watch` | H7 sounds once when the lowest free memory drops under 20 KB or any task's spare stack under 0.5 KB, never while memory is healthy, and only once per power-on (added 2026-12-04) |
 | `web_page_scripts` | The real page scripts run against the real JSON the firmware produces |
 
-Last run: **33 suites passed, 0 failed** on 2026-12-27 (V2.4.6, on Skorch's PC; `test_results.txt`). It was 22 on 2026-12-04 (V2.1.2).
+Last run: **34 suites passed, 0 failed** on 2026-12-28 (V2.4.8, on Skorch's PC; `test_results.txt`). It was 22 on 2026-12-04 (V2.1.2).
 
 Two problems the tests found and that are fixed: settings recovery wrote a truncated file (the JSON library was editing the text in place); and the hold state from one shot leaked into the next.
 
@@ -36,6 +37,13 @@ Built with ESP32 core 2.0.17 and the prototype's libraries. V2.1.2: flash 1,208,
 
 | Test | Date | Result | Notes |
 | --- | --- | --- | --- |
+| A steady weight, and the relay's jumper, V2.4.8 | 2026-12-28 | Pass, on the PC only | 34 suites. The weight stop unchanged: the same fingerprints as V2.4.6 on 5,984 shots. With noise as on Skorch's new board (1.5 g a reading): a still number changes in 0% of the looks (91% before); in a shot 0.45 g from the cup (0.58), 1.7 steps back a minute (32). With a quiet load cell: 0.08 g from the cup (0.53), and a cup put on shows in 0.3 s (2.1 s). The same noise on the real weight stop code: E10 in 13% of 3,000 starts, and the rest stop within about 1.3 g of where they should |
+| V2.4.7: the 5 V relay on H | 2026-12-28 | Looks right | Skorch, on the new board: "it seems to be working now". Before it, on L: the relay came on at start-up, and with the brew switch on the boiler still held 11.8 bar though the machine was telling the relay to be off |
+| **The load cell while the machine heats, V2.4.9** | 2026-12-28 | **Not the heater** | Real machine, Classic, 30 to 90 C, 9 minutes, every reading. The noise is the same with the heater on (0.52 g, 686 readings) and off (0.54 g, 3,355), and at every temperature (0.51 to 0.56 g); the level moved by under 2 g in all. **What it did show: the HX711 board restarts.** Four times (and twice more in the minutes before): one reading of -447 to -450 g, which is what all zeros come to on this machine, then nothing for 0.45 to 0.6 s (its data sheet gives 0.4 s to settle after a power-up), then two or three readings that are 10 to 80 g too high. The ESP32 did not restart, so its own power was all right: the likely cause is a bad contact in the board's VCC or GND |
+| A restart of the HX711 in the middle of a shot | 2026-12-28 | Pass, on the PC only | The real weight stop code on the logged shots, 5,600 times each, with one or two of those restarts at a random moment: every shot stopped by itself, at the same weight as without |
+| V2.4.9 on the machine | 2026-12-28 | Pass, no shot yet | Over Wi-Fi, idle, in about half a minute. Settings and tank count kept, no alerts. The shown weight changed 15 times in 9 minutes (V2.4.8: 16 to 29 times a minute) |
+| V2.4.8 on the machine | 2026-12-28 | Pass, no shot yet | Over Wi-Fi, idle, in 25 s. The relay set to H straight away. All settings and the tank count kept, all 17 page files as in the repository, no alerts. The shown weight changed 14 times in 45 s, by up to 1.1 g (before: at almost every look) |
+| The load cell on the new board | 2026-12-28 | **Noisy** | Skorch: half a gram to a gram up and down. Idle, heater off, measured from the readings over 30 s: each raw reading 0.45 g off on average, in bursts. At 17:24 it also went from 1.6 to -2.7 g in 12 s. The 16 shots logged up to 25 December never moved by more than 0.1 g in their first 3 s, with the pump running, on the same smoothing: so it is the wiring or the new board, not the program |
 | The tank question, V2.4.6 and screen V1.5.4 | 2026-12-27 | Pass, on the PC only | 33 suites, 75 touchscreen scenes, and the virtual machine with the real touchscreen program and the phone page: all three reminders, a restart in between, empty, refilled with a shot waiting, and the brew switch off before the answer |
 | Steaming, V2.4.5 | 2026-12-27 | Pass, on the PC only | 33 suites and the virtual machine's story, 0 problems. A purge on the way up is not called steaming, on both of his real jugs too; one beep each time; finished within 2.5 s of shutting |
 | **A real jug, V2.4.4 and screen V1.5.3** | 2026-12-27 | **Pass, with one fault** | Real machine, Skorch, from his photo of the graph (no log). STEAM at 87 C, a purge at about 115 C (12 bar to 0.2), the beep 47 s after STEAM, the valve opened at once (4 bar to 1.2, then 0.8), about 38 s of steaming, 131 to 140.5 C, no sign of the machine's own thermostat. Shut: back to brew about 1.5 s later. The fault: the purge was called steaming; put right in V2.4.5 |
@@ -79,6 +87,26 @@ Built with ESP32 core 2.0.17 and the prototype's libraries. V2.1.2: flash 1,208,
 | V2.3.14 and screen V1.4.15 flashed | 2026-12-22 | Pass | Over Wi-Fi, idle at 30 C. 2 web files byte-identical, no alerts. The test itself not run again yet |
 | New install test, first real run (V2.3.13) | 2026-12-22 | Restarted | The pressures were tested (Skorch), then a brownout restart and the Maintenance question. No results file saved. Fixed to explain itself in V2.3.14 (TODO.md item 40) |
 | V2.3.13 and screen V1.4.14 flashed | 2026-12-22 | Pass | Over Wi-Fi, idle at 30 C. 7 web files byte-identical, relay setting saved, profiles in the new order, no alerts. Lowest free memory 31 KB |
+
+**Two real coffees on V2.4.9, 29 December 2026** (Skorch: "everything went perfect"; logs read afterwards, `shotlog_2026-12-29_shot1.csv` and `_shot2.csv` in the workspace's tools/shot_logs)
+
+| | Shot 1 | Shot 2 |
+| --- | --- | --- |
+| Time to the stop | 20.8 s | 30.7 s |
+| Predicted weight | 38.5 g | 38.8 g |
+| Scale, highest reading (what the machine compares with) | 39.1 g | 38.5 g |
+| Scale, settled | about 38.8 g | about 37.8 g |
+| Scale as the pump stopped (target 36 g, offset 1 g) | 35.9 g | 35.8 g |
+| Pressure after the stop | 0 bar in the next reading (0.2 s) | the same |
+
+So the prediction was within about 1 g of the scale, and the valve let the pressure go at once. About 2 to 3 g still ran into the cup after the stop, (25 December: 1.3 g over, twice).
+The load cell's number changed from -642.98 to -597.9966 since 28 December, so it has been calibrated; not known whether before or after these coffees. If after, the real cups were about 7.5 % heavier than the logs say (about 41 to 42 g).
+The scale is still noisy: `loadCellNoiseG` 0.46 to 0.84 over one minute afterwards (idle, 92 C).
+
+**Third coffee, 29 December 2026, after the calibration** (`shotlog_2026-12-29_shot3.csv`, watched live): a slow shot, 49.5 s to the stop, almost nothing in the cup for the first 24 s. Offset still 1 g. The scale read about 35.4 g at the stop and wandered from 35.5 to 38.0 g afterwards, settling near 36.2 g. **Predicted 46.1 g, about 10 g more than the scale.** Not known which is wrong until a cup is weighed on another scale. This shot is in the learning list (its amount kept back by the coffee went up by about 1.2 g).
+How much runs in after the stop depends on the shot: about 3 g after 21 s, 2 g after 31 s, 1 g after 50 s. So no single offset fits all; 2 g is the middle.
+
+**Fourth coffee, 29 December 2026** (`shotlog_2026-12-29_shot4.csv`, offset 1 g, nothing read by the PC during it): 40 s to the stop, scale 36.1 g at the stop, a bump to 42.2 g, settled near 36.2 g, predicted 46.1 g. The scale also drifted to -2.7 g in the first 8 s. The touchscreen froze for moments again, while the machine's own log has a row every 0.2 s all through the shot: the machine kept working and only the readings reached the screen late. Afterwards, idle: no ping lost to either (average about 43 ms), but 2 gaps in 40 s of readings, the longest 1.9 s (28 December: none).
 
 ## Not verified, and where to look first
 

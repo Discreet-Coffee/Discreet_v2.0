@@ -8,7 +8,7 @@
 #include "scale.h"
 #include "settings.h"
 namespace settings { void fakeSave(const Settings&); Settings& fakeActive(); }
-void fakeLoadCellSample(float); void fakeLoadCellValid(bool); int fakeLoadCellTares(); void fakeLoadCellReset();
+void fakeLoadCellSample(float); void fakeLoadCellValid(bool); int fakeLoadCellTares(); void fakeLoadCellReset(); bool fakeLoadCellPouring();
 void fakeBle(bool, float); void fakeBleEvent(ble_scale::Event); int fakeBleTares();
 std::vector<HeadsUpCode>& fakeHeadsUps(); std::vector<GoodNews>& fakeGoodNews();
 static int failures = 0;
@@ -147,13 +147,20 @@ int main() {
     for (long ms = 0; ms < 1000; ms++) { fakeNow() = start + ms; fakeBle(ms < 800, 0); scale::update(fakeNow()); }
     CHECK(faults::isActive(FaultCode::kScaleProblem) && scale::holding(), "Bluetooth lost during the hold: E10"); scale::endShot(); }
 
+  printf("The displays are told when a shot is pouring (V2.4.8):\n");
+  { fakeLoadCellReset(); fakeBle(false, 0); fakeHeadsUps().clear(); uint32_t t = 900000; auto go = [&](uint32_t ms) { for (uint32_t e = t + ms; t < e;) { t += 20; if (t % 100 == 0) fakeLoadCellSample(0); scale::update(t); } };
+    go(500); CHECK(!fakeLoadCellPouring(), "no shot: no"); scale::startShot(t); go(300); CHECK(scale::holding() && !fakeLoadCellPouring(), "the pump waits for the scale: not yet");
+    go(3000); CHECK(!scale::holding() && fakeLoadCellPouring(), "the pump runs: yes"); scale::endShot(); go(100); CHECK(!fakeLoadCellPouring(), "the brew switch is off: no"); }
+
   printf("Events, display and tare:\n");
   { fakeGoodNews().clear(); fakeHeadsUps().clear(); fakeBleEvent(ble_scale::Event::kConnected); scale::update(1); fakeBleEvent(ble_scale::Event::kLost); scale::update(2);
     CHECK(fakeGoodNews().size() == 1 && fakeGoodNews()[0] == GoodNews::kBluetoothScaleConnected, "connected event: good news");
     CHECK(fakeHeadsUps().size() == 1 && fakeHeadsUps()[0] == HeadsUpCode::kBluetoothScaleLost, "lost event: heads-up H1"); }
   { fakeLoadCellReset(); fakeLoadCellSample(12.5f); fakeBle(true, 7.0f); CHECK(scale::available() && scale::weightG() == 7.0f, "display: Bluetooth scale wins when connected");
     fakeBle(false, 0); CHECK(scale::available() && scale::weightG() == 12.5f, "display: load cell weight when Bluetooth is off");
-    fakeLoadCellValid(false); CHECK(!scale::available() && scale::weightG() == 0.0f, "display: nothing available"); fakeLoadCellValid(true);
+    CHECK(scale::shownG() == 12.75f && scale::noiseG() > 0, "the displays get the load cell's own steady number (V2.4.8), and how noisy it is");
+    fakeBle(true, 7.0f); CHECK(scale::shownG() == 7.0f, "a Bluetooth scale is shown as it is: it does that itself"); fakeBle(false, 0);
+    fakeLoadCellValid(false); CHECK(!scale::available() && scale::weightG() == 0.0f && scale::shownG() == 0.0f && scale::noiseG() == 0.0f, "display: nothing available"); fakeLoadCellValid(true);
     int l0 = fakeLoadCellTares(), b0 = fakeBleTares(); scale::tare(); CHECK(fakeLoadCellTares() == l0 + 1 && fakeBleTares() == b0 + 1, "tare button zeroes both scales"); }
 
   printf("Calibration:\n");

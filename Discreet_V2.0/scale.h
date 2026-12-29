@@ -70,7 +70,7 @@ bool continueWithoutScale(uint32_t nowMs);
 
 // The coffee in the cup, as far as the shot is concerned: the scale's weight (or the
 // predicted one), or, while something else moves or rests on the scale, what the coffee's
-// pace makes of it. The displays show the scale itself, weightG() below.
+// pace makes of it. The displays show the scale itself, shownG() below.
 float coffeeG();
 
 // True when the coffee (from the trusted scale) has reached the point to stop.
@@ -79,6 +79,8 @@ bool cutOffReached(uint32_t nowMs, double targetG, double offsetG);
 // ---- for the display (not tied to the shot) ----
 bool  available();                        // some scale is giving a weight right now
 float weightG();                          // Bluetooth scale if connected, else load cell, else 0
+float shownG();                           // the same for the displays: the load cell's number does not jump about (shown_weight.h)
+float noiseG();                           // how much the load cell's readings jump about by themselves (0 = no load cell)
 float predictedWeightG();                 // the predicted weight (this or the last shot), whatever the source
 float shotWeightG();                      // the weight the shot is using: predicted, or weightG()
 ScaleSource sourceNow();                  // the scale a shot started now would use

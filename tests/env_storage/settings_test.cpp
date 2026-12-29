@@ -159,6 +159,9 @@ int main() {
     wipe(); put("/config.json", "{\"predictOn\":true,\"predictLearned\":true}"); load(); CHECK(active().valveRelay && active().predictOn, "from before V2.4.0 with predicted weight on: the relay must be fitted");
     wipe(); put("/config.json", "{\"predictOn\":true,\"valveRelay\":false}"); load(); CHECK(!active().valveRelay && !active().predictOn, "no relay: predicted weight stays off");
     CHECK(setValveRelay(true) && active().valveRelay && !active().predictOn && contains(get("/config.json"), "\"valveRelay\":true"), "switched on: saved at once");
+    CHECK(!active().valveRelayHigh && contains(get("/config.json"), "\"valveRelayHigh\":false"), "its jumper: on L unless told otherwise (V2.4.8), so a machine that is updated carries on as it was");
+    CHECK(setValveRelayHigh(true) && active().valveRelayHigh && contains(get("/config.json"), "\"valveRelayHigh\":true"), "on H: saved at once"); load(); CHECK(active().valveRelayHigh && active().valveRelay, "and still there after a restart");
+    CHECK(setValveRelayHigh(false) && !active().valveRelayHigh, "and back to L");
     const char* j = "{\"predictOn\":true}"; saveFromJson(j, strlen(j)); CHECK(active().predictOn, "now predicted weight can go on");
     CHECK(setValveRelay(false) && !active().predictOn && !saved().predictOn, "relay off takes predicted weight with it"); saveFromJson(j, strlen(j)); CHECK(!active().predictOn, "and it cannot be switched on without it");
     std::string longest = "{\"wifiSsid\":\"" + std::string(32, '\"').replace(0, 32, std::string(32, 'W')) + "\",\"wifiPassword\":\"" + std::string(63, 'P') + "\",\"profile\":\"" + std::string(40, 'N') + "\",\"loadCellFactor\":-12345.678,\"pidKi\":123.4567}";

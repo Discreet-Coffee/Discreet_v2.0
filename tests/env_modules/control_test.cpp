@@ -29,6 +29,7 @@ int main() {
     pass(1, 200); pass(0, 5); CHECK(shot::brewSwitchOn(), "a shot"); const int l1 = fakeLoadCellTares(), b1 = fakeBleTares(); control::run(Command::kTare);
     CHECK(fakeLoadCellTares() == l1 && fakeBleTares() == b1, "TARE during a shot does nothing: it would look like a knocked cup (Skorch, 2026-12-23)"); pass(1, 200); control::run(Command::kTare); CHECK(fakeLoadCellTares() == l1 + 1, "and works again after it"); }
   Parameter p; Command c;
+  CHECK(control::parseCommand("valveRelayHigh", &c) && c == Command::kValveRelayHigh && control::parseCommand("valveRelayLow", &c) && c == Command::kValveRelayLow, "the relay's jumper, H or L (V2.4.8)");
   CHECK(!control::parseCommand("pumpPause", &c) && !control::parseCommand("pumpResume", &c), "pumpPause and pumpResume are gone (removed 2026-12-03)");
   CHECK(control::parseParameter("targetWeightG", &p) && p == Parameter::kTargetWeightG && !control::parseParameter("targetweight", &p), "standard names only (the version 1 names were removed with the old addresses)");
   CHECK(control::parseCommand("steamOn", &c) && c == Command::kSteamOn && !control::parseCommand("steam", &c), "standard command names");
