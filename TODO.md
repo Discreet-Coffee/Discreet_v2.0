@@ -46,6 +46,7 @@ plugged into the PC.** Claude's exact steps are in the workspace, `tools/release
 - [ ] For the next board, if there is one (ideas, not agreed): 3.3 V to the load cell socket; and a transistor with a 1k resistor (and 10k to ground) between GPIO 27 and the relay socket, so that relay boards without a High/Low jumper
   work too. Not needed on his board with the jumper on H (Skorch asked, 28 December)
 - [x] V2.4.9 and V1.5.5 released (29 December), with the website: the new names, the relay's jumper on L or H, and the pretend machine built again
+- [ ] Website, Read your shot: a bump on the scale just after the pump stops is taken as the cup's weight (the fourth coffee of 29 December reads 40 g, it settled at about 36). Its test fails on Skorch's PC until that is fixed
 - [ ] **V2.4.5: purge the wand while it heats up.** The screen must go on saying that it is heating up, and the machine must still beep
 - [ ] **V2.4.6 and V1.5.4: the tank question.** At the next warning: IN 3 SHOTS, and see that the third shot after it asks. Then IT'S EMPTY once it is as low as he wants it: how early was the first warning?
 - [x] V2.4.6 and V1.5.4 released (27 December), with the website: new pictures, the steaming and tank guides, and the pretend machine steams
