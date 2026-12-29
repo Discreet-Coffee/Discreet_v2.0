@@ -88,6 +88,26 @@ Built with ESP32 core 2.0.17 and the prototype's libraries. V2.1.2: flash 1,208,
 | New install test, first real run (V2.3.13) | 2026-12-22 | Restarted | The pressures were tested (Skorch), then a brownout restart and the Maintenance question. No results file saved. Fixed to explain itself in V2.3.14 (TODO.md item 40) |
 | V2.3.13 and screen V1.4.14 flashed | 2026-12-22 | Pass | Over Wi-Fi, idle at 30 C. 7 web files byte-identical, relay setting saved, profiles in the new order, no alerts. Lowest free memory 31 KB |
 
+**Two real coffees on V2.4.9, 29 December 2026** (Skorch: "everything went perfect"; logs read afterwards, `shotlog_2026-12-29_shot1.csv` and `_shot2.csv` in the workspace's tools/shot_logs)
+
+| | Shot 1 | Shot 2 |
+| --- | --- | --- |
+| Time to the stop | 20.8 s | 30.7 s |
+| Predicted weight | 38.5 g | 38.8 g |
+| Scale, highest reading (what the machine compares with) | 39.1 g | 38.5 g |
+| Scale, settled | about 38.8 g | about 37.8 g |
+| Scale as the pump stopped (target 36 g, offset 1 g) | 35.9 g | 35.8 g |
+| Pressure after the stop | 0 bar in the next reading (0.2 s) | the same |
+
+So the prediction was within about 1 g of the scale, and the valve let the pressure go at once. About 2 to 3 g still ran into the cup after the stop, (25 December: 1.3 g over, twice).
+The load cell's number changed from -642.98 to -597.9966 since 28 December, so it has been calibrated; not known whether before or after these coffees. If after, the real cups were about 7.5 % heavier than the logs say (about 41 to 42 g).
+The scale is still noisy: `loadCellNoiseG` 0.46 to 0.84 over one minute afterwards (idle, 92 C).
+
+**Third coffee, 29 December 2026, after the calibration** (`shotlog_2026-12-29_shot3.csv`, watched live): a slow shot, 49.5 s to the stop, almost nothing in the cup for the first 24 s. Offset still 1 g. The scale read about 35.4 g at the stop and wandered from 35.5 to 38.0 g afterwards, settling near 36.2 g. **Predicted 46.1 g, about 10 g more than the scale.** Not known which is wrong until a cup is weighed on another scale. This shot is in the learning list (its amount kept back by the coffee went up by about 1.2 g).
+How much runs in after the stop depends on the shot: about 3 g after 21 s, 2 g after 31 s, 1 g after 50 s. So no single offset fits all; 2 g is the middle.
+
+**Fourth coffee, 29 December 2026** (`shotlog_2026-12-29_shot4.csv`, offset 1 g, nothing read by the PC during it): 40 s to the stop, scale 36.1 g at the stop, a bump to 42.2 g, settled near 36.2 g, predicted 46.1 g. The scale also drifted to -2.7 g in the first 8 s. The touchscreen froze for moments again, while the machine's own log has a row every 0.2 s all through the shot: the machine kept working and only the readings reached the screen late. Afterwards, idle: no ping lost to either (average about 43 ms), but 2 gaps in 40 s of readings, the longest 1.9 s (28 December: none).
+
 ## Not verified, and where to look first
 
 - **The new install test** has passed once, on Skorch's machine (2026-12-23), before its heater rule changed. Other boilers may go further over than his 8 C.

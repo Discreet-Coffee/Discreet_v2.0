@@ -14,7 +14,17 @@ need each other are named in both.
 
 ---
 
-## V2.4.9 (2026-12-28) - flashed 2026-12-28, not released
+## The release of V2.4.9 (2026-12-29): the web page's names
+
+Released with touchscreen V1.5.5. It holds everything from V2.4.7 on. The firmware is the V2.4.9 below, byte for byte the build on Skorch's machine since 28 December.
+The names came after the tag `v2.4.9`, so they are in the release's SD card files and on `main`, not in the tag.
+
+**CURRENT on the Controls tab, DEFAULT on the Settings tab.** Changed web file: `app.js`. The touchscreen has the same names from V1.5.5.
+
+- Controls: CURRENT BREW TEMP and CURRENT BREW WEIGHT. Settings: DEFAULT BREW TEMP, DEFAULT STEAM TEMP and DEFAULT BREW WEIGHT (Skorch). Only the names changed.
+- **Tested:** the page script checks, and both tabs opened from the real machine at phone and computer width.
+
+## V2.4.9 (2026-12-28) - flashed 2026-12-28, released 2026-12-29
 
 **The weight on the screens stands still on a noisy load cell too.** Only `shown_weight` changed; the page files are V2.4.8's, and the weight stop is not touched.
 
@@ -27,9 +37,9 @@ need each other are named in both.
   ones on his machine. A shot: 0.32 g from the cup, 95% of the time under 0.75.
 - **On the machine** (Skorch's, over Wi-Fi): settings and tank count kept, no alerts. Watched for 9 minutes while it heated from 30 to 90 C: the number changed 15 times in all, where V2.4.8's changed 16 to 29 times a minute, and
   10 of those were just after his scale's board had restarted (TESTING.md). It showed -450 g for an instant once, when two dead readings came one after the other.
-- **Not tested:** a shot on the real machine.
+- **Real shots since:** four coffees on 29 December (TESTING.md): the weight stop, the relay on H and the pressure release worked.
 
-## V2.4.8 (2026-12-28) - flashed 2026-12-28, not released
+## V2.4.8 (2026-12-28) - flashed 2026-12-28, released in V2.4.9
 
 **A steady weight on the screens, and a valve relay that works on 5 V.** Any touchscreen from V1.5.0 on: it shows the machine's number as it is. Changed web files: `app.js`, `app.css`.
 

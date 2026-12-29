@@ -1,6 +1,6 @@
 # Discreet ☕
 
-> **Latest release: V2.4.6 (27 Dec 2026),** for touchscreen [V1.5.4](https://github.com/Discreet-Coffee/Screen_Discreet/releases/tag/v1.5.4). Steaming ends by itself now, and the water tank question is easier to answer ([release notes](https://github.com/Discreet-Coffee/Discreet_v2.0/releases/latest)). Still on V2.2.1? Please update: it is safer. Report anything odd on the [Discord](https://discreetcoffee.co.uk/discord).
+> **Latest release: V2.4.9 (29 Dec 2026),** for touchscreen [V1.5.5](https://github.com/Discreet-Coffee/Screen_Discreet/releases/tag/v1.5.5). A steadier weight on the screens, a setting for the valve relay's jumper, and clearer names for the brew settings ([release notes](https://github.com/Discreet-Coffee/Discreet_v2.0/releases/latest)). Still on V2.2.1? Please update: it is safer. Report anything odd on the [Discord](https://discreetcoffee.co.uk/discord).
 
 A free ESP32 espresso machine controller: PID temperature control, pressure
 profiling, pre-infusion and bloom, a weight stop with a Bluetooth scale or a load cell,

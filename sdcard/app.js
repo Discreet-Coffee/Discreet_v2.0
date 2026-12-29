@@ -621,12 +621,12 @@ const discreet = (() => {
 
   // ========================================================= Controls page ====
   const CTL = [
-    { title: 'BREW TEMP °C', key: 'brewTempC', colour: 'red', value: () => d.setpoint, range: () => limits.brewTempAdjust },
+    { title: 'CURRENT BREW TEMP °C', key: 'brewTempC', colour: 'red', value: () => d.setpoint, range: () => limits.brewTempAdjust },
     { title: 'PRESSURE bar', key: 'extractionPressureBar', colour: 'blue', value: () => d.pressureSetpoint, range: () => limits.live.extractionPressureBar },
     { title: 'PRE-INFUSION sec', key: 'preinfusionS', colour: 'green', value: () => d.preinfS, range: () => limits.live.preinfusionS },
     { title: 'PRE-INF PRESSURE bar', key: 'preinfusionPressureBar', colour: 'teal', value: () => d.preinfBar, range: () => limits.live.preinfusionPressureBar },
     { title: 'BLOOM sec', key: 'bloomS', colour: 'green', value: () => d.bloomS, range: () => limits.live.bloomS },
-    { title: 'BREW WEIGHT g', key: 'targetWeightG', colour: 'blue', value: () => d.targetWeight, range: () => limits.settings.targetWeightG },
+    { title: 'CURRENT BREW WEIGHT g', key: 'targetWeightG', colour: 'blue', value: () => d.targetWeight, range: () => limits.settings.targetWeightG },
   ];
   let ctlTiles = [], profCard = null;
 
@@ -684,9 +684,9 @@ const discreet = (() => {
   // =========================================== Settings, PID and Advanced ====
   // The saved settings these three pages edit (nine, plus the PID ONLY and TUNE PREDICT switches). Save writes them all at once.
   const FIELDS = {
-    brewTempC:     { title: 'BREW TEMP °C', step: 1, dec: 0, colour: 'red' },
-    steamTempC:    { title: 'STEAM TEMP °C', step: 1, dec: 0, colour: 'red' },
-    targetWeightG: { title: 'BREW WEIGHT g', step: 1, dec: 0, colour: 'blue' },
+    brewTempC:     { title: 'DEFAULT BREW TEMP °C', step: 1, dec: 0, colour: 'red' },
+    steamTempC:    { title: 'DEFAULT STEAM TEMP °C', step: 1, dec: 0, colour: 'red' },
+    targetWeightG: { title: 'DEFAULT BREW WEIGHT g', step: 1, dec: 0, colour: 'blue' },
     pidKp:         { title: 'PID Kp proportional', step: 1, dec: 0, colour: 'red' },
     pidKi:         { title: 'PID Ki integral', step: 0.1, dec: 1, colour: 'blue' },
     pidKd:         { title: 'PID Kd derivative', step: 1, dec: 0, colour: 'green' },
