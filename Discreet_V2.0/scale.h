@@ -50,7 +50,7 @@ bool cutOffReached(uint32_t nowMs, double targetG, double offsetG);
 // ---- for the display (not tied to the shot) ----
 bool  available();                        // some scale is giving a weight right now
 float weightG();                          // the Bluetooth scale if that is chosen, else the load cell; 0 = none
-float shownG();                           // the same for the displays: the load cell's number does not jump about (shown_weight.h)
+float shownG();                           // the same for the screens (load_cell.h)
 float noiseG();                           // how much the load cell's readings jump about by themselves (0 = no load cell)
 float predictedWeightG();                 // the predicted weight (this or the last shot), whatever the source
 float shotWeightG();                      // the weight the shot is using: predicted, or weightG()

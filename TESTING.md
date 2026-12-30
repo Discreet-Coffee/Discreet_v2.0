@@ -21,11 +21,10 @@ Run `tests/run_all.sh`. The tests use stand-ins for the Arduino libraries, so th
 | `whole_firmware_scenario_1` to `_8` | The real `setup()` and `loop()` on fake hardware: normal boot, no card (E5), no Wi-Fi (E4), damaged settings (H5, H6), a whole load cell shot to the weight stop, a nearly empty tank, a restart with the brew switch on and E3, and steaming from STEAM to the next shot |
 | `steaming` | Steam mode on three pretend boilers with a steam valve (fitted to Skorch's machine, none with the numbers of the firmware's own model), from STEAM to brew: ready, a purge, a jug, the end, a second jug, CLOSE at every point, nobody steaming, an empty boiler, weak and strong heaters, no readings for 5 s. And his real steaming of 22 December 2026 (`tests/data/steaming_2026-12-22.csv`) (added 2026-12-27) |
 | `install_test` | The whole new install test on a simulated machine (added 2026-12-22): a pass with and without the relay, a relay that does nothing, a 9 bar OPV, a tired pump, a leak, a dry pump, every way of stopping, an overshooting boiler, a stuck and a dead heater, a lost thermocouple, bad PID values, nobody watching. Each pressure passes only after its 2 s, with what it held; a pump that does not stop (2026-12-24) |
-| `shown_weight` | The weight the displays show, on the 13 logged shots with noise added, next to the smoothing before it: a still number that stays put, a cup that is there in a third of a second, a shot that is followed, wild readings, zero wandering, a jug filled fast, a board that reads 50 times a second, and the noise measured about right (added 2026-12-28) |
 | `memory_watch` | H7 sounds once when the lowest free memory drops under 20 KB or any task's spare stack under 0.5 KB, never while memory is healthy, and only once per power-on (added 2026-12-04) |
 | `web_page_scripts` | The real page scripts run against the real JSON the firmware produces |
 
-Last run: **34 suites passed, 0 failed** on 2026-12-28 (V2.4.8, on Skorch's PC; `test_results.txt`). It was 22 on 2026-12-04 (V2.1.2).
+Last run: **33 suites passed, 0 failed** on 2026-12-30 (V2.4.12, on Skorch's PC; `test_results.txt`). It was 22 on 2026-12-04 (V2.1.2).
 
 Two problems the tests found and that are fixed: settings recovery wrote a truncated file (the JSON library was editing the text in place); and the hold state from one shot leaked into the next.
 

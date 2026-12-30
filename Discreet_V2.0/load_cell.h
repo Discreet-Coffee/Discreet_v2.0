@@ -10,16 +10,13 @@ namespace load_cell {
 void begin();
 
 float    weightG();       // smoothed weight in grams, zero at the last tare: what the weight stop uses
-float    shownG();        // the same weight for the displays: steady, and quicker when it really changes (shown_weight.h)
+float    shownG();        // the same weight for the screens: it stands still until the weight has really moved
 float    noiseG();        // how far one reading is off by itself: about 0.05 g on a good load cell
 bool     valid();         // true while readings keep arriving
 uint32_t sampleCount();   // goes up by one for every new reading
 
 // Makes the next reading the new zero. Takes effect within about 0.1 seconds.
 void requestTare();
-
-// A shot is pouring (the pump has been started), for shownG() only.
-void setPouring(bool on);
 
 // One pass of the task's loop. Called by the task. Public so tests can drive it.
 void step(uint32_t nowMs);

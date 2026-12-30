@@ -21,7 +21,7 @@ A separate **touchscreen** (Waveshare ESP32-S3 7B) talks to this machine over Wi
 
 The libraries are not in this repository, and are not shared as a zip (Skorch can't, 2026-12-10): builders install them manually (versions in README.md).
 
-Module map (details in HANDOVER.md, "Firmware files"): `loop_guard` (heater and pump off if the loop freezes, 2026-12-18), `own_network.h` (what the own network may not see); constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `steam_watch` (is the steam valve open, V2.4.2), `pressure`, `pump`, `valve`; `load_cell`, `shown_weight` (the weight as the displays show it, V2.4.8), `ble_scale`, `scale`, `predict` (predicted weight, V2.3.0), `flow_lab` (its calibration: the pump test, test shots, predict.json), `tank` (the water left, counted from the pump, 2026-12-23); `opv_check`, `install_test` (the test for a new machine, V2.3.13); `shot`, `profile`, `control`; `network`, `wifi_mode` (its own Wi-Fi, V2.2.0), `web_server`, `web_api`, `web_files`, `web_reply.h` (the shared JSON reply helpers, 2026-12-22); `memory_watch` (H7).
+Module map (details in HANDOVER.md, "Firmware files"): `loop_guard` (heater and pump off if the loop freezes, 2026-12-18), `own_network.h` (what the own network may not see); constants (`pins.h`, `config.h`, `settings_table.h`, `types.h`); storage and settings; `buzzer`, `faults`; `temperature`, `steam_watch` (is the steam valve open, V2.4.2), `pressure`, `pump`, `valve`; `load_cell`, `ble_scale`, `scale`, `predict` (predicted weight, V2.3.0), `flow_lab` (its calibration: the pump test, test shots, predict.json), `tank` (the water left, counted from the pump, 2026-12-23); `opv_check`, `install_test` (the test for a new machine, V2.3.13); `shot`, `profile`, `control`; `network`, `wifi_mode` (its own Wi-Fi, V2.2.0), `web_server`, `web_api`, `web_files`, `web_reply.h` (the shared JSON reply helpers, 2026-12-22); `memory_watch` (H7).
 
 ## Current status (be honest about this)
 
@@ -53,7 +53,7 @@ Needs Linux (or WSL), g++, node, and ArduinoJson 7.4.3, the firmware's own versi
 ARDUINOJSON=/path/to/ArduinoJson/src bash tests/run_all.sh
 ```
 
-Expect `34 suites passed, 0 failed` (`shown_weight` added 2026-12-28, `steaming` and an eighth whole-firmware run added 2026-12-27, `real_shots`, `tank` and a seventh whole-firmware start-up added 2026-12-23, `install_test` added 2026-12-22, `loop_guard` added 2026-12-18, `profiles` added 2026-12-03, `memory_watch` 2026-12-04, `wifi_mode` 2026-12-09, `predicted_weight` and `predict_calibration` (was flow_test_TEMPORARY) 2026-12-11, `opv_check` 2026-12-20). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
+Expect `33 suites passed, 0 failed` (`steaming` and an eighth whole-firmware run added 2026-12-27, `real_shots`, `tank` and a seventh whole-firmware start-up added 2026-12-23, `install_test` added 2026-12-22, `loop_guard` added 2026-12-18, `profiles` added 2026-12-03, `memory_watch` 2026-12-04, `wifi_mode` 2026-12-09, `predicted_weight` and `predict_calibration` (was flow_test_TEMPORARY) 2026-12-11, `opv_check` 2026-12-20). The test stand-ins are in `tests/env_modules`, `tests/env_storage` and `tests/env_web`.
 
 ## Branches and commits (Skorch, 2026-12-21)
 

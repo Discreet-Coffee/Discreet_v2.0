@@ -55,7 +55,7 @@ Their open ideas are TODO item 44; to read one: `git show aa83d4c:docs/REVIEW_RE
 | Alerts | `buzzer`, `faults` | The three beeps and the error list |
 | The machine | `temperature`, `pressure`, `pump`, `valve` | Heater and PID, pressure sensor, pump dimmer, release valve relay |
 | Steaming | `steam_watch` | Is the steam valve open, and has it been shut again? Worked out from the boiler pressure (V2.4.4). `temperature` then goes back to brew; `shot` keeps the pump off while steam is on (`shot::setSteamCheck`) |
-| Weighing | `load_cell`, `ble_scale`, `scale`, `shown_weight` | The two scales, the rules for trusting them, and the steady number the displays show |
+| Weighing | `load_cell`, `ble_scale`, `scale` | The two scales, the rules for trusting them |
 | Predicted weight | `predict`; `flow_lab` | The weight in the cup worked out from the pump (2026-12-11). Its calibration: the pump test, learning (every shot logged, the numbers refitted after each cup weight) and `/predict.json` |
 | Water tank | `tank` | How much water is left, counted from what the pump moves since the last TANK REFILLED (2026-12-23). Kept in `/tank.json`. Low: a shot asks first (`shot::setWaterCheck`) |
 | Checks | `opv_check`; `install_test` | The pressure sensor against the OPV. The test for a newly built machine: pressure, valve, heater (V2.3.13) |

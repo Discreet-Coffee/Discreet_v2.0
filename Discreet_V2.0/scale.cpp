@@ -332,7 +332,6 @@ void update(uint32_t nowMs) {
   }
 
   updateCalibration(nowMs);
-  load_cell::setPouring(s_shotActive && !s_holding);
 
   if (!s_shotActive || s_source == ScaleSource::kNone) return;
   if (s_holding) updateHold(nowMs);

@@ -8,7 +8,7 @@
 #include "scale.h"
 #include "settings.h"
 namespace settings { void fakeSave(const Settings&); Settings& fakeActive(); }
-void fakeLoadCellSample(float); void fakeLoadCellValid(bool); int fakeLoadCellTares(); void fakeLoadCellReset(); bool fakeLoadCellPouring();
+void fakeLoadCellSample(float); void fakeLoadCellValid(bool); int fakeLoadCellTares(); void fakeLoadCellReset();
 void fakeBle(bool, float); void fakeBleEvent(ble_scale::Event); int fakeBleTares();
 std::vector<HeadsUpCode>& fakeHeadsUps(); std::vector<GoodNews>& fakeGoodNews();
 static int failures = 0;
@@ -146,11 +146,6 @@ int main() {
   { fakeHeadsUps().clear(); fakeBle(true, 0); settings::load(); settings::setWeighWith(ScaleSource::kBluetooth); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
     for (long ms = 0; ms < 1000; ms++) { fakeNow() = start + ms; fakeBle(ms < 800, 0); scale::update(fakeNow()); }
     CHECK(faults::isActive(FaultCode::kScaleProblem) && scale::holding(), "Bluetooth lost during the hold: E10"); scale::endShot(); }
-
-  printf("The displays are told when a shot is pouring (V2.4.8):\n");
-  { settings::setWeighWith(ScaleSource::kLoadCell); fakeLoadCellReset(); fakeBle(false, 0); fakeHeadsUps().clear(); uint32_t t = 900000; auto go = [&](uint32_t ms) { for (uint32_t e = t + ms; t < e;) { t += 20; if (t % 100 == 0) fakeLoadCellSample(0); scale::update(t); } };
-    go(500); CHECK(!fakeLoadCellPouring(), "no shot: no"); scale::startShot(t); go(300); CHECK(scale::holding() && !fakeLoadCellPouring(), "the pump waits for the scale: not yet");
-    go(3000); CHECK(!scale::holding() && fakeLoadCellPouring(), "the pump runs: yes"); scale::endShot(); go(100); CHECK(!fakeLoadCellPouring(), "the brew switch is off: no"); }
 
   printf("Events, display and tare:\n");
   { settings::setWeighWith(ScaleSource::kBluetooth); fakeGoodNews().clear(); fakeHeadsUps().clear(); fakeBleEvent(ble_scale::Event::kConnected); scale::update(1); fakeBleEvent(ble_scale::Event::kLost); scale::update(2);

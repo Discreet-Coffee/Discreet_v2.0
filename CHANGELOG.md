@@ -14,6 +14,16 @@ need each other are named in both.
 
 ---
 
+## V2.4.12 (2026-12-30): the display smoothing of V2.4.8 is out
+
+- **`shown_weight` is gone** (Skorch). It hid a load cell that jumped about by up to 5 g. The cause was its HX711 board on 5 V: on the ESP32's 3.3 V it is steady to 0.05 g. The number on the screens now simply stands still until the weight has moved by 0.1 g.
+- The weight stop is not touched: it never used that code.
+- `loadCellNoiseG` in /api/status stays, worked out more simply: about 0.05 on a good load cell.
+- **For builders:** feed the HX711 from 3.3 V. On the version 2 board its socket gives 5 V.
+- **Tested on the PC:** 33 of 33 suites, and the weight stop bench is the same as V2.4.9. SD card files and touchscreen: no change.
+
+---
+
 ## V2.4.11 (2026-12-30): one choice for what weighs the shots
 
 For touchscreen V1.5.6: an older one can't change it, and shows WEIGHT OFF. **Copy the new web page files to the card:** `index.html`, `app.js`, `app.css`, `alerts.js`.

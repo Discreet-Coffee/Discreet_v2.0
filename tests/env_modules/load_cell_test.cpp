@@ -36,12 +36,13 @@ int main() {
   CHECK(load_cell::sampleCount() == c && load_cell::valid(), "no new reading: count unchanged, still valid for a while");
   t += 600; load_cell::step(t); CHECK(!load_cell::valid(), "no readings for a second: not valid");
   HxFake::ready() = true; t += 100; load_cell::step(t); CHECK(load_cell::valid(), "valid again when readings return");
-  // the same weight for the displays (V2.4.8, shown_weight.h): quicker and steadier, and zeroed with the scale
-  { HxFake::units() = 10; for (int i = 0; i < 40; i++) { t += 100; load_cell::step(t); } load_cell::requestTare(); t += 100; load_cell::step(t); CHECK(load_cell::shownG() == 0, "tare: 0 on the displays too");
-    HxFake::units() = 110; for (int i = 0; i < 3; i++) { t += 100; load_cell::step(t); } CHECK(near(load_cell::shownG(), 100.0f, 0.1f) && load_cell::weightG() < 60, "100 g put on it: shown after three readings (the weight stop's own number takes 3 seconds, as before)");
-    HxFake::units() = 15; for (int i = 0; i < 60; i++) { t += 100; load_cell::step(t); } load_cell::requestTare(); t += 100; load_cell::step(t); HxFake::units() = 20; for (int i = 0; i < 60; i++) { t += 100; load_cell::step(t); }
-    CHECK(near(load_cell::shownG(), 5.0f, 0.1f) && near(load_cell::weightG(), 5.0f, 0.01f), "and in the end both say the same"); 
-    HxFake::units() = 10; for (int i = 0; i < 80; i++) { t += 100; load_cell::step(t); } load_cell::requestTare(); t += 100; load_cell::step(t); HxFake::units() = 15; for (int i = 0; i < 80; i++) { t += 100; load_cell::step(t); } }   // (as it was before this)
+  // the same weight for the screens: it stands still until the weight has moved by 0.1 g
+  { int odd = 0; auto feed = [&](float g, int n) { for (int k = 0; k < n; k++) { HxFake::units() = g + (++odd % 2 ? 0.05f : -0.05f); t += 100; load_cell::step(t); } };
+    feed(10, 60); load_cell::requestTare(); feed(10, 1); CHECK(load_cell::shownG() == 0, "zeroed with the scale");
+    feed(10, 60); bool moved = false; const float still = load_cell::shownG(); for (int k = 0; k < 600; k++) { feed(10, 1); if (load_cell::shownG() != still) moved = true; } CHECK(!moved && fabsf(still) < 0.15f, "a good load cell with nothing happening: the number does not move in a minute");
+    CHECK(load_cell::noiseG() > 0.02f && load_cell::noiseG() < 0.08f, "and its noise is about 0.05 g");
+    feed(110, 40); CHECK(near(load_cell::shownG(), 100.0f, 0.15f), "100 g put on: there"); feed(110.4f, 40); CHECK(near(load_cell::shownG(), 100.4f, 0.15f), "0.4 g more: seen");
+    HxFake::units() = 10; for (int i = 0; i < 80; i++) { t += 100; load_cell::step(t); } load_cell::requestTare(); t += 100; load_cell::step(t); HxFake::units() = 15; for (int i = 0; i < 80; i++) { t += 100; load_cell::step(t); } }   // 5 g, for what follows
   // calibration factor changes: weight must not jump
   float before = load_cell::weightG(); Settings s = settings::active(); s.loadCellFactor = -321.4901f; settings::fakeSave(s);
   HxFake::units() = 30; t += 100; load_cell::step(t);   // the amplifier now reports twice the units for the same raw counts
