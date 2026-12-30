@@ -16,7 +16,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.4.12";
+constexpr const char* kFirmwareVersion = "V2.4.13";
 
 //  2. Control loop timing
 constexpr uint32_t kPressureIntervalMs    = 50;     // pressure read and pump control rate
@@ -144,7 +144,7 @@ constexpr uint32_t kBleTaskStackBytes     = 6144;
 constexpr uint8_t  kBlePacketMinBytes     = 15;     // shorter packets are ignored
 
 //  9. Load cell (HX711)
-constexpr float    kLoadCellSmoothing     = 0.2f;   // 0 to 1, lower = smoother
+constexpr float    kLoadCellSmoothing     = 0.5f;   // how much each new reading counts for (10 a second): lower = smoother and slower. The weight stop uses it too
 constexpr float    kShownStepG            = 0.1f;   // the number on the screens changes once the weight has moved by this
 constexpr float    kNoiseShare            = 0.03f;  // how quickly the noise is learnt: about 3 s
 constexpr uint32_t kLoadCellValidMs       = 1000;   // reading is stale after this long without a sample

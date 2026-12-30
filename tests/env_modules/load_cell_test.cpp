@@ -25,7 +25,7 @@ int main() {
   CHECK(HxFake::tares() == 1 && !load_cell::valid(), "then the first pass does the one-off boot tare (and is not a reading)");
   CHECK(pinModes()[pins::kLoadCellData] == INPUT, "and the readings are made without the pull-up, as the library wants on an ESP32");
   HxFake::units() = 10; t += 100; load_cell::step(t);
-  CHECK(load_cell::valid() && near(load_cell::weightG(), 2.0f) && load_cell::sampleCount() == 1, "first reading is smoothed: 0.2 x 10 = 2");
+  CHECK(load_cell::valid() && near(load_cell::weightG(), 5.0f) && load_cell::sampleCount() == 1, "first reading is smoothed: 0.5 x 10 = 5");
   for (int i = 0; i < 60; i++) { t += 100; load_cell::step(t); }
   CHECK(near(load_cell::weightG(), 10.0f, 0.01f), "the smoothed weight settles on the real weight");
   load_cell::requestTare(); t += 100; load_cell::step(t);

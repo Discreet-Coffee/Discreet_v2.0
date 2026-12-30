@@ -14,6 +14,15 @@ need each other are named in both.
 
 ---
 
+## V2.4.13 (2026-12-30): the scale answers three times as fast
+
+- **Each new load cell reading counts for 50%, not 20%** (Skorch). A weight put on the scale reads right in about 1 second, not 3. Possible since the HX711 runs on 3.3 V and is steady to 0.03 g.
+- **The weight stop uses the same number:** in a shot it is 0.1 s behind the cup, not 0.4 s, so shots stop about 0.6 g lighter at 2 g a second. The weight offset can be lower.
+- **Not tested:** a shot with it. With the pump running the load cell may shake more.
+- SD card files and touchscreen: no change.
+
+---
+
 ## V2.4.12 (2026-12-30): the display smoothing of V2.4.8 is out
 
 - **`shown_weight` is gone** (Skorch). It hid a load cell that jumped about by up to 5 g. The cause was its HX711 board on 5 V: on the ESP32's 3.3 V it is steady to 0.05 g. The number on the screens now simply stands still until the weight has moved by 0.1 g.
