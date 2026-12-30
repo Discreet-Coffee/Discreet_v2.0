@@ -1,14 +1,5 @@
-// ============================================================================
-//  own_network.h  -  did this web request come in over the machine's own network?
-//
-//  The machine's own network "Discreet Coffee" (wifi_mode.h) has a public default
-//  password, so anyone nearby can join it while it runs. Skorch's decision on the
-//  audit's S3 (2026-12-18): on that network your home Wi-Fi password is never shown
-//  (/api/config sends it blank) and the settings files on the card can't be listed,
-//  downloaded or deleted. On your home Wi-Fi nothing changes.
-//  A request came in over the own network if it arrived at the own network's address
-//  (192.168.4.1); on your home Wi-Fi the machine has the address your router gave it.
-// ============================================================================
+// Did this web request come in over the machine's own network? Its password is public, so there the home Wi-Fi password is never shown and the
+// settings files can't be listed, downloaded or deleted.
 #pragma once
 
 #include <WebServer.h>

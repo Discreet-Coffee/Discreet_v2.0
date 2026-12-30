@@ -1,6 +1,4 @@
-// ============================================================================
 //  flow_lab.cpp  -  calibrating predicted weight. See flow_lab.h.
-// ============================================================================
 #include "flow_lab.h"
 
 #include <Arduino.h>
@@ -27,11 +25,11 @@ namespace flow_lab {
 namespace {
 
 constexpr uint8_t kMaxResults = 32;     // flow runs kept (several sweeps)
-constexpr uint8_t kMaxShots   = 30;     // logged shots kept (in /shots.json and as /shotlog_N.csv), Skorch 2026-12-21
+constexpr uint8_t kMaxShots   = 30;     // logged shots kept (in /shots.json and as /shotlog_N.csv)
 constexpr uint8_t kMaxLogFileNo = 99;   // the files go round /shotlog_1.csv to /shotlog_99.csv
 constexpr float   kNoWeight   = -1.0f;  // "not weighed yet"
 
-// ---------------------------------------------------------------- flow test
+// ---- flow test ----
 enum class Phase : uint8_t { kIdle, kSettle, kZero, kPump, kDrain, kDone };
 
 struct FlowResult {
@@ -99,7 +97,7 @@ void start(uint32_t nowMs) {
   pump::stop();
   if (!s_hasScale) {                               // nothing to weigh with: do not pump
     s_phase = Phase::kDone;
-    s_armed = false;                               // and not again: the next brew-switch-on is a normal shot (MS-07)
+    s_armed = false;                               // and not again: the next brew-switch-on is a normal shot
     say("No scale answering: the flow test needs the load cell or the Bluetooth scale. Brew switch off");
     return;
   }
@@ -152,7 +150,7 @@ void run(uint32_t nowMs) {
     case Phase::kSettle:
       if (inPhase >= config::kFlowTestSettleMs) {
         // The empty jug, once per sweep: carrying on after the brew switch went off part way
-        // keeps that zero, so the jug limit still counts all the water (MS-02).
+        // keeps that zero, so the jug limit still counts all the water.
         if (!s_zeroed) scale::tare();
         s_zeroed = true;
         s_phase = Phase::kZero;
@@ -225,7 +223,7 @@ const char* phaseName(Phase p) {
   return "idle";
 }
 
-// ---------------------------------------------------------------- test shots
+// ---- test shots ----
 void refit();   // learning (below)
 struct LogRow {
   uint16_t tCs;          // hundredths of a second since the pump started
@@ -266,8 +264,8 @@ float       s_pendingCupG = kNoWeight;   // a cup weight that came in during the
 uint32_t    s_logShotNo = 0;             // shot::shotNumber() of the shot being logged
 bool        s_logFailed = false;         // it ended in an error
 float       s_endPumpedG = 0;            // predict.h's numbers as the brew switch went off: another shot may start
-float       s_endPredictedG = 0;         // counting within the 3 s before the file is written (2026-12-23)
-bool        s_report = false;            // a logged shot weighed by a scale: "cup X g, predicted Y g" (2026-12-21)
+float       s_endPredictedG = 0;         // counting within the 3 s before the file is written
+bool        s_report = false;            // a logged shot weighed by a scale: "cup X g, predicted Y g"
 float       s_reportCupG = 0;
 float       s_reportPredictedG = 0;
 const char* s_reportBy = "";
@@ -309,10 +307,8 @@ uint8_t writeLog() {
   return n;
 }
 
-// The shot list, kept on the card so it survives restarts and updates (Skorch, 2026-12-21):
-// /shots.json, {"v":2,"shots":[[file, seconds, pumpedG, predictedG, scaleG, cupG, avgBar, failed], ...]}
-// (-1 = no weight; failed: 1 = ended in an error). Written after each logged shot and each cup weight. "v" says which formula
-// counted the water: a list from before 2026-12-23 has none, and is left alone, or it would teach the wrong amount.
+// /shots.json: {"v":2,"shots":[[file, seconds, pumpedG, predictedG, scaleG, cupG, avgBar, failed], ...]} (-1 = no weight).
+// "v" is the formula that counted the water: an older list would teach the wrong amount, so it is left alone.
 constexpr int kShotsVersion = 2;
 
 bool saveShots() {
@@ -377,7 +373,7 @@ void loadShots() {
 // The weight that reached the cup: typed in or answered, else the scale's.
 float cupOf(const ShotSummary& s) { return s.cupG >= 0 ? s.cupG : s.scaleG; }
 
-// Only a real shot teaches (2026-12-23): not one that ended in an error, and a scale must have seen
+// Only a real shot teaches: not one that ended in an error, and a scale must have seen
 // some coffee in the cup (a backflush by hand leaves next to nothing). A typed or answered weight
 // counts as it is; typing 0 leaves a shot out.
 bool teaches(const ShotSummary& s) {
@@ -402,7 +398,7 @@ void finishLog() {
   s.failed = s_logFailed;
   if (s_pendingCupG >= 0) { s.cupG = s_pendingCupG; s_pendingCupG = kNoWeight; }   // answered before the file was done
   saveShots();
-  // weighed by a scale: no question, a report instead (Skorch, 2026-12-21)
+  // weighed by a scale: no question, a report instead
   const ScaleSource src = scale::source();
   if (teaches(s) && s.scaleG > 0 && (src == ScaleSource::kBluetooth || src == ScaleSource::kLoadCell)) {
     s_report = true;
@@ -421,7 +417,7 @@ void noteEndScale() {
   if (w > s_endScaleG) s_endScaleG = w;
 }
 
-// ---------------------------------------------------------------- the fits
+// ---- the fits ----
 // The pump test's results, averaged per power, as a new flow table (the rest of the numbers
 // as they are now). Needs at least 4 different powers.
 bool flowProposal(predict::Calibration& out) {
@@ -491,9 +487,9 @@ ShotFit shotFit() {
   return f;
 }
 
-// ---------------------------------------------------------------- /predict.json
+// ---- /predict.json ----
 // {"flow":[[100,0],[120,2.33],...],"powerPerBar":4,"stallBar":18,"retainG":40.9}
-// (A file from before 2026-12-23 has no powerPerBar: it belongs to the older formula, so it is not used.)
+// (An older file has no powerPerBar: it belongs to the older formula, so it is not used.)
 bool saveCalibration(const predict::Calibration& c) {
   JsonDocument doc;
   JsonArray flow = doc["flow"].to<JsonArray>();
@@ -537,7 +533,7 @@ bool isUsableCalibrationText(const char* text, size_t len) {
   return parseCalibration(text, len, c);
 }
 
-// predict.json, or (a save cut off part way, review 2026-12-20) the new copy still in
+// predict.json, or (a save cut off part way) the new copy still in
 // predict.tmp, or the old one in predict.bak, as the settings do.
 bool loadCalibration() {
   static const char* const kPaths[] = {config::kPredictFile, config::kPredictTempPath, config::kPredictBackupPath};
@@ -548,10 +544,8 @@ bool loadCalibration() {
   return parseCalibration(text, strlen(text), c) && predict::setCalibration(c);   // a bad file changes nothing
 }
 
-// ---------------------------------------------------------------- learning
-// Learning (Skorch, 2026-12-21): each logged shot that teaches refits the numbers at once
-// (no button), the pump test's flow table is kept, and the old trim goes back to 0 (the fit holds
-// what it had learnt). After 5 such shots the first learning is done: it may be switched off.
+// ---- learning ----
+// Each logged shot that teaches refits the numbers at once. After 5 the first learning is done.
 void refit() {
   const ShotFit f = shotFit();
   if (f.ok) {
@@ -572,10 +566,7 @@ void refit() {
   }
 }
 
-// Back to the built-in numbers, or a new pump test (2026-12-23): the shots so far were counted with
-// other numbers, so they are forgotten (their files stay on the card), or the next shot would bring
-// the old numbers back. The first learning starts over: with predicted weight on, it does not stop a
-// shot until 5 more have a cup weight.
+// New flow numbers: the shots so far were counted with the old ones, so they are forgotten and the learning starts over.
 void learnAgain() {
   s_shotCount = 0;
   saveShots();
@@ -583,7 +574,7 @@ void learnAgain() {
   if (settings::active().predictOn && !settings::active().logShots) settings::setLogShots(true);
 }
 
-// ---------------------------------------------------------------- the page
+// ---- the page ----
 WebServer* s_server = nullptr;
 
 using web_reply::readBody;
@@ -678,7 +669,7 @@ void handleGet() {
   sp["retainG"] = sf.retainG;
   sp["rmsNowG"] = sf.rmsNowG;
   sp["rmsFitG"] = sf.rmsFitG;
-  JsonObject learn = doc["learn"].to<JsonObject>();         // the first learning (2026-12-21)
+  JsonObject learn = doc["learn"].to<JsonObject>();         // the first learning
   learn["shots"] = sf.shots;
   learn["need"] = config::kPredictLearnShots;
   learn["done"] = settings::active().predictLearned;
@@ -703,7 +694,7 @@ void handlePost() {
     const int seconds = doc["seconds"] | 0;
     if (list.size() == 0 || list.size() > config::kFlowTestMaxSteps) { sendError(*s_server, 400, "powers: 1 to 16 numbers"); return; }
     if (seconds < 1 || seconds > config::kFlowTestMaxSeconds) { sendError(*s_server, 400, "seconds: 1 to 30"); return; }
-    uint8_t powers[config::kFlowTestMaxSteps];     // checked in full first: a refused list changes nothing (MS-09)
+    uint8_t powers[config::kFlowTestMaxSteps];     // checked in full first: a refused list changes nothing
     uint8_t n = 0;
     for (JsonVariant v : list) {
       const int p = v | -1;
@@ -740,7 +731,7 @@ void handlePost() {
     refit();
   } else if (strcmp(action, "log") == 0) {
     const bool on = doc["on"] | false;
-    // the first learning stays on until 5 shots have a cup weight (Skorch, 2026-12-21)
+    // the first learning stays on until 5 shots have a cup weight
     if (!on && settings::active().predictOn && !settings::active().predictLearned) {
       sendError(*s_server, 409, "Learning stays on until 5 shots have a cup weight"); return;
     }
@@ -780,7 +771,7 @@ void begin(WebServer& server) {
 void noteCupG(float grams) {
   if (!(grams > 0)) return;
   if (s_finishing) { if (s_logShotNo == shot::shotNumber()) s_pendingCupG = grams; return; }   // the file is still being finished
-  // only the shot that was asked about: the last one, if it was logged (review 2026-12-20)
+  // only the shot that was asked about: the last one, if it was logged
   if (s_shotCount > 0 && s_shots[s_shotCount - 1].shotNo == shot::shotNumber() && s_shots[s_shotCount - 1].cupG < 0) {
     s_shots[s_shotCount - 1].cupG = grams;
     saveShots();
@@ -830,7 +821,7 @@ void update(uint32_t nowMs) {
   if (st == ShotState::kAborted) s_logFailed = true;      // E1, E2 or E8
   if (!brewOn) {
     s_logging = false;
-    if (shot::shotSeconds() * 1000u < config::kPredictAskMinPumpMs) return;   // a flush by hand, a mistake: not a shot (2026-12-23)
+    if (shot::shotSeconds() * 1000u < config::kPredictAskMinPumpMs) return;   // a flush by hand, a mistake: not a shot
     s_finishing = true;
     s_offMs = nowMs;
     s_endPumpedG = predict::pumpedG();

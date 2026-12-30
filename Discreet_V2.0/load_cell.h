@@ -1,12 +1,5 @@
-// ============================================================================
-//  load_cell.h  -  the load cell and its HX711 amplifier
-//
-//  A background task reads the HX711 about ten times a second, smooths the
-//  reading, and keeps a "tare" (the weight that counts as zero). The rest of the
-//  firmware only reads the finished numbers.
-//
-//  Reading the numbers from other tasks is safe: each is a single value.
-// ============================================================================
+// The load cell and its HX711. A background task reads it, smooths it and keeps the zero.
+// Reading the numbers from other tasks is safe: each is a single value.
 #pragma once
 
 #include <stdint.h>

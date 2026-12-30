@@ -1,9 +1,4 @@
-// ============================================================================
-//  pins.h  -  every GPIO assignment on the Discreet controller, in one place
-//
-//  If a wire moves, this is the only file that changes.
-//  Board: ESP32 DevKit (ESP-WROOM-32).
-// ============================================================================
+// Every GPIO, in one place. Board: ESP32 DevKit (ESP-WROOM-32).
 #pragma once
 
 #include <stdint.h>
@@ -41,9 +36,6 @@ constexpr uint8_t kLoadCellClock = 17;    // SCK
 // ---- Pressure release valve relay -----------------------------------------
 constexpr uint8_t kValveRelay = 27;       // on with a low or a high signal: the valveRelayHigh setting (valve.h)
 
-// ---- Spare pins (for the notes of whoever extends this) ---------------------
-//  Free and safe to use:   14
-//  Input only (no output): 35, 36, 39
-//  Avoid (boot pins):      0, 2, 5, 12, 15
+// Spare: 14. Input only: 35, 36, 39. Avoid (boot pins): 0, 2, 5, 12, 15
 
 }  // namespace pins

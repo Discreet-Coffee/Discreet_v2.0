@@ -1,6 +1,3 @@
-// ============================================================================
-//  install_test.cpp  -  see install_test.h for what it does and why.
-// ============================================================================
 #include "install_test.h"
 
 #include <Arduino.h>
@@ -92,7 +89,7 @@ bool       s_reached = false;
 double     s_peakC = 0;
 TempResult s_temps[config::kInstallTempCount];
 
-// Where the test is, kept on the card while it runs, so a restart in the middle can be explained (V2.3.14)
+// Where the test is, kept on the card while it runs, so a restart in the middle can be explained
 enum class Stage : uint8_t { kPressure, kValve, kSwitchOff, kHeater };
 constexpr const char* kPlaceFile = "/installtest.run";
 bool     s_holdOff = false;           // restarted in the middle: the pump stays off until the brew switch goes off
@@ -139,7 +136,7 @@ const char* outcomeName(Outcome o) {
 
 void say(const char* text) { snprintf(s_message, sizeof(s_message), "%s", text); }
 
-// ---------------------------------------------------------------- the graph and the files
+// ---- the graph and the files ----
 void startRows(bool heat) {
   s_heatRows = heat;
   s_rowCount = 0;
@@ -200,7 +197,7 @@ void savePlace(Stage stage) {
 }
 void forgetPlace() { if (storage::exists(kPlaceFile)) storage::remove(kPlaceFile); }
 
-// ---------------------------------------------------------------- ending it
+// ---- ending it ----
 // The pump off, the valve back to normal, the boiler back to Maintenance's 30 C. The message is set first.
 void finish(Phase how) {
   const bool hadPump = pumping(s_phase);
@@ -222,7 +219,7 @@ void finish(Phase how) {
   Serial.printf("[install test] %s: %s\n", phaseName(how), s_message);
 }
 
-// ---------------------------------------------------------------- pressure and valve
+// ---- pressure and valve ----
 void climbTo(uint8_t step) {
   s_step = step;
   s_over = 0;
@@ -315,7 +312,7 @@ void runClimb(double bar) {
   }
 }
 
-// The pump is off, so the pressure should stay where it is: not climbing (Skorch, 2026-12-24) and not falling.
+// The pump is off, so the pressure should stay where it is: not climbing and not falling.
 void runHold(double bar) {
   s_over = bar - s_holdFromBar > config::kInstallRiseBar ? s_over + 1 : 0;
   if (s_over >= 2) {
@@ -365,7 +362,7 @@ void runValve(double bar) {
   }
 }
 
-// ---------------------------------------------------------------- the heater
+// ---- the heater ----
 double targetC() { return config::kInstallTempsC[s_step]; }
 
 void heatTo(uint8_t step) {
@@ -437,7 +434,7 @@ void runHeat() {
     return;
   }
 
-  // It got there, peaked, and is coming back down with the heater off: the heater switches on and off (Skorch, 2026-12-23).
+  // It got there, peaked, and is coming back down with the heater off: the heater switches on and off.
   if (s_reached && !temperature::heaterOn() && s_peakC <= t + config::kInstallMaxOverC && c <= s_peakC - config::kInstallFallC) { tempDone(); return; }
 
   // a calm boiler hardly goes over, so staying close passes too
@@ -458,7 +455,7 @@ void runHeat() {
   }
 }
 
-// ---------------------------------------------------------------- the shot module's hooks
+// ---- the shot module's hooks ----
 // Also taken while heating, so a brew switch turned on then does nothing (the pump is held off), and after a
 // restart in the middle, when the brew switch is most likely still on.
 bool wants() { return s_phase == Phase::kArmed || s_phase == Phase::kHeat || s_holdOff; }
@@ -512,7 +509,7 @@ bool finished() { return !pumping(s_phase); }
 
 const shot::TestRunner kRunner = {wants, start, run, end, maxMs, finished};
 
-// ---------------------------------------------------------------- the web side
+// ---- the web side ----
 WebServer* s_server = nullptr;
 
 using web_reply::readBody;

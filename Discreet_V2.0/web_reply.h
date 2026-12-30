@@ -1,7 +1,4 @@
-// web_reply.h - the small helpers every /api/... handler uses to answer: a JSON reply, an error
-// reply ({"error": "..."}), the plain {"ok":true}, and reading a POST's JSON body. Shared by
-// web_api, flow_lab and opv_check so all of them answer in exactly the same way.
-// Also the check that a request was not sent by some other website (fromAnotherSite).
+// The small helpers every /api/ handler answers with, and the check that a request was not sent by another website.
 #pragma once
 
 #include <ArduinoJson.h>
@@ -29,10 +26,8 @@ inline void sendOk(WebServer& server) { server.send(200, "application/json", "{\
 // The request header fromAnotherSite() needs: web_server.cpp asks the server to keep it.
 constexpr const char* kOriginHeader = "Origin";
 
-// True when some other website sent this request (V2.4.1, audit MN-05). A page open in a browser at home can
-// send requests to anything on the home network. The browser says in the Origin header which site a POST or
-// DELETE came from: the machine's own pages have the machine's address there, the same as the Host header.
-// The touchscreen, curl and scripts send no Origin and carry on as before.
+// A page open in a browser at home can send requests to anything on the home network. The Origin header says which site a POST or DELETE came
+// from. The touchscreen and scripts send none.
 inline bool isFromAnotherSite(WebServer& server) {
   const String origin = server.header(kOriginHeader);
   if (origin.length() == 0) return false;

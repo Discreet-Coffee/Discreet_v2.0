@@ -1,43 +1,15 @@
-// ============================================================================
-//  scale.h  -  which scale to trust, and when to stop the shot for weight
+// Which scale to trust, and when to stop the shot for weight.
 //
-//  Joins the Bluetooth scale and the load cell into one thing the shot can use.
+// At the start of a shot: the Bluetooth scale if connected, else the load cell if it has ever answered, else predicted weight if switched on,
+// else none. It is kept for the whole shot, but a scale that fails mid-shot hands over to predicted weight (or there is no weight stop).
 //
-//  At the start of each shot one scale is chosen: the Bluetooth scale if it is
-//  connected, otherwise the load cell if it has answered since start-up (it is
-//  fitted), otherwise PREDICTED weight (predict.h: worked out from the pump, once
-//  it is set up), otherwise none (no weight stop, no waiting). That choice is kept
-//  for the whole shot, except that a scale which fails mid-shot hands over to the
-//  predicted weight (below). The weight tile's switch (settings weightOn, 2026-12-11)
-//  turns weighing off altogether: no zeroing, no weight stop.
+//   HOLD       the pump waits while the scale is zeroed and must stay at zero. Two tries, then E10: Continue, or the brew switch off
+//   LOCKOUT    no weight stop in the first seconds
+//   PLAUSIBLE  climbing faster than coffee can, or falling (cup lifted): the scale is not used any more (H3)
+//   MOVED      the cup being moved, or a hand on the scale: PLAUSIBLE waits, and the shot goes by the pace the coffee had (coffeeG)
+//   SEVERAL    the stop needs several readings in a row at or over the target
 //
-//  Rules (Skorch, 2026-12-03), the same for both scales:
-//    - HOLD     the pump stays off while the scale is zeroed, then must read zero
-//               (within 1 g) for 0.5 s and still 0.5 s later. Two tries. If it
-//               fails, or the scale stops answering, error E10: the pump keeps
-//               waiting until Continue (with predicted weight once it is set up,
-//               otherwise no weight stop) or the brew switch goes off (which
-//               clears E10).
-//    - No zero checks once the pump runs: a fast shot puts weight on
-//      the scale straight away.
-//    - LOCKOUT  no weight cut-off for the first seconds of pumping
-//    - PLAUSIBLE weight faster than 8 g/s or falling well below its
-//               peak (cup lifted) turns the weight stop off for the shot
-//               (heads-up H3), or hands over to predicted weight once it is set
-//               up, carrying on from the highest weight the scale was sure of.
-//               The same for a scale that stops answering (H1, H4). The shot
-//               carries on.
-//    - SEVERAL  the cut-off needs several readings in a row at or over target
-//    - MOVED    the cup being moved (the weight jumping more than coffee could) pauses
-//               the PLAUSIBLE check until it has settled for 0.5 s; a pause over
-//               1.5 s is judged as usual (Skorch, 2026-12-18)
-//    - RESTING  a hand or a spoon on the scale (more weight than coffee could have
-//               made) is not coffee, however still it is: the pause lasts until it has
-//               gone, 8 s at the most, then H3 (2026-12-25). In both kinds of pause the
-//               shot goes by the pace the coffee had: coffeeG()
-//
-//  All the numbers are in config.h (sections 7 and 8).
-// ============================================================================
+// All the numbers are in config.h (sections 7 and 8).
 #pragma once
 
 #include <stdint.h>

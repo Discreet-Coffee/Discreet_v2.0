@@ -24,7 +24,7 @@ String nameFromPath(const String& path) {
 }
 
 // A name that may not be served or deleted: not a safe file name, or the settings file
-// asked for from the machine's own network (S3).
+// asked for from the machine's own network.
 bool refusedName(WebServer& server, const String& name) {
   return !storage::isSafeFileName(name.c_str()) ||
          (isSettingsFileName(name.c_str()) && requestFromOwnNetwork(server));
@@ -49,7 +49,7 @@ void streamFileOrError(WebServer& server, const String& path) {
 void handleIndex(WebServer& server) {
   File file = storage::openRead(config::kIndexPath);
   if (!file) {
-    // the page is on the card, so without it this is all a phone can be told (Skorch, 2026-12-23)
+    // the page is on the card, so without it this is all a phone can be told
     const char* what = storage::isMounted()
         ? "<h2>The web page is missing</h2><p>The SD card works, but index.html is not on it. Copy the Discreet files to the card.</p>"
         : "<h2>No SD card (E5)</h2><p>The machine can't read its SD card, and this page is kept on it. Switch the machine off, push the card in, "
@@ -74,7 +74,7 @@ void appendJsonText(String& out, const char* text) {
   out += '"';
 }
 
-bool s_listHidesSettings = false;   // this listing is for the own network (S3): leave config.* out
+bool s_listHidesSettings = false;   // this listing is for the own network: leave config.* out
 
 void collectEntry(const char* name, size_t sizeBytes, void* context) {
   if (s_listHidesSettings && isSettingsFileName(name[0] == '/' ? name + 1 : name)) return;
@@ -123,8 +123,8 @@ void handleDelete(WebServer& server) {
 }
 
 // ---- uploading ----
-// A file arrives under a temporary name and takes its own name only once all of it is on the card (V2.4.1,
-// audit MN-06). So a full card or a lost connection leaves the old file as it was, not half a page.
+// A file arrives under a temporary name and takes its own name only once all of it is on the card.
+// So a full card or a lost connection leaves the old file as it was, not half a page.
 constexpr const char* kUploadTempPath = "/upload.tmp";
 File        s_uploadFile;
 String      s_uploadPath;                 // where it goes once it is complete
@@ -166,7 +166,7 @@ void handleUploadData(WebServer& server) {
       server.client().stop();
       return;
     }
-    if (s_uploadStarting) s_uploadStarting();   // the loop stops while the file arrives: heater off (MN-04)
+    if (s_uploadStarting) s_uploadStarting();   // the loop stops while the file arrives: heater off
     const String name = upload.filename;
     if (!storage::isSafeFileName(name.c_str())) {
       Serial.println("Upload refused: unsafe file name");

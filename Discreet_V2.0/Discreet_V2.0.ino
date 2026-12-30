@@ -1,26 +1,5 @@
-// ============================================================================
-//  Discreet Coffee controller
-//
-//  Gaggia Classic controller: PID heater, pressure-profiled pump, weight-stop
-//  with a Bluetooth scale or a load cell, web interface, and update over Wi-Fi.
-//
-//  This file only starts the modules and keeps them running. The work is done in:
-//    pins.h config.h settings_table.h types.h    settings and constants
-//    storage settings                            the SD card and the saved settings
-//    buzzer faults                               beeps and error codes
-//    temperature pressure pump valve             the machine
-//    steam_watch                                 steaming: is the steam valve open, and is it over
-//    load_cell ble_scale scale                   weighing
-//    shot profile control         the shot, pressure profiles and the commands
-//    predict                                     predicted weight with no scale (flow_lab: its calibration)
-//    opv_check install_test                      the OPV check, and the test for a new machine
-//    memory_watch                                warns (H7) if memory runs low
-//    loop_guard                                  heater and pump off if the loop freezes
-//    network wifi_mode web_server web_api        Wi-Fi (yours, or its own) and the web pages
-//    web_files web_reply
-//
-//  Arduino IDE: keep all of these files in this sketch folder.
-// ============================================================================
+// Discreet Coffee controller for a Gaggia Classic. This file starts the modules and keeps them running.
+// The modules are listed in HANDOVER.md. Arduino IDE: keep all of these files in this sketch folder.
 #include <Arduino.h>
 #include <esp_system.h>
 
@@ -49,7 +28,7 @@
 #include "web_files.h"
 #include "web_server.h"
 
-// Why the chip last restarted, in plain words (2026-12-21: an unexplained restart after a shot).
+// Why the chip last restarted, in plain words (an unexplained restart after a shot).
 const char* restartReason() {
   switch (esp_reset_reason()) {
     case ESP_RST_POWERON:   return "switched on";
@@ -140,8 +119,8 @@ void loop() {
   scale::update(now);
   pressure::update(shot::pressureReadable(), now);
   temperature::update(now);
-  valve::setFitted(settings::active().valveRelay);   // the 3-way valve relay setting (V2.4.0)
-  valve::setOnHigh(settings::active().valveRelayHigh);   // and which way its jumper is (V2.4.8)
+  valve::setFitted(settings::active().valveRelay);   // the 3-way valve relay setting
+  valve::setOnHigh(settings::active().valveRelayHigh);   // and which way its jumper is
   shot::update(now);
   shot::noteCoffee();
   steam_watch::brewSwitch(shot::brewSwitchOn());

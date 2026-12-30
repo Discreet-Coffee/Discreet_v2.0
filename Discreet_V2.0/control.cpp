@@ -49,7 +49,7 @@ void run(Command command) {
       break;
     case Command::kSteamOff:   temperature::steam(false); break;
     case Command::kTare:
-      if (!shot::brewSwitchOn()) scale::tare();   // mid-shot it looks like a knocked cup and turns the weight stop off (Skorch, 2026-12-23)
+      if (!shot::brewSwitchOn()) scale::tare();   // mid-shot it looks like a knocked cup and turns the weight stop off
       break;
     case Command::kContinueShot: scale::continueWithoutScale(millis()); break;
     case Command::kFlushOn:

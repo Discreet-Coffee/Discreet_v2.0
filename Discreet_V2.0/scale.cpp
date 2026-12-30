@@ -1,6 +1,3 @@
-// ============================================================================
-//  scale.cpp  -  see scale.h for the rules.
-// ============================================================================
 #include "scale.h"
 
 #include <Arduino.h>
@@ -84,7 +81,7 @@ bool answering()     { return usingLoadCell() ? load_cell::valid() : ble_scale::
 void markReadings(uint32_t nowMs) { s_readingMark = usingLoadCell() ? load_cell::sampleCount() : nowMs; }
 
 float predictedNowG() {
-  const float w = predict::rawWeightG() + s_predictBaseG;   // held at 0 only once, here (review 2026-12-20)
+  const float w = predict::rawWeightG() + s_predictBaseG;   // held at 0 only once, here
   return w > 0 ? w : 0.0f;
 }
 
@@ -115,10 +112,8 @@ bool newReading(uint32_t nowMs, float* w) {
   return true;
 }
 
-// The scale did something odd once the pump was running. With predicted weight set up
-// (predict.h) the shot carries on with it, starting from the last weight the scale was
-// sure of and what the coffee has added since (2026-12-11); otherwise no weight stop for
-// the rest of the shot. The shot itself carries on either way.
+// The scale can't be trusted any more. With predicted weight on, the shot carries on with that, from the last weight the scale was sure of;
+// otherwise there is no weight stop.
 void ignore(HeadsUpCode why, uint32_t nowMs) {
   if (why != HeadsUpCode::kNone) faults::headsUp(why);
   if (!predict::ready()) {
@@ -219,7 +214,7 @@ void updateRunning(uint32_t nowMs) {
     return;
   }
   if (!answering()) {
-    // a lost Bluetooth scale was already announced (H1)
+    // a lost Bluetooth scale was already announced
     ignore(usingLoadCell() ? HeadsUpCode::kLoadCellNotResponding : HeadsUpCode::kNone, nowMs);
     return;
   }
@@ -231,13 +226,9 @@ void updateRunning(uint32_t nowMs) {
   s_prevW2 = s_prevW1;
   s_prevW1 = w;
 
-  // Is it coffee? Yes, unless it jumped since the last reading (the cup being moved), or is more
-  // than coffee could have made it (s_mostG: something is on the scale). That is a little over the
-  // highest weight that was all right, climbing as fast as the pump could make it. Once it has been
-  // over it, only at about the coffee's own pace, or a hand that stays would pass for coffee in the
-  // end. (In the first seconds of a shot not at once: there is no pace yet, and a fast shot puts
-  // weight on the scale straight away.) A Bluetooth scale that repeats itself may be hanging, so
-  // its next weight is compared with the time since it last said something new.
+  // Is it coffee? Not if it jumped (the cup being moved), or is more than coffee could have made it by now (s_mostG): that climbs as fast as the
+  // pump could, and once the weight has been over it only at the coffee's own pace, or a hand that stays would pass for coffee in the end.
+  // A Bluetooth scale that repeats itself may be hanging, so its next weight is compared with the time since it last said something new.
   const float seconds = fminf(static_cast<float>(nowMs - s_lastReadMs), config::kBleHangMs) / 1000.0f;
   const bool repeat = !usingLoadCell() && s_haveLast && w == s_lastW;
   const bool jumped = s_haveLast && fabsf(w - s_lastW) > config::kMaxFlowGPerS * seconds + config::kDisturbMarginG;
@@ -337,7 +328,6 @@ void updateCalibration(uint32_t nowMs) {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
 void begin() {
   load_cell::begin();
   ble_scale::begin();
@@ -362,7 +352,6 @@ void update(uint32_t nowMs) {
   else updateRunning(nowMs);
 }
 
-// ---------------------------------------------------------------------------
 void startShot(uint32_t nowMs) {
   if (s_calState == CalibrationState::kRunning) failCalibration("A shot started");
 
@@ -406,7 +395,7 @@ bool continueWithoutScale(uint32_t nowMs) {
   if (!s_shotActive || !s_holding || !s_holdFailed) return false;
   s_holdFailed = false;
   faults::clear(FaultCode::kScaleProblem);
-  if (predict::ready()) {                    // carry on with predicted weight (2026-12-11)
+  if (predict::ready()) {                    // carry on with predicted weight
     s_source = ScaleSource::kPredict;
     s_predictBaseG = 0;
     snprintf(s_checkNote, sizeof(s_checkNote), "continued with predicted weight");
@@ -424,10 +413,7 @@ bool waitingForContinue() { return s_shotActive && s_holding && s_holdFailed; }
 
 ScaleSource source() { return s_source; }
 
-// Nothing if weighing is switched off (the weight tile's switch). Otherwise Bluetooth if
-// connected; otherwise the load cell if it has answered since start-up (so a load cell
-// that stops answering is reported, not silently skipped); otherwise predicted weight
-// once it is set up (predict.h); otherwise none (no scale fitted).
+// The order is in scale.h. A load cell that has answered once is always chosen, so one that stops answering is reported.
 ScaleSource sourceNow() {
   if (!settings::active().weightOn) return ScaleSource::kNone;
   if (ble_scale::connected()) return ScaleSource::kBluetooth;
@@ -461,8 +447,6 @@ bool cutOffReached(uint32_t nowMs, double targetG, double offsetG) {
   return s_overRun >= config::kCutoffSamples;
 }
 
-
-// ---------------------------------------------------------------------------
 bool  available() { return ble_scale::connected() || load_cell::valid(); }
 
 float weightG() {
@@ -483,7 +467,6 @@ void tare() {
   load_cell::requestTare();
 }
 
-// ---------------------------------------------------------------------------
 bool startCalibration(double knownWeightG) {
   if (s_shotActive) { s_calMessage = "Not while a shot is running"; return false; }
   if (s_calState == CalibrationState::kRunning) { s_calMessage = "Already calibrating"; return false; }

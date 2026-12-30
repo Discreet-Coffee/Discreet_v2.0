@@ -1,6 +1,3 @@
-// ============================================================================
-//  opv_check.cpp  -  see opv_check.h
-// ============================================================================
 #include "opv_check.h"
 
 #include <Arduino.h>
@@ -34,7 +31,7 @@ struct Row {
 
 constexpr double  kTopBar = config::kPressureFullScaleBar * config::kSensorStuckHighCount / config::kAdcMaxCount;
 constexpr int32_t kNotYet = -1;
-constexpr uint8_t kRowsPerRequest = 40;   // 120 at a time dipped the free memory to 20 KB (H7)
+constexpr uint8_t kRowsPerRequest = 40;   // 120 at a time dipped the free memory to 20 KB
 
 bool     s_armed = false;
 uint32_t s_armedMs = 0;          // when START was tapped
@@ -197,7 +194,7 @@ void addRow(uint32_t t, double bar) {
   r.power = pump::appliedPower();
 }
 
-// ---------------------------------------------------------------- the shot module's hooks
+// ---- the shot module's hooks ----
 bool wants() { return s_armed; }
 
 void start(uint32_t nowMs) {
@@ -217,7 +214,7 @@ void start(uint32_t nowMs) {
   s_foundBar = 0;
   s_fastUntilBar = s_known ? config::kOpvFastUntilBar : config::kOpvFindFastUntilBar;
   if (s_known && s_opvBar - config::kOpvFastUnderOpvBar < s_fastUntilBar) s_fastUntilBar = s_opvBar - config::kOpvFastUnderOpvBar;
-  pressure::setStuckCheck(false);        // the reading sits at its top on purpose (Skorch)
+  pressure::setStuckCheck(false);        // the reading sits at its top on purpose
   valve::close();
   toPhase(Phase::kFlush, 0);
   pump::runAt(config::kOpvFlushPower);
@@ -276,7 +273,7 @@ void run(uint32_t nowMs) {
       if (!predicted()) {
         s_overTarget = bar >= targetBar() ? s_overTarget + 1 : 0;
         reached = s_overTarget >= 2;                               // two in a row: one can be noise
-      } else if (!s_known) {                                       // Not sure: time past the top (Skorch)
+      } else if (!s_known) {                                       // Not sure: time past the top
         reached = s_topMs != kNotYet && static_cast<int32_t>(t) - s_topMs >= static_cast<int32_t>(config::kOpvFindPastTopMs);
       } else if (bar >= config::kOpvTrustBar) {
         const int32_t due = lineReachesMs(targetBar());
@@ -333,7 +330,7 @@ bool finished() { return s_phase == Phase::kDone || (s_running && s_phase == Pha
 
 const shot::TestRunner kRunner = {wants, start, run, end, maxMs, finished};
 
-// ---------------------------------------------------------------- the page
+// ---- the page ----
 WebServer* s_server = nullptr;
 
 using web_reply::readBody;

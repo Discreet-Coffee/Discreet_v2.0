@@ -1,10 +1,4 @@
-// ============================================================================
-//  buzzer.cpp  -  see buzzer.h for what each function promises.
-//
-//  How it works: the beep that is sounding is held as a list of steps
-//  (sound on for N ms, silence for N ms, ...). update() looks at the clock and
-//  moves along that list. Nothing in this file ever waits.
-// ============================================================================
+// The beep that is sounding is a list of steps (on for N ms, off for N ms). update() moves along it: nothing waits.
 #include "buzzer.h"
 
 #include <Arduino.h>

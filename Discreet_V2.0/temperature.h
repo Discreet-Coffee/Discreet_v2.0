@@ -1,16 +1,6 @@
-// ============================================================================
-//  temperature.h  -  the thermocouple, the PID controller and the heater
-//
-//  Reads the temperature every 250 ms, runs the PID, switches the heater (a solid
-//  state relay), and knows the brew and steam targets. Also raises:
-//    E3 no temperature reading, E6 over-temperature, E7 heater not heating
-//  announces "steam ready", and goes back to brew by itself once steaming is over (steam_watch.h).
-//
-//  Two kinds of temperature are used:
-//    sensor  what the thermocouple reads. The heater works in these.
-//    display what you see: the sensor value minus the sensor offset (the probe
-//            sits away from the water, so it reads higher than the real water).
-// ============================================================================
+// The thermocouple, the PID and the heater (a solid state relay). Raises E3 no reading, E6 too hot, E7 not heating.
+//   sensor   what the thermocouple reads: the heater works in these
+//   display  what you see: the sensor minus its offset (it sits away from the water, so it reads high)
 #pragma once
 
 #include <stdint.h>
@@ -49,7 +39,7 @@ void useBrewDefault();
 
 // The new install test (install_test.h) holds the boiler at its own target (as displayed). Until it
 // is cleared, saves, the +/- buttons, Steam and profiles do not move the heater. Clearing goes back
-// to the brew target. Every safety check (E3, E6, E7) works the same.
+// to the brew target. Every safety check works the same.
 void setTestTarget(double displayC);
 void clearTestTarget();
 

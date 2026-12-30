@@ -1,14 +1,5 @@
-// ============================================================================
-//  valve.h  -  the pressure release valve relay
-//
-//  When the relay is released (switched on) the feed to the solenoid is cut and
-//  the pressure is dumped. It is off at power-up and after every shot.
-//
-//  A relay module switches on with a low signal or with a high one: that is what the
-//  jumper marked L and H on it is for, and the valveRelayHigh setting says which (V2.4.8).
-//  On L, some 5 V modules never quite switch off: the ESP32's high is only 3.3 V. On H
-//  there is no such trouble.
-// ============================================================================
+// The 3-way valve relay. Switched on, it cuts the solenoid's power and the pressure is dumped. Off at power-up and after every shot.
+// Its jumper (L or H) says which signal switches it on: the valveRelayHigh setting. On L some 5 V modules never quite switch off.
 #pragma once
 
 namespace valve {
@@ -26,7 +17,7 @@ void release();            // cut the solenoid feed
 void close();              // back to normal
 bool isReleased();
 
-// The relay is fitted (the valveRelay setting, V2.4.0). Without it release() does nothing, so the
+// The relay is fitted (the valveRelay setting). Without it release() does nothing, so the
 // pressure reading is not blanked for a valve that never opened. Fitted until told otherwise.
 void setFitted(bool fitted);
 bool fitted();

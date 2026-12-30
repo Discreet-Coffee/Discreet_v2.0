@@ -15,7 +15,7 @@ uint32_t  s_lastRetryMs = 0;
 bool      s_homeBack = false;
 bool      s_dismissed = false;      // "stay on its own network": don't ask again until it drops
 volatile bool s_useHomeRequested = false;
-// new Wi-Fi details from the screen (V2.2.1)
+// new Wi-Fi details from the screen
 volatile bool s_tryRequested = false;
 TryState  s_try = TryState::kNone;
 uint32_t  s_tryId = 0;

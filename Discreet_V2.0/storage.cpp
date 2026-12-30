@@ -1,6 +1,4 @@
-// ============================================================================
 //  storage.cpp  -  the SD card. See storage.h for what each function promises.
-// ============================================================================
 #include "storage.h"
 
 #include <Arduino.h>
@@ -44,9 +42,7 @@ bool fileHasContents(const char* path, const char* data, size_t length) {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
 //  Mounting
-// ---------------------------------------------------------------------------
 bool begin() {
   if (s_mounted) return true;
   SPI.begin(pins::kSdSck, pins::kSdMiso, pins::kSdMosi, pins::kSdCs);
@@ -64,9 +60,7 @@ void end() {
 
 bool isMounted() { return s_mounted; }
 
-// ---------------------------------------------------------------------------
 //  Simple file operations
-// ---------------------------------------------------------------------------
 bool exists(const char* path) { return s_mounted && SD.exists(path); }
 
 bool remove(const char* path) { return s_mounted && SD.remove(path); }
@@ -117,9 +111,7 @@ bool appendText(const char* path, const char* data, size_t length) {
   return written == length;
 }
 
-// ---------------------------------------------------------------------------
 //  Safe saving
-// ---------------------------------------------------------------------------
 bool writeAtomic(const char* path, const char* tempPath, const char* backupPath,
                  const char* data, size_t length) {
   if (!s_mounted) return false;
@@ -176,9 +168,7 @@ bool readFirstValid(const char* const* paths, uint8_t pathCount, TextValidator i
   return false;
 }
 
-// ---------------------------------------------------------------------------
 //  For the web file manager and the web server
-// ---------------------------------------------------------------------------
 File openRead(const char* path) {
   if (!s_mounted) return File();
   return SD.open(path, FILE_READ);

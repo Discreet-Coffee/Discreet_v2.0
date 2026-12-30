@@ -1,29 +1,9 @@
-// ============================================================================
-//  settings_table.h  -  every adjustable value, with its default and limits
-//
-//  This is the one place to change a default or a limit. Nothing else in the
-//  firmware repeats these numbers.
-//
-//  There are three parts:
-//    1. SAVED settings    kept in config.json on the SD card (survive power-off)
-//    2. LIVE settings     changed from the screen or web page, reset at power-up
-//    3. ADJUST limits     how far the + and - buttons can move a value
-//
-//  How a saved value is checked when it arrives (web page, screen or the file):
-//    - key missing        the current value is kept
-//    - value not a number, or outside min..max
-//                         the default is used instead (it is NOT clamped)
-//
-//  Temperatures are the ones you SEE on the screen. The sensor offset is added
-//  separately inside the firmware.
-//
-//  Each saved setting has two names:
-//    key        the standard name used by the new code and the new web page
-//    legacyKey  the prototype's name. Version 1 config.json files use it, so it
-//               is always read as a fallback (Skorch chose to keep reading the
-//               old names, for builders upgrading from version 1). The firmware
-//               itself only writes the standard names.
-// ============================================================================
+// Every adjustable value, with its default and limits: the one place to change them.
+//   1. SAVED    kept in config.json
+//   2. LIVE     changed from the screens, reset at power-up
+//   3. ADJUST   how far the + and - buttons go
+// Temperatures are the ones you see on the screen; the sensor offset is added inside. legacyKey is version 1's name for a setting: still read,
+// for builders who upgrade.
 #pragma once
 
 #include <stddef.h>
@@ -31,9 +11,7 @@
 
 namespace settings {
 
-// ---------------------------------------------------------------------------
 //  1. SAVED settings
-// ---------------------------------------------------------------------------
 enum class Id : uint8_t {
   kPidKp,
   kPidKi,
@@ -79,15 +57,15 @@ constexpr Spec kSpecs[] = {
     /* kWeightOffsetG  */ {"weightOffsetG",  "weightOffset",    1.0f,     0.0f,    10.0f, true,  "g"},
     /* kPidOnly        */ {"pidOnly",        "PIDonly",         0.0f,     0.0f,     1.0f, true,  ""},
     /* kLoadCellFactor */ {"loadCellFactor", nullptr,        -642.9802f, -100000.0f, 100000.0f, false, ""},
-    /* kWeightOn       */ {"weightOn",       nullptr,          1.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-11: weighing on or off
-    /* kPredictTrimG   */ {"predictTrimG",   nullptr,          0.0f,   -20.0f,    20.0f, true,  "g"},  // NEW 2026-12-11: added to the predicted weight (user tuning)
-    /* kPredictTune    */ {"predictTune",    nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-11: ask how each predicted shot landed
-    /* kPredictOn      */ {"predictOn",      nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-20: predicted weight may stop a shot (off: Skorch)
-    /* kLogShots       */ {"logShots",       nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-21: log every shot for calibration (stays on: Skorch)
-    /* kPredictLearned */ {"predictLearned", nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW 2026-12-21: the first 5 learning shots are done (Skorch): learning may be switched off
-    /* kValveRelay     */ {"valveRelay",     nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW V2.4.0: the 3-way valve relay is fitted (off: Skorch, version 1 boards have none)
-    /* kValveRelayHigh */ {"valveRelayHigh", nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // NEW V2.4.8: that relay's jumper is on H, not L (off: L, as on every machine before)
-    /* kTankLitres     */ {"tankLitres",     nullptr,          2.1f,     0.0f,    20.0f, true,  "l"},  // NEW V2.4.0 (2026-12-23): the water tank (2.1: Gaggia Classic Evo Pro; 0 = not watched)
+    /* kWeightOn       */ {"weightOn",       nullptr,          1.0f,     0.0f,     1.0f, true,  ""},   // weighing on or off
+    /* kPredictTrimG   */ {"predictTrimG",   nullptr,          0.0f,   -20.0f,    20.0f, true,  "g"},  // added to the predicted weight (user tuning)
+    /* kPredictTune    */ {"predictTune",    nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // ask how each predicted shot landed
+    /* kPredictOn      */ {"predictOn",      nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // predicted weight may stop a shot
+    /* kLogShots       */ {"logShots",       nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // log every shot for calibration
+    /* kPredictLearned */ {"predictLearned", nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // the first 5 learning shots are done: learning may be switched off
+    /* kValveRelay     */ {"valveRelay",     nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // the 3-way valve relay is fitted (version 1 boards have none)
+    /* kValveRelayHigh */ {"valveRelayHigh", nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // that relay's jumper is on H, not L (off: L, as on every machine before)
+    /* kTankLitres     */ {"tankLitres",     nullptr,          2.1f,     0.0f,    20.0f, true,  "l"},  // the water tank (2.1: Gaggia Classic Evo Pro; 0 = not watched)
 };
 
 constexpr uint8_t kSpecCount = static_cast<uint8_t>(Id::kCount);
@@ -103,9 +81,7 @@ constexpr const char* kWifiPasswordLegacyKey = "password";
 // The selected pressure profile (text, empty = Classic). Not in version 1.
 constexpr const char* kProfileKey         = "profile";
 
-// ---------------------------------------------------------------------------
 //  2. LIVE settings (not saved, they return to these defaults at power-up)
-// ---------------------------------------------------------------------------
 enum class LiveId : uint8_t {
   kPreinfusionS,
   kBloomS,
@@ -125,7 +101,7 @@ struct LiveSpec {
 constexpr LiveSpec kLiveSpecs[] = {
     /* kPreinfusionS           */ {"preinfusionS",           8,   0,  20},
     /* kBloomS                 */ {"bloomS",                 0,   0,  20},
-    /* kExtractionPressureBar  */ {"extractionPressureBar",  9,   3,  12},   // 12, was 13: no more than the sensor can read (Skorch, 2026-12-23)
+    /* kExtractionPressureBar  */ {"extractionPressureBar",  9,   3,  12},   // 12, was 13: no more than the sensor can read
     /* kPreinfusionPressureBar */ {"preinfusionPressureBar", 3,   1,   9},
 };
 
@@ -133,11 +109,7 @@ constexpr uint8_t kLiveSpecCount = static_cast<uint8_t>(LiveId::kCount);
 
 constexpr const LiveSpec& liveSpec(LiveId id) { return kLiveSpecs[static_cast<uint8_t>(id)]; }
 
-// ---------------------------------------------------------------------------
-//  3. ADJUST limits for saved settings that the + and - buttons can also move.
-//     These are wider or narrower than the saved limits above on purpose: they
-//     are what the prototype allowed from the buttons.
-// ---------------------------------------------------------------------------
+// 3. ADJUST limits: what version 1 allowed from the buttons, so not the same as the saved limits
 constexpr int kAdjustBrewTempMinC     = 10;    // temperature as shown on the screen
 constexpr int kAdjustBrewTempMaxC     = 96;
 constexpr int kAdjustTargetWeightMinG = 0;
@@ -145,9 +117,7 @@ constexpr int kAdjustTargetWeightMaxG = 100;
 constexpr int kAdjustWeightOffsetMinG = 0;
 constexpr int kAdjustWeightOffsetMaxG = 20;
 
-// ---------------------------------------------------------------------------
 //  Sanity checks, caught when the code is compiled
-// ---------------------------------------------------------------------------
 constexpr bool specIsSane(const Spec& s) {
   return s.minValue <= s.maxValue && s.defaultValue >= s.minValue && s.defaultValue <= s.maxValue &&
          (s.allowZero || s.defaultValue != 0.0f);

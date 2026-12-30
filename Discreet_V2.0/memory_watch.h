@@ -1,12 +1,4 @@
-// ============================================================================
-//  memory_watch.h  -  keeps an eye on the machine's memory
-//
-//  Reads the free memory (heap) and how much spare stack the main loop and the
-//  two scale tasks have had at their worst. Once a second it checks those against
-//  the limits in config.h, and if any is below its limit it sounds heads-up H7
-//  "Memory low", once per power-on. The machine carries on: it is an early
-//  warning for the developer, not a stop.
-// ============================================================================
+// Checks the free memory and the tasks' spare stack once a second. Under the limits in config.h: heads-up H7, once per power-on.
 #pragma once
 
 #include <stdint.h>

@@ -1,6 +1,4 @@
-// ============================================================================
 //  ble_scale.cpp  -  the protocol code is the prototype's, moved without change.
-// ============================================================================
 #include "ble_scale.h"
 
 #include <Arduino.h>

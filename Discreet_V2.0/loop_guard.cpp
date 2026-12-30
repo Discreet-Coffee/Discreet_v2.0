@@ -1,4 +1,3 @@
-// loop_guard.cpp  -  see loop_guard.h
 #include "loop_guard.h"
 
 #include <Arduino.h>

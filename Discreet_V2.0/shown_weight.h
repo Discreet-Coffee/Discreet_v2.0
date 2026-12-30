@@ -1,23 +1,11 @@
-// ============================================================================
-//  shown_weight.h  -  the load cell's weight, smoothed for the displays (V2.4.8)
+// The load cell's weight, smoothed for the displays only: nothing here can move the moment a shot stops.
 //
-//  Does what a kitchen scale does, so the number on the screens does not jump about:
-//    STILL     the average of the last 2 seconds, held until it has moved by clearly more than the readings jump
-//              about by themselves
-//    CHANGED   something is put on or lifted off: the old readings are thrown away, so the new weight is there in
-//              about a third of a second
-//    CLIMBING  the end of the straight line through the last 3 seconds (2 with no shot running): the number climbs
-//              evenly, and does not trail behind the cup
-//    ZERO      with no shot running, less than a gram that stays there is slowly taken as the new zero
+//   STILL     the average of the last 2 s, held until it moves by clearly more than the noise
+//   CHANGED   something put on or lifted off: the old readings go, the new weight is there in about a third of a second
+//   CLIMBING  the end of the straight line through the last 3 s, so the number does not trail behind the cup
+//   ZERO      with no shot running, less than a gram that stays is slowly taken as the new zero
 //
-//  How much the readings jump about is measured all the time (noiseG), and allowed for: a quiet load cell shows
-//  every 0.1 g, a noisy one is held still for longer.
-//
-//  Only the displays use this. The weight stop has its own smoothing (load_cell.cpp) and its own rules (scale.cpp),
-//  so nothing here can move the moment a shot stops.
-//
-//  The load cell's task calls add() and zero(). Reading the numbers from other tasks is safe: each is a single value.
-// ============================================================================
+// Reading the numbers from other tasks is safe: each is a single value.
 #pragma once
 
 #include <stdint.h>

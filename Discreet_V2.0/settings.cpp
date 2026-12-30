@@ -1,6 +1,3 @@
-// ============================================================================
-//  settings.cpp  -  see settings.h for what each function promises.
-// ============================================================================
 #include "settings.h"
 
 #include <Arduino.h>
@@ -21,9 +18,7 @@ LiveSettings s_live;
 uint32_t     s_revision  = 0;
 uint32_t     s_saveCount = 0;
 
-// ---------------------------------------------------------------------------
 //  Reading and writing one setting by its Id
-// ---------------------------------------------------------------------------
 float getValue(const Settings& s, Id id) {
   switch (id) {
     case Id::kPidKp:          return s.pidKp;
@@ -91,7 +86,7 @@ Settings makeDefaults() {
   s.wifiSsid[0] = 0;
   s.wifiPassword[0] = 0;
   // No readable settings: a new machine, or a dead card. It starts in Maintenance (30 C), so a
-  // machine nobody has checked yet is never hot (Skorch, V2.4.0). See also load().
+  // machine nobody has checked yet is never hot. See also load().
   strncpy(s.profile, config::kMaintenanceName, kProfileNameMaxLen);
   s.profile[kProfileNameMaxLen] = 0;
   return s;
@@ -106,10 +101,7 @@ LiveSettings makeLiveDefaults() {
   return l;
 }
 
-// ---------------------------------------------------------------------------
-//  JSON in
-// ---------------------------------------------------------------------------
-// The standard name wins over the prototype's name.
+// ---- JSON in: the new name wins over version 1's ----
 JsonVariantConst findKey(const JsonDocument& doc, const char* key, const char* legacyKey) {
   JsonVariantConst v = doc[key];
   if (v.isNull() && legacyKey != nullptr) v = doc[legacyKey];
@@ -173,9 +165,7 @@ bool isUsableSettingsText(const char* text, size_t length) {
   return !findKey(doc, kWifiSsidKey, kWifiSsidLegacyKey).isNull();
 }
 
-// ---------------------------------------------------------------------------
 //  JSON out, and the safe write to the card
-// ---------------------------------------------------------------------------
 size_t buildJson(const Settings& s, char* out, size_t outSize, bool legacyKeys) {
   JsonDocument doc;
   for (uint8_t i = 0; i < kSpecCount; i++) {
@@ -209,13 +199,8 @@ bool writeSavedToCard() {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-//  Start-up
-// ---------------------------------------------------------------------------
-// Predicted weight's first learning (Skorch, 2026-12-21): switching predicted weight on for the
-// first time switches learning (LOG SHOTS) on, and it stays on until 5 shots have a cup weight
-// (predictLearned). After that, learning can be switched on and off freely.
-// Predicted weight also needs the valve relay (V2.4.0): without it, it stays off.
+// ---- Start-up ----
+// Predicted weight needs the valve relay, and keeps LOG SHOTS on until its first learning is done.
 static void keepConsistent(Settings& s) {
   if (!s.valveRelay) s.predictOn = false;
   if (s.predictOn && !s.predictLearned) s.logShots = true;
@@ -264,18 +249,14 @@ LoadSource load() {
   return source;
 }
 
-// ---------------------------------------------------------------------------
 //  Reading
-// ---------------------------------------------------------------------------
 const Settings&     saved()  { return s_saved; }
 const Settings&     active() { return s_active; }
 const LiveSettings& live()   { return s_live; }
 uint32_t            revision()  { return s_revision; }
 uint32_t            saveCount() { return s_saveCount; }
 
-// ---------------------------------------------------------------------------
 //  Saving
-// ---------------------------------------------------------------------------
 SaveResult saveFromJson(const char* json, size_t length) {
   JsonDocument doc;
   if (json == nullptr || deserializeJson(doc, json, length) || !doc.is<JsonObject>()) {
@@ -323,9 +304,7 @@ size_t toJson(char* out, size_t outSize, bool legacyKeys) {
   return buildJson(s_saved, out, outSize, legacyKeys);
 }
 
-// ---------------------------------------------------------------------------
 //  The + and - buttons
-// ---------------------------------------------------------------------------
 bool adjust(Id id, int delta) {
   int minValue, maxValue;
   if (id == Id::kTargetWeightG) {

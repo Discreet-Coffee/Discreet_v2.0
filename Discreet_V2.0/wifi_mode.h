@@ -1,21 +1,6 @@
-// ============================================================================
-//  wifi_mode.h  -  which Wi-Fi the machine is on: your home Wi-Fi, or its own
-//
-//  The machine always works, with or without your Wi-Fi (Skorch's decision,
-//  2026-12-09, V2.2.0). If no Wi-Fi is set in config.json, or it can't join it
-//  within 10 seconds at start-up, or your Wi-Fi drops for 10 seconds later on, the
-//  machine starts its own network, "Discreet Coffee" (config.h). The screen, or a
-//  phone, can join that and everything works (the web page is at 192.168.4.1).
-//
-//  While on its own network it keeps trying your Wi-Fi about once a minute. When
-//  your Wi-Fi is back it does NOT switch by itself: it asks ("homeBack" in
-//  /api/status), and only closes its own network once someone says yes (the
-//  "wifiUseHome" command). "wifiStayOwn" says no, and the question goes away until
-//  your Wi-Fi drops and comes back again.
-//
-//  This file only makes the decisions (so it can be tested on a computer).
-//  network.cpp does what it says.
-// ============================================================================
+// Which Wi-Fi: yours, or the machine's own ("Discreet Coffee"). Its own starts when none is set, it can't be joined within 10 s, or it drops
+// for 10 s. It then tries yours once a minute, and when that is back it ASKS (homeBack) before it switches (wifiUseHome, wifiStayOwn).
+// Only the decisions are here, so they can be tested on a computer. network.cpp does what it says.
 #pragma once
 
 #include <stdint.h>
@@ -44,10 +29,7 @@ enum class Action : uint8_t {
   kTryNew,         // new details from the screen: use them (settings::active()) and join now
 };
 
-// New Wi-Fi details sent from the screen (V2.2.1, POST /api/wifi). They are saved first, then
-// tried at once while its own network stays on. Joined: if it was on its own network, it
-// closes that after kNewWifiHandoverMs (the screen moves too, no question). Not joined within
-// kNewWifiTryMs: "failed", and it stays on (or goes back to) its own network.
+// New Wi-Fi details from the screen: saved, then tried at once. Joined: its own network closes a little later. Not joined: "failed".
 enum class TryState : uint8_t { kNone, kTrying, kJoined, kFailed };
 
 // Start-up. homeSet: a Wi-Fi name is set in config.json.

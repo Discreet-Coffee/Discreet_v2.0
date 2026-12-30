@@ -1,28 +1,8 @@
-// ============================================================================
-//  faults.h  -  the list of what is wrong, and what the beeper says about it
-//
-//  Every module that can detect a problem reports it here, so the rules for
-//  beeping and clearing live in one place.
-//
-//  Errors (FaultCode, two long beeps):
-//    - Beep once when raised (no repeats since 2026-12-03; the screen keeps showing
-//      them while they are active). Before that they repeated every 10 s, except the one-off
-//      start-up and update errors (E4 no Wi-Fi, E5 no SD card, E9 update failed),
-//      which sound once.
-//    - E6 (over-temperature) and E7 (heater not heating) are LATCHED. Once
-//      raised they cannot be cleared until the machine is turned off and on.
-//  Heads-ups (two short) and good news (one short) sound once each. The code is on the screens, not in the beeps.
-//
-//  The same events are also kept as a short history for the screen and the web
-//  page (/api/alerts): every new error, heads-up and good news gets an id that
-//  counts up from 1 at power-on. A display remembers the last id it showed and
-//  shows anything newer. If the newest id is lower than the one it remembers,
-//  the machine has restarted.
-//
-//  Calls are only made from the main loop, except headsUp()/goodNews() which are
-//  also safe from tasks (they only add a beep to the waiting list and an entry to
-//  the history, both under a lock).
-// ============================================================================
+// Errors, heads-ups and good news: every module reports here. Each beeps once.
+// E6 and E7 are latched: only switching the machine off and on clears them.
+// All of them go into a short history for the screens (/api/alerts). Ids count up from 1 at power-on, so a display shows what is newer
+// than the last id it knows, and a lower id means the machine has restarted.
+// Main loop only, except headsUp() and goodNews(), which are safe from tasks.
 #pragma once
 
 #include <stdint.h>

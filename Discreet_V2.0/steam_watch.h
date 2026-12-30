@@ -1,24 +1,13 @@
-// ============================================================================
-//  steam_watch.h  -  steaming: is it hot enough, is the steam valve open, and has it been shut again
+// Steaming: is it hot enough, is the steam valve open, and has it been shut again? The pressure sensor tells: about 2 bar or more shut,
+// about 1 open, and it doubles within a second and a half of being shut.
 //
-//  (Skorch, 2026-12-27; since V2.4.4 it goes by the pressure and nothing else.) There is no sensor on the
-//  steam valve, but the pressure sensor reads the boiler. Shut, the boiler is at 2 bar or more (12 when it
-//  is full of water). Open, it drops to about 1 within a quarter of a second, and it doubles within a second
-//  and a half of being shut again.
+//   heating    on the way up. A drop in pressure now is only purging the wand
+//   ready      at steam heat (one beep)
+//   steaming   the pressure has dropped: the valve is open
+//   finished   it was down for 10 s or more and has doubled: back to brew
+//   timed out  10 minutes with nobody at the valve: back to brew
 //
-//    heating    on the way up (or up again). If the pressure drops before the first beep, somebody is purging
-//               the steam wand: that is not steaming, and nothing is said about it (Skorch, V2.4.5)
-//    ready      at steam heat (one beep): open the steam valve now
-//    steaming   the pressure has dropped, or was still down at the beep: the valve is open
-//    finished   the pressure was down for 10 seconds or more since the beep and has doubled: the valve is shut again, so
-//               temperature.cpp goes back to brew
-//    timed out  10 minutes with nobody opening or shutting the valve: back to brew as well
-//
-//  A short purge of the steam wand does not finish anything. Without a pressure sensor (PID only) it cannot
-//  tell: then steam ends with BREW or CLOSE, or after the 10 minutes.
-//
-//  This only watches. The heater, its limits and its errors are temperature.cpp's.
-// ============================================================================
+// This only watches. The heater and its errors are temperature.cpp's.
 #pragma once
 
 #include <stdint.h>

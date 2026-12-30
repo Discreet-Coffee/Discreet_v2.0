@@ -1,13 +1,5 @@
-// ============================================================================
-//  ble_scale.h  -  the Bluetooth scale (KP2048B protocol)
-//
-//  A background task finds the scale, connects, and keeps its weight up to date.
-//  The task never beeps. It leaves "connected" and "lost" events for the main
-//  loop to pick up.
-//
-//  Everything specific to this scale (service numbers, name prefixes, how the
-//  weight is packed in the data, the tare command) is in ble_scale.cpp.
-// ============================================================================
+// The Bluetooth scale (KP2048B protocol). A background task finds it, connects and keeps its weight up to date.
+// It leaves "connected" and "lost" events for the main loop. Everything about this one scale is in ble_scale.cpp.
 #pragma once
 
 #include <stdint.h>

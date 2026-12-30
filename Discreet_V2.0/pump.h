@@ -1,10 +1,4 @@
-// ============================================================================
-//  pump.h  -  the pump (a mains dimmer)
-//
-//  Holds the pump power, applies it to the dimmer, and does the fine trimming
-//  that keeps pressure on target. The shot module decides WHEN to use each
-//  function (pre-infusion, bloom, extraction); this module does the work.
-// ============================================================================
+// The pump (a mains dimmer): holds its power and trims it to keep the pressure on target. The shot module decides when.
 #pragma once
 
 #include <stdint.h>
@@ -29,7 +23,6 @@ void regulate(double pressureBar, uint32_t nowMs);  // trim toward the target an
 void presetPowerFor(double targetBar);
 
 // Dimmer to zero, keeping the stored power (used when a Wi-Fi update starts).
-// The Pause and Resume commands were removed on 2026-12-03 (nothing sent them).
 void pause();
 // For the loop guard (loop_guard.h), from its own task: the dimmer off, nothing else changed,
 // so a shot that carries on sets the power again on its next pass.

@@ -1,11 +1,4 @@
-// ============================================================================
-//  web_server.h  -  the HTTP server
-//
-//  Owns the server and joins the route lists of the other web files:
-//    web_api.cpp     the standard /api/... interface
-//    web_files.cpp   pages and the file manager (any other address: a file on the card)
-//    flow_lab.cpp    /api/flowtest, calibrating predicted weight (pump test, learning)
-// ============================================================================
+// The HTTP server. Joins the routes of web_api, web_files, flow_lab, opv_check and install_test.
 #pragma once
 
 namespace web_server {

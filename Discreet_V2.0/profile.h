@@ -1,29 +1,15 @@
-// ============================================================================
-//  profile.h  -  pressure profiles: the steps a shot follows
+// Pressure profiles: the steps a shot follows. One JSON file each in /profiles on the SD card. A step aims for a pressure (jump, or ramp in
+// a straight line) or turns the pump off, for a set time, and can end early on pressure or weight. The last step is held to the end.
 //
-//  A profile is a JSON file in /profiles on the SD card, named after the profile
-//  ("profiles/Bloom 10 to 7.json"). It lists up to 20 steps. Each step either
-//  aims for a pressure (jumping to it, or ramping to it in a straight line from
-//  the step before) or turns the pump off, for a set time, and can end early
-//  when the pressure or the weight in the cup reaches a value. After the last
-//  step the shot holds that step until the weight stop or the 90 s limit.
+//   {"name": "Bloom 10 to 7", "temperatureC": 93, "stopAtWeightG": 30,
+//    "atWeight": "rampDown",                     ("dump": also open the release valve)
+//    "steps": [
+//      {"name": "Pre-infusion", "pressureBar": 3, "seconds": 8, "untilPressureBar": 3},
+//      {"name": "Bloom", "pump": "off", "seconds": 5},
+//      {"pressureBar": 10, "seconds": 5, "transition": "ramp"},
+//      {"pressureBar": 7, "seconds": 5, "transition": "ramp", "untilWeightG": 25}]}
 //
-//    {"name": "Bloom 10 to 7", "temperatureC": 93, "stopAtWeightG": 30,
-//     "atWeight": "rampDown",                     ("dump": also open the release valve)
-//     "steps": [
-//       {"name": "Pre-infusion", "pressureBar": 3, "seconds": 8, "untilPressureBar": 3},
-//       {"name": "Bloom", "pump": "off", "seconds": 5},
-//       {"pressureBar": 10, "seconds": 5, "transition": "ramp"},
-//       {"pressureBar": 7, "seconds": 5, "transition": "ramp", "untilWeightG": 25}]}
-//
-//  "Classic" is not a file: it is the machine's own pre-infusion, bloom and
-//  extraction settings (the Controls page), exactly as before profiles existed.
-//  The selected profile is a setting ("profile", empty = Classic).
-//
-//  The shot module runs the steps (shot.cpp). All the safety checks stay the
-//  same whatever the profile says: the overpressure cut, E1, E2, E8 and the
-//  weight stop checks.
-// ============================================================================
+// "Classic" is not a file but the machine's own pre-infusion, bloom and extraction settings. The safety checks are the same in every profile.
 #pragma once
 
 #include <stddef.h>
@@ -66,15 +52,13 @@ size_t toJson(const Profile& p, char* out, size_t outSize);
 // underscores, up to kProfileNameMaxLen characters.
 bool isValidName(const char* name);
 
-// Maintenance (V2.4.0) is built into the firmware, not a file: 30 C, for working on the machine.
+// Maintenance is built into the firmware, not a file: 30 C, for working on the machine.
 // It cannot be saved over or deleted, and a file of that name on the card is ignored. A shot in it
 // asks first (shot.h). Upper and lower case are the same, as on the card.
 inline bool isMaintenance(const char* name) { return name != nullptr && strcasecmp(name, config::kMaintenanceName) == 0; }
 
-// ---- on the card (main loop only, like all storage) ----
-// Makes the /profiles folder if needed and loads the selected profile. If it is
-// missing or no longer valid, the machine uses Classic (and says why on Serial).
-// Call after settings::load() and after the card is mounted.
+// ---- on the card (main loop only) ----
+// Loads the selected profile, or Classic if it can't be used. After settings::load(), with the card mounted.
 void begin();
 
 // The profile the next shot follows, or nullptr for Classic.

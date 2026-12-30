@@ -68,7 +68,7 @@ void applySettings(bool resetTarget) {
 }
 
 // Tells the steam watch what the boiler and the heater are doing, and ends steam mode when it says so:
-// steaming is over, or nobody came (Skorch, 2026-12-27).
+// steaming is over, or nobody came.
 void watchSteam(uint32_t nowMs) {
   const bool lookAtPressure = s_steamMode && !settings::active().pidOnly;     // (PID only: there may be no pressure sensor)
   const steam_watch::Event event = steam_watch::update(s_input, s_steamTarget, lookAtPressure ? pressure::boilerBarNow() : steam_watch::kNoBar, nowMs);
@@ -129,7 +129,7 @@ void readAndControl(uint32_t nowMs) {
   }
 
   s_pid.Compute();
-  // Steam mode: full power all the time, and off only well over the steam temperature (Skorch, 2026-12-27, V2.4.4). The PID runs on
+  // Steam mode: full power all the time, and off only well over the steam temperature. The PID runs on
   // beside it, so it is ready for "Brew".
   setHeater(s_steamMode ? s_input < fmin(s_steamTarget + config::kSteamHeaterOffOverC, config::kSteamHeaterMaxC) : s_output >= config::kHeaterOnOutput);
   watchHeaterWorks(nowMs);
@@ -142,7 +142,7 @@ void heaterOffNow() { digitalWrite(pins::kHeaterSsr, LOW); }
 
 void heaterOff() {
   digitalWrite(pins::kHeaterSsr, LOW);   // off level first ...
-  pinMode(pins::kHeaterSsr, OUTPUT);     // ... then drive it
+  pinMode(pins::kHeaterSsr, OUTPUT);     // ...then drive it
   s_heaterOn = false;
 }
 
@@ -183,7 +183,7 @@ bool   lockedOut() {
 
 void adjustBrewTarget(int deltaC) {
   if (s_testing) return;
-  if (s_steamMode) return;   // ignored while steaming (decided 2026-12-03; the prototype dropped the target into the brew range)
+  if (s_steamMode) return;   // ignored while steaming
   // Same as the prototype: the target moves within 10..96 (as displayed), and
   // "Brew" will return to wherever it was left.
   const double lo = settings::kAdjustBrewTempMinC + offsetC();

@@ -28,7 +28,7 @@ void setOnHigh(bool onHigh) {
   s_onHigh = onHigh;
   s_driven = true;
   drive();                                            // the right level first ...
-  if (first) pinMode(pins::kValveRelay, OUTPUT);      // ... then drive it
+  if (first) pinMode(pins::kValveRelay, OUTPUT);      // ...then drive it
 }
 
 void release() {

@@ -1,6 +1,3 @@
-// ============================================================================
-//  tank.cpp  -  see tank.h.
-// ============================================================================
 #include "tank.h"
 
 #include <Arduino.h>
@@ -70,7 +67,7 @@ bool parse(const char* text, size_t length, Count& c) {
   c.rate = doc["rate"] | 0.0f;
   c.offsetG = doc["offsetG"] | 0.0f;
   c.table = doc["table"] | 0.0f;
-  c.remindIn = constrain(doc["remindIn"] | 0, 0, config::kTankRemindMax);   // (not there before V2.4.6)
+  c.remindIn = constrain(doc["remindIn"] | 0, 0, config::kTankRemindMax);
   return c.countedG >= 0 && c.countedG < 1000000.0f && c.rate >= config::kTankMinRate && c.rate <= config::kTankMaxRate &&
          fabsf(c.offsetG) < 1000000.0f;
 }

@@ -1,31 +1,10 @@
-// ============================================================================
-//  tank.h  -  how much water is left in the tank (Skorch, 2026-12-23, V2.4.0)
+// How much water is left in the tank. No sensor: the water the pump moves is counted (as in predict.h) from the last TANK REFILLED.
 //
-//  There is no sensor in the tank. The machine counts the water the pump moves,
-//  the way predicted weight does (the flow table and the pressure, predict.h),
-//  from the last time the user said TANK REFILLED. Everything the pump does with
-//  the brew switch on counts: shots, flushes and the tests.
+//   left = tank size - (rate x water counted + offset)
 //
-//    left = tank size - (rate x water counted + offset)
-//
-//  Pumps differ, so until the user has said "it's empty" once the count is taken 10% higher, on purpose: better
-//  a warning too early than a dry tank. That answer puts the rate right for this machine, for good. Only
-//  a new pump test, which changes the table, sets it back.
-//
-//  The tank size is a setting (tankLitres; 0 = nothing to watch, for a machine
-//  plumbed into the mains). In PID only the machine does not run the pump, so it
-//  cannot count and does not ask.
-//
-//  With little left (config.h kTankWarnG) the next shot waits, and the screens ask
-//  the user to look in the tank (shot.h tankAsk). Skorch's answers, V2.4.6: not empty
-//  yet, and remind me at the next shot, in 3 or in 5; it's empty; I have refilled it.
-//  "It's empty" (as low as they want it to go) stops the shot and teaches the count: the
-//  tank size has really gone since the last refill. It used to ask whether a third, a
-//  half or two thirds was left, but nobody can see that: a wrong answer taught it wrong.
-//
-//  Kept in /tank.json on the card, so it survives switching off. Written when the
-//  brew switch goes off, and on each answer. A card without the file starts full.
-// ============================================================================
+// Until the user has once said "it's empty" the count is taken 10% higher: better a warning too early than a dry tank. That answer sets the
+// rate for this machine. Little left: the next shot waits and the screens ask (shot.h tankAsk).
+// Tank size 0, or PID only: nothing is counted. Kept in /tank.json.
 #pragma once
 
 #include <stdint.h>

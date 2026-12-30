@@ -22,10 +22,8 @@ uint32_t s_okSinceMs = 0;         // 0 = not counting
 bool     s_stuck = false;
 bool     s_stuckCheck = true;      // false only during the OPV test (setStuckCheck)
 
-// E2: the reading at the top of the scale from the start of a shot, for too long. The brew solenoid dumps the
-// boiler pressure to almost 0 when a shot starts, and coffee never gets to 12 bar in its first seconds, so a blind
-// basket was left in, the solenoid did not open, or the sensor is stuck. Reached later, 12 bar is not an error
-// (Skorch, 2026-12-23: a 12 bar profile gets there slowly, and the OPV holds it).
+// E2: at the top of the scale from the start of a shot. The solenoid dumps the boiler's pressure when a shot starts, so a blind basket was left in,
+// the solenoid did not open, or the sensor is stuck.
 void watchSensor(int raw, uint32_t nowMs) {
   const bool high = raw >= config::kSensorStuckHighCount;
   if (!s_watching) {

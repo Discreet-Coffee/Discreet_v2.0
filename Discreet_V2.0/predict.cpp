@@ -1,6 +1,3 @@
-// ============================================================================
-//  predict.cpp  -  see predict.h.
-// ============================================================================
 #include "predict.h"
 
 #include "config.h"
@@ -95,7 +92,7 @@ void update(uint32_t nowMs, uint8_t power, double pressureBar) {
   s_lastMs = nowMs;
   // The power has been on since the last pass (a slow pass, for example a card write,
   // still pumped water), but never for more than the loop guard allows: past
-  // kLoopStallMs the guard has cut the pump (review 2026-12-20).
+  // kLoopStallMs the guard has cut the pump.
   const uint32_t onMs = dtMs < config::kLoopStallMs ? dtMs : config::kLoopStallMs;
   s_pumpedG += static_cast<double>(flowGPerS(power, pressureBar)) * onMs / 1000.0;
 }

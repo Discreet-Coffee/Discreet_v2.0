@@ -48,10 +48,7 @@ void followCalibration() {
   s_hx.set_scale(s_factor);
 }
 
-// With no load cell fitted the data pin is connected to nothing. On an ESP32 the library then leaves it floating (a
-// pull-up would upset some readings), and a floating pin can look like a load cell that reads 0 g for ever: predicted
-// weight would never be used, on exactly the machines it is for (audit S10). So the pin has a pull-up until a board
-// answers: only a real one can pull it low. From then on it is read as the library wants it.
+// With no load cell the data pin floats, which looks like one that reads 0 g for ever. So it has a pull-up until a board answers.
 bool boardThere() {
   if (s_boardThere) return true;
   s_answers = s_hx.is_ready() ? s_answers + 1 : 0;

@@ -1,7 +1,4 @@
-// ============================================================================
-//  shot.cpp  -  Classic (the pre-infusion, bloom and extraction logic is the
-//  prototype's) and pressure profiles (runProfile). See shot.h.
-// ============================================================================
+// Classic (runPhases) and pressure profiles (runProfile). See shot.h.
 #include "shot.h"
 
 #include <Arduino.h>
@@ -50,10 +47,7 @@ double   s_stepFromBar = 0;              // where a ramp starts
 double   s_profileTargetBar = 0;         // the target pressure right now (0 when the pump is off)
 bool     s_stepPumpStarted = false;      // startAt() has run for this step
 
-// Flush mode (Skorch, 2026-12-03): the brew switch just runs the pump until it is
-// turned off. No scale, profile, weight stop, E1 or 90 s limit. The pump still
-// regulates to kFlushPressureBar with its overpressure cut, and E2 still stops it.
-// Not saved: a restart turns it off.
+// Flush mode: the brew switch just runs the pump. No scale, profile, weight stop, E1 or 90 s limit. Not saved.
 RTC_NOINIT_ATTR uint32_t s_coffee;       // kCoffee while a coffee is running. This memory survives a crash
 constexpr uint32_t kCoffee = 0xC0FFEE01;
 
@@ -85,7 +79,7 @@ bool     s_tankOff = false;              // the brew switch went off while it wa
 uint32_t s_tankOffMs = 0;                // ...at this time: on again soon after means carry on
 bool     s_pidOnlyPump = false;          // PID only: the pump is at full power, and the brew switch alone works it
 
-uint32_t s_testMaxMs = 0;                // its time limit (E8), fixed when it starts
+uint32_t s_testMaxMs = 0;                // its time limit, fixed when it starts
 
 bool (*s_steamIsOn)() = nullptr;         // temperature::steamMode (setSteamCheck)
 bool s_heldForSteam = false;             // this brew-switch-on came while steam was on: no pump until the switch has been off
@@ -163,7 +157,7 @@ bool switchWentOff(uint32_t nowMs) {
   return s_offPasses >= config::kBrewSwitchOffPasses && nowMs - s_offSinceMs >= config::kBrewSwitchOffMinMs;
 }
 
-// After a start-up the pump waits for the brew switch to be off once (Skorch, V2.3.17). With it off, as
+// After a start-up the pump waits for the brew switch to be off once. With it off, as
 // normal, this is over in about 0.1 s. (PID only too: the pump has full power there.)
 void waitForOff(uint32_t nowMs) {
   if (s_waitSinceMs == 0) s_waitSinceMs = nowMs ? nowMs : 1;
@@ -188,7 +182,7 @@ void startFlush() {
   Serial.println("[shot] flush started");
 }
 
-// FLUSH was tapped, but the brew switch got here first (V2.3.15): the shot that has just started becomes the flush.
+// FLUSH was tapped, but the brew switch got here first: the shot that has just started becomes the flush.
 void turnIntoFlush(uint32_t nowMs) {
   s_ask = Ask::kNone;
   if (s_heldForSteam) valve::close();              // (normal again: the group valve opens for the flush)
@@ -277,7 +271,7 @@ void startShot(uint32_t nowMs) {
 
 void endShot() {
   // The cup question (shot.h): a logged shot (learning, LOG SHOTS on) with no scale to weigh it
-  // (Skorch, 2026-12-21): the answer is its cup weight. A scale's shots are weighed by the scale.
+  // : the answer is its cup weight. A scale's shots are weighed by the scale.
   const ScaleSource src = scale::source();
   const bool noScale = src == ScaleSource::kPredict || (src == ScaleSource::kNone && !scale::anyScaleAnswering());
   if (!s_testShot && !s_flushShot && !s_aborted && s_state != ShotState::kHold && s_state != ShotState::kIdle &&
@@ -325,11 +319,7 @@ void runTest(uint32_t nowMs) {
   else                                              s_testRunner->run(nowMs);
 }
 
-// E1: the pump has been at half power or more for a while and no pressure has built.
-// "No pressure" means under kNoPressureBelowBar, but never more than a fraction of
-// the pressure this part of the shot is aiming for, so a gentle pre-infusion (1 or
-// 2 bar) is not mistaken for no pressure. (With no portafilter the shower screen
-// still reads about 1 bar, which is why the limit is above that.)
+// E1: at half power or more for a while with no pressure. The limit is lower for a gentle pre-infusion (config.h section 10).
 void watchForNoPressure(uint32_t nowMs, double pressureBar, double phaseTargetBar) {
   const bool pumping = s_state != ShotState::kBloom && pump::power() >= config::kNoPressurePumpMin;
   double limitBar = phaseTargetBar * config::kNoPressureTargetFraction;
@@ -386,21 +376,15 @@ void runPhases(uint32_t nowMs) {
   watchForNoPressure(nowMs, pressureBar, phaseTargetBar);
 }
 
-// ---------------------------------------------------------------------------
-//  Pressure profiles: one pass of the steps (instead of runPhases)
-// ---------------------------------------------------------------------------
-// The target along a ramp: a straight line from fromBar to the step's pressure over its time.
+// ---- Pressure profiles ----
+// The target along a ramp: a straight line
 double rampTargetBar(const profile::Step& s, double fromBar, uint32_t inStepMs) {
   double f = static_cast<double>(inStepMs) / (static_cast<double>(s.seconds) * 1000.0);
   if (f > 1.0) f = 1.0;
   return fromBar + (s.pressureBar - fromBar) * f;
 }
 
-// Where a step leaves the target when it ends (the next step's ramp starts from here).
-// A pump-off step: the real pressure. A ramp: wherever its line had got to, so a ramp cut
-// short by its "until" setting hands on from there, with no jump (2026-12-03; before, the
-// next ramp started from the step's full pressure). A step that runs its full time ends on
-// its own pressure either way.
+// Where a step leaves the target: the next ramp starts here. A ramp cut short hands on from where its line had got to.
 double stepEndBar(const profile::Step& s, double fromBar, uint32_t inStepMs, double pressureBar) {
   if (s.pumpOff) return pressureBar;
   return s.ramp ? rampTargetBar(s, fromBar, inStepMs) : s.pressureBar;
@@ -491,7 +475,7 @@ void update(uint32_t nowMs) {
     waitForOff(nowMs);
     return;
   }
-  // PID only (Skorch, 2026-12-23): full power all the time, so the brew switch works the pump as on a standard machine.
+  // PID only: full power all the time, so the brew switch works the pump as on a standard machine.
   // After a start-up not before the switch has been off once (above). Set on every pass: the loop guard may have cut it.
   if (!s_brewOn && settings::active().pidOnly) {
     pump::runAt(config::kPumpFull);
@@ -554,7 +538,7 @@ void update(uint32_t nowMs) {
         const double targetG = s_useProfile ? s_shotProfile.stopAtWeightG : settings::active().targetWeightG;
         const bool weightStop = !s_useProfile || s_shotProfile.stopAtWeightG > 0;
         // learning predicted weight (LOG SHOTS on, no scale): the prediction does not stop the
-        // shot, the brew switch does, so the cup shows how far off it was (Skorch, 2026-12-21)
+        // shot, the brew switch does, so the cup shows how far off it was
         const bool learning = scale::source() == ScaleSource::kPredict && settings::active().logShots;
         if (!s_aborted && weightStop && !learning &&
             scale::cutOffReached(nowMs, targetG, weightOffsetFor(scale::source()))) {

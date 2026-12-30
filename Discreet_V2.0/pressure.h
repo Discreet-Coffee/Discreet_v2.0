@@ -1,15 +1,5 @@
-// ============================================================================
-//  pressure.h  -  the pressure sensor (0 to 3.3 V on an analogue pin)
-//
-//  The sensor sits before the solenoid, so between shots, and after the valve
-//  relay has fired, it only sees boiler pressure. The reading is therefore shown
-//  as zero unless the shot module says it can be trusted.
-//
-//  Also watches for error E2, during a shot only: the reading still at the top of
-//  its scale (about 12 bar) for 2 s means the sensor is stuck or the solenoid did
-//  not open (it dumps the boiler pressure when a shot starts). E2 clears when the
-//  shot ends. Between shots a reading of 12 bar is normal on a Gaggia Classic.
-// ============================================================================
+// The pressure sensor. It sits on the boiler side of the solenoid, so between shots it reads the closed boiler: 12 bar is normal then. The
+// pressure is shown as zero unless the shot module says it can be trusted. E2 is watched at the start of a shot only.
 #pragma once
 
 #include <stdint.h>
@@ -29,7 +19,7 @@ double bar();        // 0 when not readable, otherwise the latest reading in bar
 double boilerBarNow();
 
 // E2 watching, on by default. Only the OPV check (opv_check.h) turns it off, for its run:
-// it pumps against a blind basket with the reading at its top on purpose (Skorch, 2026-12-20).
+// it pumps against a blind basket with the reading at its top on purpose.
 // Turning it off forgets any count and clears E2.
 void setStuckCheck(bool on);
 

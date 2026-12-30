@@ -137,7 +137,7 @@ void handleAdjust(WebServer& server) {
     return;
   }
   // Wider than any setting's range, so a bigger step does exactly what this one does, and a
-  // huge one can no longer overflow an int on the way (MN-10).
+  // huge one can no longer overflow an int on the way.
   constexpr int kMaxDelta = 1000;
   int delta = doc["delta"].as<int>();
   if (delta > kMaxDelta) delta = kMaxDelta;
@@ -212,7 +212,7 @@ void handleSaveConfig(WebServer& server) {
   sendJson(server, code, reply);
 }
 
-// POST /api/wifi {"ssid":"...","password":"..."} (V2.2.1): new Wi-Fi details from the screen.
+// POST /api/wifi {"ssid":"...","password":"..."}: new Wi-Fi details from the screen.
 // Saved in config.json like the Config page, then tried at once (wifi_mode.h). The reply has
 // "tryId"; /api/status "wifi" then says "trying", "joined" or "failed" for that try.
 void handleWifi(WebServer& server) {
@@ -249,7 +249,7 @@ void handleCalibrate(WebServer& server) {
 }
 
 // POST /api/predict {"cupG":41.0} or {"skip":true}: the answer to "what did the cup weigh?" after a
-// logged shot with no scale (learning, Skorch 2026-12-21). It is kept with the logged shot
+// logged shot with no scale (learning). It is kept with the logged shot
 // (flow_lab.h), which refits the numbers at once. {"skip":true} also closes a scale's report.
 void handlePredict(WebServer& server) {
   JsonDocument doc;
@@ -277,14 +277,11 @@ void handlePredict(WebServer& server) {
   sendJson(server, 200, reply);
 }
 
-// POST /api/tank: the water tank (tank.h, Skorch 2026-12-23).
-// The answers to the question before a shot (/api/status tank.ask), which can also be given at any other time:
-//   {"action":"continue","shots":3}     not empty yet: the shot goes ahead, and the third one after it asks again (1 = the
-//                                       next one, also without "shots")
-//   {"action":"left","part":0}          it's empty, and no water was added since the last refill: teaches the count, and the
-//                                       shot is off. (Any other part, 0.33: from touchscreens before V1.5.4. A shot waiting to be told starts)
-//   {"action":"refilled"}               just filled to the MAX line. A shot that is waiting starts
-//   {"action":"cancel"}                 the shot is off
+// POST /api/tank: the answers to the question before a shot, which can also be given at any other time.
+//   continue + shots   not empty yet: ask again at that many shots from now
+//   left + part 0      it's empty: teaches the count, and the shot is off (other parts: from touchscreens before V1.5.4)
+//   refilled           a shot that is waiting starts
+//   cancel             the shot is off
 void handleTank(WebServer& server) {
   JsonDocument doc;
   if (!readBody(server, doc)) return;
@@ -322,7 +319,7 @@ void collectProfileName(const char* name, size_t, void* context) {
   static_cast<std::vector<String>*>(context)->push_back(String(name));   // copied: the name buffer is reused
 }
 
-// Maintenance first, then the card's profiles in alphabetical order (Skorch, V2.4.0). Classic is not
+// Maintenance first, then the card's profiles in alphabetical order. Classic is not
 // in the list: the screen and the web page show it after the built-in ones ("builtIn").
 void handleProfileList(WebServer& server) {
   std::vector<String> found;
@@ -406,10 +403,10 @@ String statusJson() {
   doc["targetTempC"]   = static_cast<float>(temperature::targetDisplayC());
   doc["heaterOn"]      = temperature::heaterOn();
   doc["steaming"]      = temperature::steamMode();                    // steam mode is on
-  JsonObject steam = doc["steam"].to<JsonObject>();     // steaming (steam_watch.h, V2.4.2)
+  JsonObject steam = doc["steam"].to<JsonObject>();     // steaming (steam_watch.h)
   steam["state"]    = steamStateName(steam_watch::state());     // off, heating, ready, steaming, finished or timedOut (the last two: back in brew mode)
   steam["pumpHeld"] = shot::heldForSteam();             // the brew switch is on, and the pump stays off
-  if (!saved.pidOnly) steam["boilerBar"] = pressure::boilerBarNow();   // the pressure in the boiler, steam or not: the steaming screen's graph (V2.4.4)
+  if (!saved.pidOnly) steam["boilerBar"] = pressure::boilerBarNow();   // the pressure in the boiler, steam or not: the steaming screen's graph
   doc["pressureBar"]   = static_cast<float>(pressure::bar());
   doc["pumpPower"]     = pump::appliedPower();
   doc["shotState"]     = shotStateName(shot::state());
@@ -422,25 +419,25 @@ String statusJson() {
   doc["scaleCheck"]    = scale::checkNote();
   doc["scaleWaiting"]  = scale::waitingForContinue();   // E10: the pump waits for "continueShot"
   doc["flushMode"]     = shot::flushMode();
-  doc["maintenanceAsk"] = shot::maintenanceAsk();       // a shot in Maintenance waits for an answer (V2.4.0)
+  doc["maintenanceAsk"] = shot::maintenanceAsk();       // a shot in Maintenance waits for an answer
   JsonObject water = doc["tank"].to<JsonObject>();      // the water tank (tank.h): an estimate, there is no sensor
   water["on"]    = tank::watched();                     // false: no size set, or PID only
   water["leftL"] = roundf(tank::leftG() / 10.0f) / 100.0f;
   water["low"]   = tank::low();
   water["ask"]   = shot::tankAsk();                     // the question is open (POST /api/tank); a shot waits for it if the brew switch is on
-  water["remindIn"] = tank::remindIn();                 // put off: this many shots go ahead before it asks again (V2.4.6)
+  water["remindIn"] = tank::remindIn();                 // put off: this many shots go ahead before it asks again
   doc["weightG"]       = predicting ? scale::predictedWeightG() : scale::shownG();
   doc["loadCellNoiseG"] = roundf(scale::noiseG() * 100.0f) / 100.0f;
-  doc["weightOn"]      = saved.weightOn;        // the weight tile's switch (2026-12-11)
+  doc["weightOn"]      = saved.weightOn;        // the weight tile's switch
   doc["predictedG"]    = scale::predictedWeightG();               // predicted weight (predict.h), whatever the source
   doc["pumpedG"]       = predict::pumpedG();
   doc["predictReady"]  = predict::ready();
-  doc["lastRestart"]   = s_lastRestart;               // why the machine last restarted (2026-12-21)
+  doc["lastRestart"]   = s_lastRestart;               // why the machine last restarted
   JsonObject ask = doc["predictAsk"].to<JsonObject>();   // tuning: ask what the cup weighed (POST /api/predict)
   ask["pending"] = shot::tuneAskPending();
   ask["targetG"] = shot::tuneAskTargetG();
-  ask["predictedG"] = shot::tuneAskTargetG();             // the same: the name says what it is (2026-12-20)
-  ask["learning"] = saved.logShots;                // learning predicted weight (LOG SHOTS, 2026-12-21)
+  ask["predictedG"] = shot::tuneAskTargetG();             // the same: the name says what it is
+  ask["learning"] = saved.logShots;                // learning predicted weight (LOG SHOTS)
   ask["shots"] = flow_lab::learnShots();               // logged shots with a cup weight
   ask["need"] = config::kPredictLearnShots;            // before the first learning may be switched off
   ask["done"] = saved.predictLearned;
