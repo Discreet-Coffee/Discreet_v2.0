@@ -203,34 +203,39 @@ void turnIntoFlush(uint32_t nowMs) {
   startFlush();
 }
 
+// No shot, or a new one: nothing of the last one is left.
+void clearShot() {
+  s_weightReached = false;
+  s_aborted = false;
+  s_valvePending = false;
+  s_preinfusionStarted = false;
+  s_extractionStarted = false;
+  s_offPasses = 0;
+  s_noPressureSinceMs = 0;
+  s_useProfile = false;
+  s_step = 0;
+  s_profileTargetBar = 0;
+  s_stepPumpStarted = false;
+  s_flushShot = false;
+  s_ask = Ask::kNone;
+  s_heldForSteam = false;
+}
+
 void startShot(uint32_t nowMs) {
+  clearShot();
   s_shotNumber++;
   s_brewOn = true;
   s_switchOnMs = nowMs;
   s_clockStartMs = nowMs;
   s_elapsedMs = 0;
   s_seconds = 0;
-  s_weightReached = false;
-  s_aborted = false;
-  s_valvePending = false;
-  s_preinfusionStarted = false;
-  s_extractionStarted = false;
-  s_noPressureSinceMs = 0;
-  s_offPasses = 0;
-
   const profile::Profile* p = profile::active();
   s_useProfile = (p != nullptr);
   if (s_useProfile) s_shotProfile = *p;
-  s_step = 0;
   s_stepStartMs = 0;
   s_stepFromBar = 0;
-  s_profileTargetBar = 0;
-  s_stepPumpStarted = false;
-
-  s_ask = Ask::kNone;
   s_tankOpen = false;
   s_tuneAsk = false;                              // a new shot: the last one is not asked about any more
-  s_flushShot = false;
   s_testShot = false;
   s_heldForSteam = s_steamIsOn != nullptr && s_steamIsOn();
   if (s_heldForSteam) {                           // the water is at steam heat (shot.h): nothing until the switch goes off
@@ -292,20 +297,7 @@ void endShot() {
   faults::clear(FaultCode::kMaxShotTime);
   s_brewOn = false;
   s_state = ShotState::kIdle;
-  s_weightReached = false;
-  s_aborted = false;
-  s_valvePending = false;
-  s_preinfusionStarted = false;
-  s_extractionStarted = false;
-  s_offPasses = 0;
-  s_noPressureSinceMs = 0;
-  s_useProfile = false;
-  s_step = 0;
-  s_profileTargetBar = 0;
-  s_stepPumpStarted = false;
-  s_flushShot = false;
-  s_ask = Ask::kNone;
-  s_heldForSteam = false;
+  clearShot();
 }
 
 // A flush: just the pump, until the brew switch goes off or flush mode is stopped.

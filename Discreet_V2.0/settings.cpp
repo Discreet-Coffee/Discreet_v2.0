@@ -299,60 +299,24 @@ SaveResult saveFromJson(const char* json, size_t length) {
   return fixed ? SaveResult::kSavedWithDefaults : SaveResult::kSaved;
 }
 
-bool setLoadCellFactor(float factor) {
-  if (!numberAcceptable(spec(Id::kLoadCellFactor), factor)) return false;
-  s_saved.loadCellFactor  = factor;
-  s_active.loadCellFactor = factor;
-  s_revision++;
-  return writeSavedToCard();     // false if the card could not be written; the factor stays in force until power-off
-}
-
-bool setPredictTrimG(float g) {
-  if (!numberAcceptable(spec(Id::kPredictTrimG), g)) return false;
-  s_saved.predictTrimG  = g;
-  s_active.predictTrimG = g;
+// One setting, saved and in use at once. False if the card could not be written: it stays in force until power-off.
+template <typename T>
+static bool setOne(T Settings::*field, T value) {
+  for (Settings* s : {&s_saved, &s_active}) {
+    s->*field = value;
+    keepConsistent(*s);
+  }
   s_revision++;
   return writeSavedToCard();
 }
 
-bool setLogShots(bool on) {
-  s_saved.logShots  = on;
-  s_active.logShots = on;
-  keepConsistent(s_saved);
-  keepConsistent(s_active);
-  s_revision++;
-  return writeSavedToCard();
-}
-
-bool setPredictLearned(bool done) {
-  s_saved.predictLearned  = done;
-  s_active.predictLearned = done;
-  s_revision++;
-  return writeSavedToCard();
-}
-
-bool setValveRelay(bool fitted) {
-  s_saved.valveRelay  = fitted;
-  s_active.valveRelay = fitted;
-  keepConsistent(s_saved);
-  keepConsistent(s_active);
-  s_revision++;
-  return writeSavedToCard();
-}
-
-bool setValveRelayHigh(bool high) {
-  s_saved.valveRelayHigh  = high;
-  s_active.valveRelayHigh = high;
-  s_revision++;
-  return writeSavedToCard();
-}
-
-bool setWeightOn(bool on) {
-  s_saved.weightOn  = on;
-  s_active.weightOn = on;
-  s_revision++;
-  return writeSavedToCard();
-}
+bool setLoadCellFactor(float factor) { return numberAcceptable(spec(Id::kLoadCellFactor), factor) && setOne(&Settings::loadCellFactor, factor); }
+bool setPredictTrimG(float g)        { return numberAcceptable(spec(Id::kPredictTrimG), g) && setOne(&Settings::predictTrimG, g); }
+bool setLogShots(bool on)            { return setOne(&Settings::logShots, on); }
+bool setPredictLearned(bool done)    { return setOne(&Settings::predictLearned, done); }
+bool setValveRelay(bool fitted)      { return setOne(&Settings::valveRelay, fitted); }
+bool setValveRelayHigh(bool high)    { return setOne(&Settings::valveRelayHigh, high); }
+bool setWeightOn(bool on)            { return setOne(&Settings::weightOn, on); }
 
 size_t toJson(char* out, size_t outSize, bool legacyKeys) {
   if (out == nullptr || outSize == 0) return 0;
