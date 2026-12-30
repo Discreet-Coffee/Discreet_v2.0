@@ -91,7 +91,7 @@ int main() {
       CHECK(st["scaleOn"] == false && st["scaleWaiting"] == false && st["flushMode"] == false && st["scaleCheck"].is<const char*>(), "status has scaleWaiting, flushMode and scaleCheck");
       shot::setFlushMode(true); st.clear(); deserializeJson(st, web_api::statusJson()); CHECK(st["flushMode"] == true, "flush mode shows in the status"); shot::setFlushMode(false);
       // predicted weight (2026-12-11)
-      CHECK(st["weighWith"] == "none" && st["predictReady"].is<bool>() && st["predictedG"].is<float>() && st["pumpedG"].is<float>(), "status has weighWith, predictReady, predictedG and pumpedG");
+      CHECK(st["wifi"]["signalDbm"] == -57, "the Wi-Fi signal"); CHECK(st["weighWith"] == "none" && st["predictReady"].is<bool>() && st["predictedG"].is<float>() && st["pumpedG"].is<float>(), "status has weighWith, predictReady, predictedG and pumpedG");
       control::run(control::Command::kWeighPredict); st.clear(); deserializeJson(st, web_api::statusJson());
       CHECK(st["weighWith"] == "predict" && st["scaleSource"] == "predict" && st["scaleOn"] == true, "predicted weight chosen: source predict, and a weight to show");
       control::run(control::Command::kWeighOff); st.clear(); deserializeJson(st, web_api::statusJson());

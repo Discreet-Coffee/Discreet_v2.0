@@ -85,7 +85,7 @@ const discreet = (() => {
                 predictedG: (pa.report && pa.report.predictedG) || 0, by: (pa.report && pa.report.by) || 'scale' },
       brewOn, scaleWaiting: !!j.scaleWaiting, flushMode: !!j.flushMode,
       profileName: prof.name || '', profileStep: prof.step || 0, profileSteps: prof.steps || 0,
-      profileTargetBar: prof.targetBar || 0, firmware: j.firmware || '', memory: j.memory || null,
+      profileTargetBar: prof.targetBar || 0, firmware: j.firmware || '', memory: j.memory || null, wifiDbm: (j.wifi && j.wifi.signalDbm) || 0,
       lastRestart: j.lastRestart || '',   // why the machine last restarted (V2.3.12)
     };
     d.scaleHold = brewOn && j.shotState === 'hold' && !d.maintAsk && !d.tank.ask;
@@ -109,8 +109,10 @@ const discreet = (() => {
   // the two lines at the bottom of Settings, PID and Advanced (a third does not fit on a computer):
   // the machine's version and why it last restarted, then its memory readings (lowest and spare are
   // the worst since the machine started)
+  const signalWord = (dbm) => dbm >= -50 ? 'excellent' : dbm >= -60 ? 'strong' : dbm >= -70 ? 'good' : dbm >= -80 ? 'weak' : 'poor';
   function versionLine(d) {
     let t = 'Machine' + (d && d.firmware ? ' ' + d.firmware : '');
+    if (d && d.wifiDbm) t += '  ·  Wi-Fi ' + signalWord(d.wifiDbm);
     if (d && d.lastRestart) t += '  ·  Last restart: ' + d.lastRestart;
     const m = d && d.memory;
     if (m) {

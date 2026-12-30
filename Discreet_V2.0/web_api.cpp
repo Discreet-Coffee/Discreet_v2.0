@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include <WiFi.h>
 #include <math.h>
 #include <strings.h>
 
@@ -480,6 +481,7 @@ String statusJson() {
   wifi["mode"]      = wifi_mode::modeName(wifi_mode::mode());
   wifi["ownReason"] = wifi_mode::reasonName(wifi_mode::ownReason());
   wifi["homeBack"]  = wifi_mode::homeBack();
+  wifi["signalDbm"] = WiFi.RSSI();              // your Wi-Fi's, nearer to 0 is stronger; 0 = not joined
   wifi["ownName"]   = config::kOwnWifiName;
   wifi["homeName"]  = settings::active().wifiSsid;   // your Wi-Fi: joined, or the one it is trying ("" = none set). Never the password
   wifi["tryId"]     = wifi_mode::tryId();      // new details from the screen (POST /api/wifi): which try,

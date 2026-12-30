@@ -17,6 +17,7 @@ struct WiFiClass {
   int getMode() { return m; }
   void begin(const char*, const char*) { wifiBegins()++; }
   int status() { return wifiUp() ? 3 : 6; }
+  int RSSI() { return wifiUp() ? -57 : 0; }
   IPAddress localIP() { return IPAddress(); } IPAddress subnetMask() { return IPAddress(); }
   IPAddress gatewayIP() { return IPAddress(); } IPAddress dnsIP() { return IPAddress(); } IPAddress softAPIP() { return fakeSoftApIp(); }
   void config(IPAddress, IPAddress, IPAddress, IPAddress) {}

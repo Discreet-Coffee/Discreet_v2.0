@@ -14,6 +14,14 @@ need each other are named in both.
 
 ---
 
+## V2.4.14 (2026-12-30): the machine says how strong its Wi-Fi is
+
+- /api/status "wifi" has `signalDbm` (Skorch): the machine's own signal, nearer to 0 is stronger, 0 = not joined. The web page says it in words at the bottom of Settings: excellent (-50 or nearer to 0), strong, good, weak or poor (under -80). Touchscreen V1.5.7 shows both signals.
+- **Copy the new `app.js` to the card.**
+- **Tested on the PC:** 33 of 33 suites. On Skorch's machine: both signals say good.
+
+---
+
 ## V2.4.13 (2026-12-30): the scale answers three times as fast
 
 - **Each new load cell reading counts for 50%, not 20%** (Skorch). A weight put on the scale reads right in about 1 second, not 3. Possible since the HX711 runs on 3.3 V and is steady to 0.03 g.
