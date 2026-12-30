@@ -7,6 +7,7 @@
 #include <ArduinoJson.h>
 #include <stdlib.h>
 #include <string.h>
+#include <new>
 
 #include "buzzer.h"
 #include "config.h"
@@ -65,7 +66,7 @@ uint32_t s_startMs = 0;               // when this part's graph began
 uint32_t s_lastRowMs = 0;
 uint32_t s_lastControlMs = 0;
 uint32_t s_lastAskMs = 0;             // when a page or the screen last asked (nobody watching)
-Row      s_rows[config::kInstallRows];
+Row*     s_rows = nullptr;            // taken at the first START: 2 KB that brewing does not have to go without
 uint16_t s_rowCount = 0;
 bool     s_heatRows = false;          // the rows are temperatures (else pressures)
 
@@ -587,6 +588,8 @@ void startTest() {
     sendError(*s_server, 409, text);
     return;
   }
+  if (!s_rows) s_rows = new (std::nothrow) Row[config::kInstallRows];
+  if (!s_rows) { sendError(*s_server, 500, "Not enough memory: switch the machine off and on, then try again"); return; }
   clearResults();
   shot::setFlushMode(false);
   temperature::steam(false);

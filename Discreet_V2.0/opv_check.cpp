@@ -6,6 +6,7 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <stdlib.h>
+#include <new>
 
 #include "buzzer.h"
 #include "config.h"
@@ -47,7 +48,7 @@ Result   s_result = Result::kNone;
 uint32_t s_startMs = 0;              // the brew switch went on
 uint32_t s_phaseMs = 0;              // the phase began (ms since the start)
 uint32_t s_lastRowMs = 0;
-Row      s_rows[config::kOpvRows];
+Row*     s_rows = nullptr;           // taken at the first START: 5 KB that brewing does not have to go without
 uint16_t s_rowCount = 0;
 bool     s_fast = false;             // the climb's fast start
 double   s_fastUntilBar = 0;
@@ -397,6 +398,8 @@ void handlePost() {
       sendError(*s_server, 400, "aboveBar must be 1 to 2, and the OPV plus it 14 bar at most");
       return;
     }
+    if (!s_rows) s_rows = new (std::nothrow) Row[config::kOpvRows];
+    if (!s_rows) { sendError(*s_server, 500, "Not enough memory: switch the machine off and on, then try again"); return; }
     s_opvBar = opv;
     s_known = known;
     s_aboveBar = above;
