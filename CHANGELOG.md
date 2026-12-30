@@ -14,6 +14,16 @@ need each other are named in both.
 
 ---
 
+## V2.4.15 (2026-12-30): a freeze no longer stops the pump
+
+- **If the firmware freezes for over a second, only the heater goes off** (Skorch). The pump carries on at the power it had, and when the firmware carries on the shot does too, and still stops at the weight. Before, the pump went off as well.
+- While it is frozen nothing watches the weight, the pressure or the 90 second limit: the OPV holds the pressure and the brew switch stops the pump.
+- The predicted weight and the tank now count all the water pumped during a freeze, not only the first second.
+- **Tested on the PC:** 33 of 33 suites. Flashed to Skorch's machine. **Not tested:** a real freeze.
+- SD card files and touchscreen: no change.
+
+---
+
 ## V2.4.14 (2026-12-30): the machine says how strong its Wi-Fi is
 
 - /api/status "wifi" has `signalDbm` (Skorch): the machine's own signal, nearer to 0 is stronger, 0 = not joined. The web page says it in words at the bottom of Settings: excellent (-50 or nearer to 0), strong, good, weak or poor (under -80). Touchscreen V1.5.7 shows both signals.

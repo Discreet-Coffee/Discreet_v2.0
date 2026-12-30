@@ -87,6 +87,7 @@ void begin() {
   s_count = storage::readFirstValid(kPaths, 3, isUsableText, text, sizeof(text), &used) && parse(text, strlen(text), c) ? c : Count();
   s_runG = 0;
   s_wasOn = false;
+  s_lastMs = millis();
   if (watched()) Serial.printf("[tank] about %.1f of %.1f litres left\n", static_cast<double>(leftG()) / 1000.0, static_cast<double>(sizeG()) / 1000.0);
 }
 
@@ -97,8 +98,7 @@ void update(uint32_t nowMs) {
   if (on) {
     if (!s_wasOn) s_runG = 0;
     s_isShot = !shot::flushing() && !shot::testRunning();
-    const uint32_t onMs = dtMs < config::kLoopStallMs ? dtMs : config::kLoopStallMs;   // as in predict::update()
-    s_runG += static_cast<double>(predict::flowGPerS(pump::appliedPower(), pressure::bar())) * onMs / 1000.0;
+    s_runG += static_cast<double>(predict::flowGPerS(pump::appliedPower(), pressure::bar())) * dtMs / 1000.0;
   } else if (s_wasOn) {
     const bool pumped = s_runG >= 1.0;
     s_count.countedG = countedG();

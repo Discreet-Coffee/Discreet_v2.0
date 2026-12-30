@@ -107,7 +107,7 @@ void setup() {
   scale::begin();
 
   delay(config::kReadyDelayMs);             // pause before anything starts happening
-  loop_guard::begin();                      // from now on: heater and pump off if the loop ever freezes
+  loop_guard::begin();                      // from now on: heater off if the loop ever freezes
 }
 
 void loop() {

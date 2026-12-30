@@ -43,8 +43,8 @@ Website: [discreetcoffee.co.uk](https://discreetcoffee.co.uk) · Join the Discor
 - **Web interface** from the SD card at `http://discreet.local`: live graph, settings,
   light and dark mode, file manager, load cell calibration
 - **Safety**: heater locked off above 170 °C, heater-not-heating check, pump cut on
-  overpressure, 90 second shot limit, heater and pump off during updates and if the firmware
-  freezes, and the pump never starts by itself after a restart
+  overpressure, 90 second shot limit, heater and pump off during updates, heater off if the
+  firmware freezes. A crash or a freeze never stops the pump in the middle of a coffee: the brew switch does
 - **Beeps you can't mix up:** 2 long, something is wrong; 2 short, look at the screen; 1 short, just so you
   know. The touchscreen and the web page say what it is ([all the codes](docs/beep_cheat_sheet.html))
 - **Updates over Wi-Fi**, and a safe settings save that survives a power cut

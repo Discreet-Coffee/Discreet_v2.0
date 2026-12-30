@@ -16,7 +16,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.4.14";
+constexpr const char* kFirmwareVersion = "V2.4.15";
 
 //  2. Control loop timing
 constexpr uint32_t kPressureIntervalMs    = 50;     // pressure read and pump control rate
@@ -31,7 +31,7 @@ constexpr uint32_t kBrewSwitchOffMinMs    = 10;     // TUNE
 constexpr uint32_t kStartSwitchOnWarnMs   = 1000;   // brew switch still on this long after start-up: H9, the pump waits
 
 // The loop guard (loop_guard.h): if the main loop has not finished a
-// pass for this long, a separate task switches the heater and the pump off until it carries on.
+// pass for this long, a separate task switches the heater off until it carries on. The pump is left as it is.
 constexpr uint32_t kLoopStallMs           = 1000;   // TUNE
 constexpr uint32_t kLoopGuardCheckMs      = 100;    // the guard looks this often
 constexpr uint32_t kLoopGuardStackBytes   = 2048;

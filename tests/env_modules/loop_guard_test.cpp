@@ -1,4 +1,4 @@
-// loop_guard: the heater and the pump go off if the main loop freezes (Skorch, 2026-12-18; audit S1)
+// loop_guard: the heater goes off if the main loop freezes (audit S1), the pump stays as it was (Skorch, 2026-12-30)
 #include <Arduino.h>
 #include <dimmable_light.h>
 #include <stdio.h>
@@ -37,7 +37,7 @@ int main() {
   { CHECK(fakeTasks().size() == 1 && fakeTasks()[0].name == "guard" && fakeTasks()[0].priority > 1, "one task, above the main loop (priority 1)");
     digitalWrite(pins::kHeaterSsr, HIGH); pump::runAt(200); const uint32_t was = fakeNow(); fakeNow() += C::kLoopStallMs + 500; fakeTaskByHand() = true;
     if (!fakeTasks().empty()) { try { fakeTasks()[0].run(nullptr); } catch (const TaskRoundOver&) {} }
-    CHECK(!heaterPin() && DimHistory::last() == 0, "one round of that task with the loop stuck: heater and pump off");
+    CHECK(!heaterPin() && DimHistory::last() == 200, "one round of that task with the loop stuck: heater off, pump still on");
     fakeTaskByHand() = false; fakeNow() = was; loop_guard::begin(); loop_guard::alive(fakeNow()); }
   const uint32_t trips0 = loop_guard::trips();
   printf("A loop that keeps going is left alone:\n");
@@ -47,15 +47,15 @@ int main() {
   { const uint32_t stuckFrom = fakeNow();
     CHECK(!loopStuck(C::kLoopStallMs - 100) && heaterPin() && DimHistory::last() == 200, "a stall under 1 s is left alone (a normal web request)");
     loopStuck(100 + C::kLoopGuardCheckMs);
-    CHECK(!heaterPin() && DimHistory::last() == 0 && loop_guard::trips() == trips0 + 1, "over 1 s: heater relay and pump off");
+    CHECK(!heaterPin() && DimHistory::last() == 200 && loop_guard::trips() == trips0 + 1, "over 1 s: heater relay off, pump still on");
     CHECK(fakeNow() - stuckFrom <= C::kLoopStallMs + C::kLoopGuardCheckMs + 5, "within one check of the 1 s");
     digitalWrite(pins::kHeaterSsr, HIGH);
     CHECK(loopStuck(C::kLoopGuardCheckMs) && !heaterPin(), "kept off while the loop stays stuck");
     loopStuck(20000);
-    CHECK(!heaterPin() && DimHistory::last() == 0 && loop_guard::trips() == trips0 + 1, "20 s more: still off, one step-in"); }
+    CHECK(!heaterPin() && DimHistory::last() == 200 && loop_guard::trips() == trips0 + 1, "20 s more: still so, one step-in"); }
 
   printf("The loop carries on:\n");
-  { loopRuns(1000); CHECK(heaterPin() && DimHistory::last() == 200, "it takes the heater and pump back as normal (no restart)");
+  { loopRuns(1000); CHECK(heaterPin() && DimHistory::last() == 200, "it takes the heater back as normal (no restart)");
     loopRuns(5000); CHECK(heaterPin() && loop_guard::trips() == trips0 + 1, "and is left alone again");
     loopStuck(C::kLoopStallMs + 2 * C::kLoopGuardCheckMs); CHECK(loop_guard::trips() == trips0 + 2 && !heaterPin(), "a second stall is caught too"); loopRuns(100); }
 

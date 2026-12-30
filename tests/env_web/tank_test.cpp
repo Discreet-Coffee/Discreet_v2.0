@@ -54,7 +54,7 @@ int main() {
     tank::begin(); CHECK(near(tank::leftG(), after, 0.2), "a restart remembers it"); }
   { const float before = tank::leftG(); g_bar = 9.6; run(30000, true); run(300, false); CHECK(tank::leftG() <= before + 0.01f && tank::leftG() > before - 60, "a backflush (pressure, hardly any flow) uses little, and never adds water to the tank"); }
   { const float before = tank::leftG(); g_bar = 0.8; shot::setFlushMode(true); run(2000, true); const float two = before - tank::leftG(); tick(true, 60000); const float jump = before - two - tank::leftG(); run(300, false); shot::setFlushMode(false);
-    CHECK(jump > 0 && jump <= first * 8.4f * config::kLoopStallMs / 1000.0f + 0.1f, "a pass that took a minute counts only as long as the loop guard lets the pump run"); }
+    CHECK(near(jump, two * 30, two * 3), "a pass that took a minute counts as a minute: the pump stays on"); }
 
   printf("The warning:\n");
   { useUp(301); CHECK(!tank::low(), "just over 300 g left: no warning"); useUp(299); CHECK(tank::low(), "under 300 g (about 3 shots): it warns");

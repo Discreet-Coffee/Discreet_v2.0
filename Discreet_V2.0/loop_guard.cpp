@@ -3,7 +3,6 @@
 #include <Arduino.h>
 
 #include "config.h"
-#include "pump.h"
 #include "temperature.h"
 
 namespace loop_guard {
@@ -37,7 +36,7 @@ void alive(uint32_t nowMs) {
   s_lastAliveMs = nowMs;
   if (s_stepped) {
     s_stepped = false;
-    Serial.printf("[guard] the main loop was stuck for %lu ms: heater and pump were switched off\n",
+    Serial.printf("[guard] the main loop was stuck for %lu ms: the heater was switched off\n",
                   static_cast<unsigned long>(nowMs - s_stallFromMs));
   }
 }
@@ -53,7 +52,6 @@ bool check(uint32_t nowMs) {
     s_stepped = true;
   }
   temperature::heaterOffNow();
-  pump::offNow();
   return true;
 }
 

@@ -59,7 +59,7 @@ int main(int argc, char** argv) {
       CHECK(r.code == 303 && pinLevels()[pins::kHeaterSsr] == LOW, "a file arriving switches the heater off: the loop stops until it is in"); runLoop(300); CHECK(pinLevels()[pins::kHeaterSsr] == HIGH, "and the loop takes the heater back");
       pinInputs()[pins::kDimmerSync] = 0; runLoop(50); CHECK(shot::brewSwitchOn(), "brew switch on"); r = web.upload("/api/files/upload", "b.js", "1"); CHECK(r.dropped && !has("/b.js"), "during a shot an upload is refused"); pinInputs()[pins::kDimmerSync] = 1; runLoop(300); }
     { runLoop(5000); CHECK(!loop_guard::check(fakeNow() + 900) && pinLevels()[pins::kHeaterSsr] == HIGH, "the loop guard is on, and hears from the loop"); pump::runAt(200);
-      CHECK(loop_guard::check(fakeNow() + 1100) && pinLevels()[pins::kHeaterSsr] == LOW && DimHistory::last() == 0, "over a second with no pass of the loop: heater and pump off"); pump::stop(); }
+      CHECK(loop_guard::check(fakeNow() + 1100) && pinLevels()[pins::kHeaterSsr] == LOW && DimHistory::last() == 200, "over a second with no pass of the loop: heater off, pump still on"); pump::stop(); }
     PidFake::forced() = 0; }
   printf("The first moments of a start, before the Wi-Fi (cut off as the settings are read):\n");
   { wipe(); put("/config.tmp", legacy); bootScenario(); pinModes().clear(); fakeState().ops = 0; fakeState().cutAt = 0; bool cut = false; try { setup(); } catch (const PowerCut&) { cut = true; } fakeState().cutAt = -1;

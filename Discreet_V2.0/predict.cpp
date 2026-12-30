@@ -88,11 +88,8 @@ void update(uint32_t nowMs, uint8_t power, double pressureBar) {
   if (!s_running) return;
   const uint32_t dtMs = nowMs - s_lastMs;
   s_lastMs = nowMs;
-  // The power has been on since the last pass (a slow pass, for example a card write,
-  // still pumped water), but never for more than the loop guard allows: past
-  // kLoopStallMs the guard has cut the pump.
-  const uint32_t onMs = dtMs < config::kLoopStallMs ? dtMs : config::kLoopStallMs;
-  s_pumpedG += static_cast<double>(flowGPerS(power, pressureBar)) * onMs / 1000.0;
+  // The pump has been on since the last pass, however slow that pass was
+  s_pumpedG += static_cast<double>(flowGPerS(power, pressureBar)) * dtMs / 1000.0;
 }
 
 void setTrimG(float trimG) { s_trimG = trimG; }

@@ -162,7 +162,7 @@ int main() {
 
   printf("PID only mode:\n");
   { freshShot(); fakeLoadCellValid(false); settings::setWeighWith(ScaleSource::kNone); settings::fakeActive().pidOnly = true; g_switchOn = true; run(1000); CHECK(!shot::brewSwitchOn() && shot::state() == ShotState::kIdle, "no shot starts in PID only mode");
-    CHECK(DimHistory::last() == 255, "the pump has full power, so the brew switch works it as on a standard machine (Skorch, 2026-12-23)"); pump::offNow(); run(5); CHECK(DimHistory::last() == 255, "and gets it back after the loop guard cut it");
+    CHECK(DimHistory::last() == 255, "the pump has full power, so the brew switch works it as on a standard machine (Skorch, 2026-12-23)");
     g_switchOn = false; run(200); settings::fakeActive().pidOnly = false; run(5); CHECK(DimHistory::last() == 0, "PID only off again: the pump stops, and shots have it back"); g_switchOn = true; run(100); CHECK(shot::brewSwitchOn(), "a normal shot"); g_switchOn = false; run(200); }
 
   printf("Pre-infusion override no longer changes the setting:\n");
