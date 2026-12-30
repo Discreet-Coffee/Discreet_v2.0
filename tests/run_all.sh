@@ -5,7 +5,7 @@
 #   ARDUINOJSON=/path/to/ArduinoJson/src ./run_all.sh
 HERE="$(cd "$(dirname "$0")" && pwd)"; D="$HERE/../Discreet_V2.0"; M="$HERE/env_modules"; S="$HERE/env_storage"; W="$HERE/env_web"
 AJ="${ARDUINOJSON:?set ARDUINOJSON to the ArduinoJson src folder}"; OUT="${TMPDIR:-/tmp}/discreet_tests"; mkdir -p "$OUT"; export ASAN_OPTIONS=detect_leaks=0
-CXX="g++ -std=gnu++11 -g -O1 -Wno-misleading-indentation -Wno-unused-variable -Wno-unused-but-set-variable -fsanitize=address,undefined"
+CXX="g++ -std=gnu++11 -g -O1 -Wno-misleading-indentation -Wno-unused-variable -Wno-unused-but-set-variable -fsanitize=address,undefined -fno-sanitize-recover=undefined"
 pass=0; fail=0
 # a suite passes only if it says so AND printed no FAIL line (one was hidden from V2.3.13 to V2.3.15)
 suite() { name="$1"; shift; if "$@" > "$OUT/$name.log" 2>&1 && ! grep -q "FAIL" "$OUT/$name.log"; then pass=$((pass+1)); echo "PASS  $name: $(tail -n1 "$OUT/$name.log")"; else fail=$((fail+1)); echo "FAIL  $name"; grep "FAIL" "$OUT/$name.log" | head -5; tail -n5 "$OUT/$name.log"; fi; }
@@ -38,6 +38,6 @@ b opv_check -I$W -I$M -I$AJ -I$D $W/opv_check_test.cpp $D/opv_check.cpp $D/buzze
 b install_test -I$W -I$M -I$AJ -I$D $W/install_test_test.cpp $D/install_test.cpp $D/temperature.cpp $D/steam_watch.cpp $D/settings.cpp $D/profile.cpp $D/buzzer.cpp $D/storage.cpp $D/pressure.cpp $D/pump.cpp $D/shot.cpp $D/valve.cpp $D/scale.cpp $D/predict.cpp $M/fakes_scale.cpp && suite install_test "$OUT/install_test"
 b smoke -I$W -I$M -I$AJ -I$D $W/smoke_test.cpp $D/buzzer.cpp $D/faults.cpp $D/load_cell.cpp $D/shown_weight.cpp $D/ble_scale.cpp $D/network.cpp $D/pressure.cpp $D/pump.cpp $D/scale.cpp $D/settings.cpp $D/shot.cpp $D/storage.cpp $D/temperature.cpp $D/steam_watch.cpp $D/valve.cpp $D/web_server.cpp $D/web_api.cpp $D/web_files.cpp $D/control.cpp $D/wifi_mode.cpp $D/machine_status.cpp $D/memory_watch.cpp $D/profile.cpp $D/predict.cpp $D/flow_lab.cpp $D/opv_check.cpp $D/install_test.cpp $D/loop_guard.cpp $D/tank.cpp
 for n in 1 2 3 4 5 6 7 8; do suite "whole_firmware_scenario_$n" "$OUT/smoke" $n; done
-b dump_json -I$W -I$M -I$AJ -I$D $W/dump_json.cpp $D/web_api.cpp $D/tank.cpp $D/flow_lab.cpp $D/profile.cpp $D/buzzer.cpp $D/storage.cpp $D/control.cpp $D/wifi_mode.cpp $D/machine_status.cpp $D/memory_watch.cpp $D/temperature.cpp $D/steam_watch.cpp $D/pressure.cpp $D/pump.cpp $D/shot.cpp $D/valve.cpp $D/scale.cpp $D/predict.cpp $M/fakes_scale.cpp $M/settings_fake.cpp && (cd "$OUT" && ./dump_json && cp status.json limits.json "$W/")
+b dump_json -I$W -I$M -I$AJ -I$D $W/dump_json.cpp $D/web_api.cpp $D/tank.cpp $D/flow_lab.cpp $D/profile.cpp $D/buzzer.cpp $D/storage.cpp $D/control.cpp $D/wifi_mode.cpp $D/machine_status.cpp $D/memory_watch.cpp $D/temperature.cpp $D/steam_watch.cpp $D/pressure.cpp $D/pump.cpp $D/shot.cpp $D/valve.cpp $D/scale.cpp $D/predict.cpp $M/fakes_scale.cpp $M/settings_fake.cpp && { (cd "$OUT" && ./dump_json && cp status.json limits.json "$W/") || { fail=$((fail+1)); echo "FAIL  dump_json"; }; }
 suite web_page_scripts bash -c "cd '$W' && node js_test.js"
 echo "== $pass suites passed, $fail failed =="; [ $fail -eq 0 ]

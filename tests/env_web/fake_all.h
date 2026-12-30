@@ -19,7 +19,7 @@ inline uint32_t& fakeNow() { static uint32_t t = 0; return t; }
 inline void delay(unsigned long ms) { fakeNow() += (uint32_t)ms; }
 struct PowerCut {};
 // room: bytes the card still has space for (-1 = plenty). lateFull: it takes a write that does not fit and loses it later, as a buffer does
-struct FakeState { std::string root; long ops = 0; long cutAt = -1; bool mountOk = true; long room = -1; bool lateFull = false; };
+struct FakeState { std::string root; long ops = 0; long cutAt = -1; bool mountOk = true; long room = -1; bool lateFull = false; int renameToFail = 0; };   // renameToFail: 1 = the next rename fails, 2 = the one after it
 inline FakeState& fakeState() { static FakeState s; return s; }
 inline void tick() { FakeState& s = fakeState(); long n = s.ops++; if (s.cutAt == n) throw PowerCut(); }
 inline std::string fullPath(const char* p) { return fakeState().root + p; }
@@ -55,7 +55,7 @@ struct SDClass {
   void end() {}
   bool exists(const char* p) { struct stat st; return stat(fullPath(p).c_str(), &st) == 0; }
   bool remove(const char* p) { tick(); return unlink(fullPath(p).c_str()) == 0; }
-  bool rename(const char* a, const char* b) { tick(); return ::rename(fullPath(a).c_str(), fullPath(b).c_str()) == 0; }
+  bool rename(const char* a, const char* b) { tick(); int& n = fakeState().renameToFail; if (n > 0 && --n == 0) return false; if (exists(b)) return false; return ::rename(fullPath(a).c_str(), fullPath(b).c_str()) == 0; }
   bool mkdir(const char* p) { tick(); return ::mkdir(fullPath(p).c_str(), 0755) == 0; }
   File open(const char* p, const char* mode = FILE_READ) {
     std::string fp = fullPath(p);

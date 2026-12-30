@@ -27,7 +27,7 @@ int main() {
   int l0 = fakeLoadCellTares(), b0 = fakeBleTares(); control::run(Command::kTare); CHECK(fakeLoadCellTares() == l0 + 1 && fakeBleTares() == b0 + 1, "tare zeroes both scales");
   { auto pass = [](int level, int ms) { for (int i = 0; i < ms; i++) { fakeNow() += 1; pinInputs()[pins::kDimmerSync] = level; shot::update(fakeNow()); } };   // the brew switch (LOW = on)
     pass(1, 200); pass(0, 5); CHECK(shot::brewSwitchOn(), "a shot"); const int l1 = fakeLoadCellTares(), b1 = fakeBleTares(); control::run(Command::kTare);
-    CHECK(fakeLoadCellTares() == l1 && fakeBleTares() == b1, "TARE during a shot does nothing: it would look like a knocked cup (Skorch, 2026-12-23)"); pass(1, 200); control::run(Command::kTare); CHECK(fakeLoadCellTares() == l1 + 1, "and works again after it"); }
+    CHECK(fakeLoadCellTares() == l1 && fakeBleTares() == b1, "TARE during a shot does nothing: it would look like a knocked cup (Skorch, 2026-12-23)"); control::run(Command::kWeightOff); CHECK(settings::active().weightOn, "nor does switching the weighing off: a shot keeps what it started with"); pass(1, 200); control::run(Command::kTare); CHECK(fakeLoadCellTares() == l1 + 1, "and works again after it"); }
   Parameter p; Command c;
   CHECK(control::parseCommand("valveRelayHigh", &c) && c == Command::kValveRelayHigh && control::parseCommand("valveRelayLow", &c) && c == Command::kValveRelayLow, "the relay's jumper, H or L (V2.4.8)");
   CHECK(!control::parseCommand("pumpPause", &c) && !control::parseCommand("pumpResume", &c), "pumpPause and pumpResume are gone (removed 2026-12-03)");

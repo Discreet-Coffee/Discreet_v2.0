@@ -87,6 +87,14 @@ int main() {
     r = server.upload("/api/files/upload", "empty.js", ""); CHECK(r.code == 303 && has("/empty.js"), "an empty file is allowed"); }
 
 
+  printf("The safe save (settings, tank, shots) onto a card that is full or fails:\n");
+  { wipe(); const String old = "{\"pidKp\":50}", older = "{\"pidKp\":40}", fresh(700, 'n'); put("/config.json", old); put("/config.bak", older);
+    auto save = [&]() { return storage::writeAtomic("/config.json", "/config.tmp", "/config.bak", fresh.c_str(), fresh.size()); }; auto untouched = [&]() { return get("/config.json") == old && get("/config.bak") == older && !has("/config.tmp"); };
+    fakeState().room = 300; CHECK(!save() && untouched(), "full: it says so, and both old copies are as they were");
+    fakeState().room = 300; fakeState().lateFull = true; CHECK(!save() && untouched(), "the card says yes and loses the end: reading it back finds that out"); fakeState().room = -1; fakeState().lateFull = false;
+    fakeState().renameToFail = 2; CHECK(!save() && get("/config.json") == old, "the new file cannot be put in place: the old one is put back"); fakeState().renameToFail = 0;
+    CHECK(save() && get("/config.json") == fresh && get("/config.bak") == old, "and then it saves as always"); }
+
   // MN-05 (V2.4.1): a page of some other website, open in a browser at home, could upload and delete files
   printf("Requests sent by other websites:\n");
   { wipe(); put("/keep.js", "1"); const char* keep[] = {"Origin"}; server.collectHeaders(keep, 1);

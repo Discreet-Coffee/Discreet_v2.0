@@ -190,6 +190,11 @@ int main() {
   { cool(); g_dry = true; post("start"); pumpPart(100000); CHECK(phase() == "failed" && std::string(get()["message"].as<const char*>()).find("No pressure") != std::string::npos, "a dry pump: No pressure, inside 15 s or so"); run(500, false); }
   { cool(); g_leakPerS = 0.8; post("start"); pumpPart(200000); CHECK(phase() == "failed" && std::string(get()["message"].as<const char*>()).find("leaking") != std::string::npos && held(0) == 0, "a leak is found at the first hold, which does not pass"); run(500, false); }
 
+  printf("Far too much pressure at once: the test's own cut (E2 is switched off while it runs):\n");
+  { cool(); relay(true); post("start"); run(2000, true); CHECK(phase() == "climb" && DimHistory::last() == 150, "climbing"); g_bar = 11.7; run(120, true);
+    CHECK(phase() == "failed" && DimHistory::last() == 0 && std::string(get()["message"].as<const char*>()).find("past 11.5 bar") != std::string::npos, "past 11.5 bar: the pump is off within 0.1 s, and it says why");
+    run(5000, true); CHECK(DimHistory::last() == 0, "and stays off"); run(500, false); }
+
   printf("Stopping the pump part:\n");
   { cool(); relay(true); post("start"); run(2000, true); CHECK(DimHistory::last() == 150, "climbing"); run(400, false);
     CHECK(phase() == "stopped" && DimHistory::last() == 0, "the brew switch off too soon stops it, with no heating"); run(3000, false); CHECK(temperature::targetDisplayC() < 31 && phase() == "stopped", "still 30 C"); }

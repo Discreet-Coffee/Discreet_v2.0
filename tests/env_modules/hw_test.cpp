@@ -31,7 +31,7 @@ int main() {
   printf("Valve:\n");
   { const int pin = pins::kValveRelay; valve::begin(); CHECK(pinModes()[pin] == INPUT && !pinLevels().count(pin) && !valve::isReleased(), "at start-up the pin is left alone: no signal, so the relay is off whichever way its jumper is");
     valve::close(); CHECK(pinModes()[pin] == INPUT && !pinLevels().count(pin), "and nothing drives it until the settings are read");
-    valve::setOnHigh(false); CHECK(pinModes()[pin] == OUTPUT && pinLevels()[pin] == HIGH && !valve::isReleased(), "jumper on L: off = pin HIGH");
+    valve::setOnHigh(false); CHECK(pinModes()[pin] == OUTPUT && pinLevels()[pin] == HIGH && !valve::isReleased(), "jumper on L: off = pin HIGH"); CHECK(pinDrivenAt()[pin] == HIGH, "and HIGH before the pin is made an output: no click at every start");
     valve::release(); CHECK(pinLevels()[pin] == LOW && valve::isReleased(), "released = pin LOW");
     valve::close(); CHECK(pinLevels()[pin] == HIGH && !valve::isReleased(), "closed = pin HIGH");
     valve::setOnHigh(true); CHECK(pinLevels()[pin] == LOW && !valve::isReleased(), "jumper on H (V2.4.8): off = pin LOW");
@@ -100,6 +100,7 @@ int main() {
     auto shotFrom = [&](uint32_t topAt, uint32_t untilMs) { pressure::update(false, t0); for (uint32_t t = 1; t < untilMs; t++) { analogValues()[pins::kPressureSensor] = t < topAt ? 1000 : 4095; pressure::update(true, t0 + t); } t0 += untilMs; };
     shotFrom(2800, 4700); CHECK(!faults::isActive(FaultCode::kPressureSensor), "a new shot, at the top after 2.8 seconds: not raised at once..."); shotFrom(2800, 5200); CHECK(faults::isActive(FaultCode::kPressureSensor), "...but after 2 seconds there: a blind basket left in");
     pressure::update(false, t0); CHECK(!faults::isActive(FaultCode::kPressureSensor), "the shot ends: E2 clears at once");
+    for (uint32_t t = 1; t < 3000; t++) { analogValues()[pins::kPressureSensor] = 4090 + t % 3; pressure::update(true, t0 + t); } CHECK(faults::isActive(FaultCode::kPressureSensor), "a sensor at its top that reads 4090 to 4092, never quite 4095: E2 as well"); t0 += 3000; pressure::update(false, t0);
     shotFrom(3300, 9000); CHECK(!faults::isActive(FaultCode::kPressureSensor), "at the top after 3.3 seconds: not an error");
     shotFrom(1000, 2000); { for (uint32_t t = 0; t < 200; t++) { analogValues()[pins::kPressureSensor] = 1000; pressure::update(true, t0 + t); } } CHECK(!faults::isActive(FaultCode::kPressureSensor), "a short blip at the start is not one either"); analogValues()[pins::kPressureSensor] = 4095; t0 -= 9500;
     for (uint32_t t = 9500; t < 30000; t++) pressure::update(false, t0 + t);

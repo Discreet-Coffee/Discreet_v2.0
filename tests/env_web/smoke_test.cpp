@@ -14,6 +14,7 @@
 #include "pretend_boiler.h"
 #include "settings.h"
 #include "control.h"
+#include "loop_guard.h"
 #include "web_api.h"
 #include "wifi_mode.h"
 static int failures = 0;
@@ -30,7 +31,7 @@ static String decode(size_t from) {
   return out; }
 static bool headsUpSeen(uint8_t n) { AlertEvent ev[16]; const uint8_t k = faults::recentEvents(ev, 16); for (uint8_t i = 0; i < k; i++) if (ev[i].kind == BeepKind::kHeadsUp && ev[i].number == n) return true; return false; }
 static void runLoop(uint32_t ms, double temp = 93.0) { uint32_t end = fakeNow() + ms; while (fakeNow() < end) { fakeNow() += 1; ThermoFake::value() = temp; if (fakeNow() % 100 == 0) load_cell::step(fakeNow()); loop(); } }
-static void bootScenario() { wifiApOn() = false; edges().clear(); pinLevels().clear(); pinSeen().clear(); pinInputs().clear(); pinInputs()[pins::kDimmerSync] = 1; fakeNow() = 100000; fakeState().mountOk = true; wifiUp() = true; HxFake::ready() = true; HxFake::units() = 0; ThermoFake::value() = 93; PidFake::forced() = 0; }
+static void bootScenario() { wifiApOn() = false; edges().clear(); pinLevels().clear(); pinSeen().clear(); pinModes().clear(); pinDrivenAt().clear(); pinInputs().clear(); pinInputs()[pins::kDimmerSync] = 1; fakeNow() = 100000; fakeState().mountOk = true; wifiUp() = true; HxFake::ready() = true; HxFake::units() = 0; ThermoFake::value() = 93; PidFake::forced() = 0; }
 
 int main(int argc, char** argv) {
   const int only = argc > 1 ? atoi(argv[1]) : 0; int idx = 0;
@@ -48,9 +49,22 @@ int main(int argc, char** argv) {
     CHECK(temperature::targetDisplayC() == 93, "heater target = saved brew temp");
     CHECK(has("/config.json"), "the settings file is still there");
     PidFake::forced() = 255; runLoop(1000); CHECK(pinLevels()[pins::kHeaterSsr] == HIGH, "heater on before the update");
-    ArduinoOTA.fireStart();
+    pump::runAt(200); ArduinoOTA.fireStart();
     CHECK(pinLevels()[pins::kHeaterSsr] == LOW && DimHistory::last() == 0, "a Wi-Fi update starting switches the heater and the pump off");
+    const size_t e9 = edges().size(); ArduinoOTA.fireError(); CHECK(faults::isActive(FaultCode::kUpdateFailed), "it breaks off part way: E9");
+    runLoop(3000); CHECK(decode(e9) == "ll" && pinLevels()[pins::kHeaterSsr] == HIGH, "two long beeps, and the old firmware carries on heating");
+    { const int looked = ArduinoOTA.handled; runLoop(10); CHECK(ArduinoOTA.handled == looked + 10, "every pass of the loop looks for an update"); }
+    printf("What setup() connects, seen from outside:\n");
+    { WebServer web; web_files::registerRoutes(web); CHECK(pinLevels()[pins::kHeaterSsr] == HIGH, "heating"); auto r = web.upload("/api/files/upload", "a.js", "1");
+      CHECK(r.code == 303 && pinLevels()[pins::kHeaterSsr] == LOW, "a file arriving switches the heater off: the loop stops until it is in"); runLoop(300); CHECK(pinLevels()[pins::kHeaterSsr] == HIGH, "and the loop takes the heater back");
+      pinInputs()[pins::kDimmerSync] = 0; runLoop(50); CHECK(shot::brewSwitchOn(), "brew switch on"); r = web.upload("/api/files/upload", "b.js", "1"); CHECK(r.dropped && !has("/b.js"), "during a shot an upload is refused"); pinInputs()[pins::kDimmerSync] = 1; runLoop(300); }
+    { runLoop(5000); CHECK(!loop_guard::check(fakeNow() + 900) && pinLevels()[pins::kHeaterSsr] == HIGH, "the loop guard is on, and hears from the loop"); pump::runAt(200);
+      CHECK(loop_guard::check(fakeNow() + 1100) && pinLevels()[pins::kHeaterSsr] == LOW && DimHistory::last() == 0, "over a second with no pass of the loop: heater and pump off"); pump::stop(); }
     PidFake::forced() = 0; }
+  printf("The first moments of a start, before the Wi-Fi (cut off as the settings are read):\n");
+  { wipe(); put("/config.tmp", legacy); bootScenario(); pinModes().clear(); fakeState().ops = 0; fakeState().cutAt = 0; bool cut = false; try { setup(); } catch (const PowerCut&) { cut = true; } fakeState().cutAt = -1;
+    CHECK(cut, "(cut off at the first thing written to the card)"); CHECK(pinModes()[pins::kHeaterSsr] == OUTPUT && pinLevels()[pins::kHeaterSsr] == LOW, "the heater is driven off already, not left floating for the 10 s the Wi-Fi can take");
+    CHECK(pinModes()[pins::kValveRelay] == INPUT && !pinLevels().count(pins::kValveRelay), "and the valve relay's pin is still left alone"); }
   }
   idx++; if (only == 0 || only == idx) {
   printf("Boot without a card:\n");
@@ -114,7 +128,7 @@ int main(int argc, char** argv) {
   for (const Way way : {Way{false, false}, Way{true, false}, Way{true, true}}) { const bool relay = way.fitted; const int on = way.high ? HIGH : LOW, off = way.high ? LOW : HIGH;
   printf("A whole shot with the load cell, the valve relay %s:\n", !relay ? "not fitted" : way.high ? "fitted, its jumper on H" : "fitted");
   { std::string file(legacy); if (way.high) file.insert(1, "\"valveRelayHigh\":true,"); wipe(); put("/config.json", file.c_str()); bootScenario(); setup(); runLoop(15000); size_t e0 = edges().size();
-    CHECK(pinSeen()[pins::kValveRelay] == (way.high ? 1 : 2), "from the first moment the relay is only ever told to be off");
+    CHECK(pinSeen()[pins::kValveRelay] == (way.high ? 1 : 2), "from the first moment the relay is only ever told to be off"); CHECK(pinDrivenAt()[pins::kValveRelay] == off, "and that before its pin is made an output");
     CHECK(!settings::active().valveRelay, "an old settings file: relay not fitted"); settings::setValveRelay(relay);
     HxFake::units() = 0; load_cell::step(fakeNow()); 
     // brew switch on, pressure builds, water starts to reach the cup after pre-infusion
@@ -150,6 +164,15 @@ int main(int argc, char** argv) {
   { wipe(); put("/config.json", legacy); bootScenario(); pinInputs()[pins::kDimmerSync] = 0; setup(); runLoop(15000);
     CHECK(DimHistory::last() == 0 && !shot::brewSwitchOn(), "the pump does not start by itself"); CHECK(headsUpSeen(9) && decode(0).find("ss") != String::npos, "heads-up H9: two short");
     pinInputs()[pins::kDimmerSync] = 1; runLoop(500); pinInputs()[pins::kDimmerSync] = 0; runLoop(5000); CHECK(shot::brewSwitchOn(), "off, then on: a shot"); pinInputs()[pins::kDimmerSync] = 1; runLoop(500); }
+  printf("A restart after a power dip, in the middle of the new install test:\n");
+  { wipe(); put("/config.json", legacy); put("/installtest.run", "110"); bootScenario(); fakeResetReason() = ESP_RST_BROWNOUT; setup(); fakeResetReason() = ESP_RST_POWERON; runLoop(3000);
+    CHECK(web_api::statusJson().find("brownout") != String::npos, "the status says why it restarted"); WebServer web; install_test::begin(web); const String t = web.request(HTTP_GET, "/api/installtest").body;
+    CHECK(t.find("\"phase\":\"failed\"") != String::npos && t.find("its power dipped") != String::npos, "and the test says that the power dipped");
+    pinInputs()[pins::kDimmerSync] = 0; runLoop(3000); CHECK(shot::brewSwitchOn() && !shot::testRunning(), "the brew switch was off by then, so the next time on is a normal shot"); pinInputs()[pins::kDimmerSync] = 1; runLoop(500); }
+  printf("Memory running low, and the relay's jumper changed, while it runs:\n");
+  { CHECK(!headsUpSeen(7), "no H7 so far"); fakeMinFreeHeap() = 19000; runLoop(20000); CHECK(headsUpSeen(7), "H7");   // (20 s: the pretend clock went back at the restart, and the next look is by the old one)
+    fakeMinFreeHeap() = 120000;
+    const int was = pinLevels()[pins::kValveRelay]; settings::setValveRelayHigh(true); runLoop(5); CHECK(was == HIGH && pinLevels()[pins::kValveRelay] == LOW, "jumper from L to H in the settings: off is LOW from the next pass, no restart needed"); settings::setValveRelayHigh(false); runLoop(5); }
   printf("Heater fault through the whole firmware:\n");
   { wipe(); put("/config.json", legacy); bootScenario(); setup(); runLoop(15000); size_t e0 = edges().size();
     runLoop(2500, NAN); CHECK(faults::isActive(FaultCode::kNoTemperature) && pinLevels()[pins::kHeaterSsr] == LOW, "no thermocouple reading: E3 and the heater is off");

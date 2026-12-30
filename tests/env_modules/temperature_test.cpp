@@ -17,6 +17,8 @@ static int heater() { return pinLevels()[pins::kHeaterSsr]; }
 int main() {
   settings::load(); buzzer::begin(); faults::begin(); temperature::begin();
   CHECK(temperature::targetSensorC() == 98 && temperature::targetDisplayC() == 90, "brew target = 90 + offset 8");
+  CHECK(pinModes()[pins::kHeaterSsr] == OUTPUT && heater() == LOW, "the heater relay's pin is driven, and off: not left floating");
+  CHECK(PidFake::mode() == AUTOMATIC && PidFake::tunings()[0] == 75 && PidFake::tunings()[1] == 3 && PidFake::tunings()[2] == 40, "the PID runs, with Kp, Ki and Kd each in its own place");
 
   printf("Heater drive (output threshold 127, same as the prototype):\n");
   PidFake::forced() = 126; step(300, 50); CHECK(heater() == LOW, "output 126 = heater off");
@@ -32,6 +34,7 @@ int main() {
   step(600, NAN); CHECK(faults::isActive(FaultCode::kNoTemperature), "three bad readings in a row raise E3");
   step(500, 60); CHECK(heater() == LOW && faults::isActive(FaultCode::kNoTemperature), "good readings return but the heater stays off for 5 seconds");
   step(5200, 60); CHECK(!faults::isActive(FaultCode::kNoTemperature) && heater() == HIGH, "E3 clears after 5 seconds of good readings and the heater resumes");
+  for (int i = 0; i < 10; i++) { step(250, NAN); step(250, 60); } CHECK(!faults::isActive(FaultCode::kNoTemperature) && heater() == HIGH, "single bad readings with good ones between them never add up to E3");
   step(260, -3.0); step(600, -3.0); CHECK(faults::isActive(FaultCode::kNoTemperature), "a negative reading counts as no reading");
   step(6000, 60); CHECK(!faults::isActive(FaultCode::kNoTemperature), "recovered again");
   // MC-01 (audit 2026-12-16): the MAX6675 library gives NaN only for an open thermocouple. With its data
@@ -44,6 +47,7 @@ int main() {
   printf("E6 over-temperature (latched):\n");
   step(300, 170.5); CHECK(faults::isActive(FaultCode::kOverTemperature) && temperature::lockedOut() && heater() == LOW, "above 170 C: E6 raised, heater off");
   step(5000, 60); CHECK(faults::isActive(FaultCode::kOverTemperature) && heater() == LOW, "stays locked out after cooling down");
+  temperature::steam(true); step(1000, 60); CHECK(heater() == LOW, "and STEAM does not get round it"); temperature::steam(false);
   faults::begin(); CHECK(!temperature::lockedOut(), "only a power cycle (begin) releases it");
 
   printf("E7 heater not heating:\n");
@@ -73,8 +77,8 @@ int main() {
     CHECK(temperature::targetDisplayC() == steamTarget && temperature::steamMode(), "+ while steaming is ignored: the steam target stays");
     temperature::steam(false); CHECK(temperature::targetDisplayC() == 93, "and Brew returns to the brew temperature as it was"); }
   // a save puts the target back to the saved brew temperature and refreshes steam
-  Settings s = settings::active(); s.brewTempC = 88; s.steamTempC = 140; s.tempOffsetC = 9; settings::fakeSave(s);
-  step(10, 100); CHECK(temperature::targetSensorC() == 97 && !temperature::steamMode(), "after a save: target = new brew temp + new offset, steam mode off");
+  Settings s = settings::active(); s.brewTempC = 88; s.steamTempC = 140; s.tempOffsetC = 9; s.pidKp = 61; s.pidKi = 2; s.pidKd = 33; settings::fakeSave(s);
+  step(10, 100); CHECK(temperature::targetSensorC() == 97 && !temperature::steamMode(), "after a save: target = new brew temp + new offset, steam mode off"); CHECK(PidFake::tunings()[0] == 61 && PidFake::tunings()[1] == 2 && PidFake::tunings()[2] == 33, "and the PID gets the new values");
   temperature::steam(true); CHECK(temperature::targetSensorC() == 149, "steam target follows the saved steam temp and offset");
 
   printf("The new install test's own target (V2.4.0):\n");

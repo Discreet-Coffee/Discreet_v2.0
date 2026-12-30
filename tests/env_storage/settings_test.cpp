@@ -48,6 +48,9 @@ int main() {
     CHECK(near(a.loadCellFactor, -642.9802f), "zero load cell factor refused");
     CHECK(near(a.pidKd, 40), "text instead of a number becomes the default"); }
 
+  { wipe(); put("/config.json", "{\"brewTempC\":100.5,\"steamTempC\":151,\"tempOffsetC\":15.5,\"pidKi\":5}"); load(); const Settings& a = saved();
+    CHECK(near(a.brewTempC, 90) && near(a.steamTempC, 135) && near(a.tempOffsetC, 8) && near(a.pidKi, 5), "over 100 C to brew, 150 to steam or 15 of offset: refused, the defaults instead"); }
+
   printf("Recovery order:\n");
   { wipe(); put("/config.tmp", kLegacyFile); LoadSource s = load();
     CHECK(s == LoadSource::kTempFile && near(saved().pidKp, 80), "complete config.tmp is recovered");

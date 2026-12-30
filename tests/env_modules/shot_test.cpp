@@ -127,6 +127,22 @@ int main() {
   printf("E2 pressure sensor fault during a shot:\n");
   { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); g_switchOn = true; run(1000); faults::raise(FaultCode::kPressureSensor); run(50);
     CHECK(shot::state() == ShotState::kAborted && pump::power() == 0, "E2 active: shot aborted, pump off"); g_switchOn = false; run(200); }
+  { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); shot::setFlushMode(true); g_switchOn = true; setPressure(5.0); run(700); CHECK(shot::flushing() && DimHistory::last() > 0, "a flush is running");
+    setPressure(12.0); run(1000); CHECK(!faults::isActive(FaultCode::kPressureSensor), "at the top of the sensor for a second: no E2 yet"); CHECK(DimHistory::last() == 0, "but the pump is cut already, well over its 9 bar");
+    run(1500); CHECK(faults::isActive(FaultCode::kPressureSensor) && shot::state() == ShotState::kAborted, "a flush into a blind basket: E2 stops it, as it stops a shot");
+    setPressure(0.5); run(60000); CHECK(DimHistory::last() == 0 && pump::power() == 0, "and the pump stays off for as long as the brew switch is on"); g_switchOn = false; run(200); shot::setFlushMode(false); fakeLoadCellValid(true); }
+
+  printf("A test run (the pump test, the OPV check): the shot code stops it whatever the test does:\n");
+  { static bool on; static int ended; on = true; ended = 0; static const shot::TestRunner stuck = {[]() { return on; }, [](uint32_t) {}, [](uint32_t) { pump::runAt(200); }, []() { ended++; }, []() -> uint32_t { return 5000; }, []() { return false; }};
+    shot::addTestRunner(&stuck); freshShot(); setPressure(1.0); g_switchOn = true; run(4900); CHECK(shot::testRunning() && DimHistory::last() == 200, "a test that never ends, 4.9 s in: pumping");
+    run(200); CHECK(faults::isActive(FaultCode::kMaxShotTime) && DimHistory::last() == 0, "its own time limit, 5 s: E8, pump off"); run(20000); CHECK(DimHistory::last() == 0, "and off it stays"); g_switchOn = false; run(200); CHECK(ended == 1 && !faults::isActive(FaultCode::kMaxShotTime), "the test is told, once");
+    freshShot(); setPressure(12.0); g_switchOn = true; run(3000); CHECK(faults::isActive(FaultCode::kPressureSensor) && DimHistory::last() == 0 && shot::state() == ShotState::kAborted, "12 bar from the start: E2 stops a test run too"); g_switchOn = false; run(200); on = false; }
+
+  printf("The pump keeps its last power when a shot ends, so whatever waits next has to switch it off:\n");
+  { auto leftOn = []() { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); setPressure(2.9); g_switchOn = true; run(3000); g_switchOn = false; run(200); CHECK(DimHistory::last() > 0 && !shot::brewSwitchOn(), "(left on by the shot before)"); };
+    leftOn(); fakeLoadCellValid(true); g_switchOn = true; run(100); CHECK(shot::state() == ShotState::kHold && DimHistory::last() == 0, "zeroing the scale: pump off"); g_switchOn = false; run(200);
+    leftOn(); shot::setWaterCheck([]() { return true; }); T += 60000; g_switchOn = true; run(100); CHECK(shot::tankAsk() && DimHistory::last() == 0, "a question before the shot: pump off"); g_switchOn = false; run(200); shot::cancelForTank(); shot::setWaterCheck(nullptr);
+    leftOn(); shot::setSteamCheck([]() { return true; }); g_switchOn = true; run(100); CHECK(shot::heldForSteam() && DimHistory::last() == 0, "steam on: pump off"); g_switchOn = false; run(200); shot::setSteamCheck(nullptr); fakeLoadCellValid(true); }
 
   printf("E8 maximum shot time:\n");
   { freshShot(); fakeLoadCellValid(false); scale::forgetLoadCell(); g_switchOn = true; settings::fakeLive().bloomS = 0; setPressure(9.0); long endMs = -1;

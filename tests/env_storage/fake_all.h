@@ -49,7 +49,7 @@ struct SDClass {
   void end() {}
   bool exists(const char* p) { struct stat st; return stat(fullPath(p).c_str(), &st) == 0; }
   bool remove(const char* p) { tick(); return unlink(fullPath(p).c_str()) == 0; }
-  bool rename(const char* a, const char* b) { tick(); return ::rename(fullPath(a).c_str(), fullPath(b).c_str()) == 0; }
+  bool rename(const char* a, const char* b) { tick(); if (exists(b)) return false; return ::rename(fullPath(a).c_str(), fullPath(b).c_str()) == 0; }
   bool mkdir(const char* p) { tick(); return ::mkdir(fullPath(p).c_str(), 0755) == 0; }
   File open(const char* p, const char* mode = FILE_READ) {
     std::string fp = fullPath(p);
