@@ -33,6 +33,10 @@ namespace shot {
 // has been seen off once, so a machine that restarts with the switch on never starts pumping by itself (V2.3.17).
 void begin();
 
+// A crash in the middle of a coffee: the pump stays on, at full power, until the brew switch goes off (E11).
+void noteCoffee();                    // after every update(): remembers, through a crash, whether a coffee is running
+bool coffeeCutOff(bool crashed);      // first thing in setup(): one was, and the crash cut it off
+
 void update(uint32_t nowMs);          // every pass of the main loop, after scale::update()
 
 ShotState state();

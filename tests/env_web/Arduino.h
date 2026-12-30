@@ -1,4 +1,5 @@
 #pragma once
+#define RTC_NOINIT_ATTR   // memory that survives a crash
 #include "fake_all.h"          // SD card, Serial, delay
 #include <math.h>
 #include <stdlib.h>

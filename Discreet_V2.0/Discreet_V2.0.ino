@@ -33,6 +33,7 @@
 #include "memory_watch.h"
 #include "network.h"
 #include "opv_check.h"
+#include "pins.h"
 #include "pressure.h"
 #include "profile.h"
 #include "pump.h"
@@ -86,9 +87,19 @@ const char* restartReason() {
   }
 }
 
+// It restarted by itself: a crash, a freeze or a dip in the power.
+bool crashed() {
+  const esp_reset_reason_t why = esp_reset_reason();
+  return why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT || why == ESP_RST_BROWNOUT;
+}
+
 void setup() {
   valve::begin();                           // first of all: the relay's pin is left alone, so it can not pulse on at start-up
   temperature::heaterOff();                 // and the heater is driven off, not left floating during Wi-Fi
+  // A crash in the middle of a coffee does not stop the pump: the brew switch does. Otherwise the pump is off (a crash
+  // leaves its pin as it was, and the dimmer library never puts that right).
+  digitalWrite(pins::kDimmerThyristor, shot::coffeeCutOff(crashed()) ? HIGH : LOW);
+  pinMode(pins::kDimmerThyristor, OUTPUT);
   Serial.begin(config::kSerialBaud);
   delay(config::kBootSettleMs);
   Serial.println("Discreet V2, built " __DATE__ " " __TIME__);
@@ -154,6 +165,7 @@ void loop() {
   valve::setFitted(settings::active().valveRelay);   // the 3-way valve relay setting (V2.4.0)
   valve::setOnHigh(settings::active().valveRelayHigh);   // and which way its jumper is (V2.4.8)
   shot::update(now);
+  shot::noteCoffee();
   steam_watch::brewSwitch(shot::brewSwitchOn());
   if (shot::brewSwitchOn() && !shot::heldForSteam()) steam_watch::dismiss();   // a shot or a flush: "steaming finished" is over
   flow_lab::update(now);                    // the test shot log (flow_lab.h)

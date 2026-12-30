@@ -89,7 +89,8 @@ const char* kindName(BeepKind kind) {
 // "E3", "H1" or "" (good news has no code letter). Fixed strings, so the JSON
 // document only stores a pointer.
 const char* codeText(BeepKind kind, uint8_t number) {
-  static const char* const kErrors[]   = {"", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E10"};
+  static const char* const kErrors[]   = {"", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E10", "E11"};
+  static_assert(sizeof(kErrors) / sizeof(kErrors[0]) == kHighestFaultCode + 1, "a code for every error");
   static const char* const kHeadsUps[] = {"", "H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9"};
   constexpr uint8_t kHeadsUpCount = sizeof(kHeadsUps) / sizeof(kHeadsUps[0]);
   static_assert(static_cast<uint8_t>(HeadsUpCode::kBrewSwitchOnAtStart) < kHeadsUpCount, "a code for every heads-up (MN-20)");

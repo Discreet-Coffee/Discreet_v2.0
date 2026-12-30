@@ -72,9 +72,10 @@ enum class FaultCode : uint8_t {          // errors, shown as E1, E2...: two lon
   kMaxShotTime      = 8,   // E8
   kUpdateFailed     = 9,   // E9
   kScaleProblem     = 10,  // E10 (added 2026-12-03)
+  kCrashedMidCoffee = 11,  // E11: the pump is still on, and only the brew switch stops it (shot.h)
 };
 
-constexpr uint8_t kHighestFaultCode = 10;   // keep in step with the list above
+constexpr uint8_t kHighestFaultCode = 11;   // keep in step with the list above
 
 enum class HeadsUpCode : uint8_t {        // heads-ups, shown as H1, H2...: two short beeps
   kNone                 = 0,

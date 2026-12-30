@@ -128,6 +128,7 @@ const char* name(FaultCode code) {
     case FaultCode::kMaxShotTime:       return "Maximum shot time";
     case FaultCode::kUpdateFailed:      return "Update failed";
     case FaultCode::kScaleProblem:      return "Problem with the scale";
+    case FaultCode::kCrashedMidCoffee:  return "The machine crashed";
   }
   return "unknown";
 }
@@ -178,6 +179,7 @@ const char* advice(FaultCode code) {
     case FaultCode::kMaxShotTime:       return "90 s reached: the shot was stopped and the pressure released. Turn the brew switch off.";
     case FaultCode::kUpdateFailed:      return "A Wi-Fi update did not finish. The old firmware keeps running. Try the update again.";
     case FaultCode::kScaleProblem:      return "The scale would not settle at zero, or stopped answering, so the pump is waiting. Turn off the brew switch and check the scale, or continue the shot (with predicted weight if it is switched on, otherwise no weight stop).";
+    case FaultCode::kCrashedMidCoffee:  return "The pump is still on and won't stop by itself. You are in control: turn the brew switch off when your cup is ready.";
   }
   return "";
 }

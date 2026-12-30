@@ -1,5 +1,6 @@
 // Fake Arduino environment for the control modules (clock, pins, serial). delay() is not defined on purpose.
 #pragma once
+#define RTC_NOINIT_ATTR   // memory that survives a crash
 #include <math.h>
 #include <stdarg.h>
 #include <stdint.h>

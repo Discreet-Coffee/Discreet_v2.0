@@ -54,6 +54,9 @@ bool     s_stepPumpStarted = false;      // startAt() has run for this step
 // turned off. No scale, profile, weight stop, E1 or 90 s limit. The pump still
 // regulates to kFlushPressureBar with its overpressure cut, and E2 still stops it.
 // Not saved: a restart turns it off.
+RTC_NOINIT_ATTR uint32_t s_coffee;       // kCoffee while a coffee is running. This memory survives a crash
+constexpr uint32_t kCoffee = 0xC0FFEE01;
+
 bool     s_waitForOff = false;           // since start-up: the brew switch has not been seen off yet (shot.h)
 bool     s_waitSaid = false;             // H9 has been given
 uint32_t s_waitSinceMs = 0;              // (0 = the first pass has not come yet)
@@ -164,10 +167,14 @@ bool switchWentOff(uint32_t nowMs) {
 // normal, this is over in about 0.1 s. (PID only too: the pump has full power there.)
 void waitForOff(uint32_t nowMs) {
   if (s_waitSinceMs == 0) s_waitSinceMs = nowMs ? nowMs : 1;
+  const bool cutOff = s_coffee == kCoffee;         // the pump was left on for a coffee
+  if (cutOff && switchIsOn()) faults::raise(FaultCode::kCrashedMidCoffee);
   if (switchWentOff(nowMs)) {
     s_waitForOff = false;
     s_offPasses = 0;
-  } else if (!s_waitSaid && nowMs - s_waitSinceMs >= config::kStartSwitchOnWarnMs) {
+    digitalWrite(pins::kDimmerThyristor, LOW);
+    faults::clear(FaultCode::kCrashedMidCoffee);
+  } else if (!cutOff && !s_waitSaid && nowMs - s_waitSinceMs >= config::kStartSwitchOnWarnMs) {
     s_waitSaid = true;
     faults::headsUp(HeadsUpCode::kBrewSwitchOnAtStart);
   }
@@ -467,6 +474,17 @@ void runProfile(uint32_t nowMs) {
 }
 
 }  // namespace
+
+void noteCoffee() {
+  if (s_waitForOff) return;                         // still the one from before the crash
+  const bool coffee = s_brewOn && !s_flushShot && !s_testShot && !s_aborted && !s_weightReached && s_state != ShotState::kHold;
+  s_coffee = coffee || settings::active().pidOnly ? kCoffee : 0;
+}
+
+bool coffeeCutOff(bool crashed) {
+  if (!crashed) s_coffee = 0;
+  return s_coffee == kCoffee;
+}
 
 void begin() {
   pinMode(pins::kDimmerSync, INPUT);

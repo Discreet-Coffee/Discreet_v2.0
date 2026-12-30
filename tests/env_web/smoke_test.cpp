@@ -177,6 +177,17 @@ int main(int argc, char** argv) {
   { wipe(); put("/config.json", legacy); bootScenario(); setup(); runLoop(15000); size_t e0 = edges().size();
     runLoop(2500, NAN); CHECK(faults::isActive(FaultCode::kNoTemperature) && pinLevels()[pins::kHeaterSsr] == LOW, "no thermocouple reading: E3 and the heater is off");
     runLoop(8000, 93); CHECK(decode(e0) == "ll", "E3 beeps: two long"); CHECK(!faults::isActive(FaultCode::kNoTemperature), "E3 clears when the reading returns"); }
+  printf("A crash in the middle of a coffee: the pump stays on until the brew switch goes off:\n");
+  { const int p = pins::kDimmerThyristor; const uint32_t t0 = fakeNow();
+    auto again = [&](esp_reset_reason_t why, int left) { edges().clear(); fakeResetReason() = why; pinLevels()[p] = left; pinModes().erase(p); setup(); fakeResetReason() = ESP_RST_POWERON; };
+    auto off = []() { pinInputs()[pins::kDimmerSync] = 1; runLoop(500); }; auto coffee = [&]() { off(); pinInputs()[pins::kDimmerSync] = 0; analogValues()[pins::kPressureSensor] = 1000; runLoop(8000); };
+    auto e11 = []() { return faults::isActive(FaultCode::kCrashedMidCoffee); };
+    for (esp_reset_reason_t why : {ESP_RST_PANIC, ESP_RST_TASK_WDT, ESP_RST_BROWNOUT}) for (int left : {LOW, HIGH}) { coffee(); CHECK(shot::brewSwitchOn(), "(a coffee is running)"); again(why, left);
+      CHECK(pinDrivenAt()[p] == HIGH, "on at once, whatever the crash left"); runLoop(5000); CHECK(pinLevels()[p] == HIGH && e11() && !headsUpSeen(9), "it stays on, with E11 and no H9");
+      again(why, left); runLoop(3000); CHECK(pinLevels()[p] == HIGH && e11(), "a second crash: still on"); off(); CHECK(pinLevels()[p] == LOW && !e11(), "brew switch off: pump off, E11 over"); }
+    coffee(); again(ESP_RST_PANIC, HIGH); runLoop(100000); CHECK(pinLevels()[p] == HIGH && e11(), "nothing else stops it");
+    for (esp_reset_reason_t why : {ESP_RST_SW, ESP_RST_POWERON}) { coffee(); again(why, HIGH); runLoop(3000); CHECK(pinDrivenAt()[p] == LOW && pinLevels()[p] == LOW && !e11() && headsUpSeen(9), "an update, the restart button or switching on: pump off, H9"); again(ESP_RST_PANIC, HIGH); CHECK(pinLevels()[p] == LOW, "and a crash after that finds no coffee"); }
+    off(); again(ESP_RST_PANIC, HIGH); runLoop(500); CHECK(pinLevels()[p] == LOW && !e11(), "a crash with the brew switch off: pump off"); fakeNow() = t0; }
   }
 
   idx++; if (only == 0 || only == idx) {
