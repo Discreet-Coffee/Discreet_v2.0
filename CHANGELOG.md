@@ -14,6 +14,18 @@ need each other are named in both.
 
 ---
 
+## V2.4.10 (2026-12-30): the pump stays on after a crash, and a clean-up
+
+- **A crash in the middle of a coffee no longer stops the pump** (Skorch). After a crash, a freeze or a dip in the power it comes back on at full power and stays on until the brew switch goes off. New error E11: "The machine crashed. The pump is still on and won't stop by itself. You are in control: turn the brew switch off when your cup is ready." There is no weight stop and no 90 s limit then. After an update, the restart button or switching on, the pump is off and waits (H9), as before.
+- **7.8 KB more memory free while brewing.** The OPV check and the new install test take the memory for their graphs at the first START, not all the time.
+- **Clean-up, no change in behaviour:** `machine_status` is gone, repeated code in `shot.cpp` and `settings.cpp` is merged, and about 1,000 lines of comments are out.
+- **Tested on the PC:** 34 of 34 suites; the weight stop bench gives the same as V2.4.9; the pump with the real dimmer library.
+- **Not tested on the machine:** a real crash with the brew switch on (E11).
+- **Not fixed:** the crash of 30 December itself; its cause is not known yet.
+- SD card files: no change. Touchscreen: no change (V1.5.5).
+
+---
+
 ## The release of V2.4.9 (2026-12-29): the web page's names
 
 Released with touchscreen V1.5.5. It holds everything from V2.4.7 on. The firmware is the V2.4.9 below, byte for byte the build on Skorch's machine since 28 December.
