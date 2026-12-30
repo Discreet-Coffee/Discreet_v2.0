@@ -12,10 +12,12 @@
 #include "control.h"
 #include "faults.h"
 #include "flow_lab.h"
-#include "machine_status.h"
+#include "memory_watch.h"
 #include "own_network.h"
+#include "predict.h"
 #include "pressure.h"
 #include "profile.h"
+#include "pump.h"
 #include "scale.h"
 #include "settings.h"
 #include "shot.h"
@@ -23,6 +25,7 @@
 #include "tank.h"
 #include "temperature.h"
 #include "types.h"
+#include "valve.h"
 #include "web_reply.h"
 #include "wifi_mode.h"
 
@@ -86,8 +89,7 @@ const char* kindName(BeepKind kind) {
   return "goodNews";
 }
 
-// "E3", "H1" or "" (good news has no code letter). Fixed strings, so the JSON
-// document only stores a pointer.
+// "E3", "H1" or "" (good news has no code letter).
 const char* codeText(BeepKind kind, uint8_t number) {
   static const char* const kErrors[]   = {"", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E10", "E11"};
   static_assert(sizeof(kErrors) / sizeof(kErrors[0]) == kHighestFaultCode + 1, "a code for every error");
@@ -391,27 +393,32 @@ void handleProfileSelect(WebServer& server) {
 }  // namespace
 
 String statusJson() {
-  MachineStatus s;
-  machine_status::collect(s);
+  const Settings& saved = settings::active();
+  const LiveSettings& nudged = settings::live();
+  const memory_watch::Readings memory = memory_watch::read();
+  const profile::Profile* selected = profile::active();
+  // During a shot the scale that shot uses, otherwise the one a shot would use now
+  const ScaleSource source = shot::brewSwitchOn() ? scale::source() : scale::sourceNow();
+  const bool predicting = source == ScaleSource::kPredict;
 
   JsonDocument doc;   // ArduinoJson 7: grows as needed (version 6 had a fixed 2048 here)
-  doc["temperatureC"]  = s.temperatureC;
-  doc["targetTempC"]   = s.targetTempC;
-  doc["heaterOn"]      = s.heaterOn;
-  doc["steaming"]      = s.steaming;                    // steam mode is on
+  doc["temperatureC"]  = static_cast<float>(temperature::displayC());
+  doc["targetTempC"]   = static_cast<float>(temperature::targetDisplayC());
+  doc["heaterOn"]      = temperature::heaterOn();
+  doc["steaming"]      = temperature::steamMode();                    // steam mode is on
   JsonObject steam = doc["steam"].to<JsonObject>();     // steaming (steam_watch.h, V2.4.2)
-  steam["state"]    = steamStateName(s.steamState);     // off, heating, ready, steaming, finished or timedOut (the last two: back in brew mode)
+  steam["state"]    = steamStateName(steam_watch::state());     // off, heating, ready, steaming, finished or timedOut (the last two: back in brew mode)
   steam["pumpHeld"] = shot::heldForSteam();             // the brew switch is on, and the pump stays off
-  if (!s.settings.pidOnly) steam["boilerBar"] = pressure::boilerBarNow();   // the pressure in the boiler, steam or not: the steaming screen's graph (V2.4.4)
-  doc["pressureBar"]   = s.pressureBar;
-  doc["pumpPower"]     = s.pumpPower;
-  doc["shotState"]     = shotStateName(s.shotState);
-  doc["shotSeconds"]   = s.shotSeconds;
-  doc["brewSwitchOn"]  = s.brewSwitchOn;
-  doc["valveReleased"] = s.valveReleased;
-  doc["scaleOn"]       = s.scaleOn;
-  doc["scaleSource"]   = scaleSourceName(s.scaleSource);
-  doc["scaleTrust"]    = scaleTrustName(s.scaleTrust);
+  if (!saved.pidOnly) steam["boilerBar"] = pressure::boilerBarNow();   // the pressure in the boiler, steam or not: the steaming screen's graph (V2.4.4)
+  doc["pressureBar"]   = static_cast<float>(pressure::bar());
+  doc["pumpPower"]     = pump::appliedPower();
+  doc["shotState"]     = shotStateName(shot::state());
+  doc["shotSeconds"]   = shot::shotSeconds();
+  doc["brewSwitchOn"]  = shot::brewSwitchOn();
+  doc["valveReleased"] = valve::isReleased();
+  doc["scaleOn"]       = scale::available() || predicting;
+  doc["scaleSource"]   = scaleSourceName(source);
+  doc["scaleTrust"]    = scaleTrustName(scale::trust());
   doc["scaleCheck"]    = scale::checkNote();
   doc["scaleWaiting"]  = scale::waitingForContinue();   // E10: the pump waits for "continueShot"
   doc["flushMode"]     = shot::flushMode();
@@ -422,21 +429,21 @@ String statusJson() {
   water["low"]   = tank::low();
   water["ask"]   = shot::tankAsk();                     // the question is open (POST /api/tank); a shot waits for it if the brew switch is on
   water["remindIn"] = tank::remindIn();                 // put off: this many shots go ahead before it asks again (V2.4.6)
-  doc["weightG"]       = s.weightG;
-  doc["loadCellNoiseG"] = roundf(s.loadCellNoiseG * 100.0f) / 100.0f;
-  doc["weightOn"]      = s.settings.weightOn;        // the weight tile's switch (2026-12-11)
-  doc["predictedG"]    = s.predictedG;               // predicted weight (predict.h), whatever the source
-  doc["pumpedG"]       = s.pumpedG;
-  doc["predictReady"]  = s.predictReady;
+  doc["weightG"]       = predicting ? scale::predictedWeightG() : scale::shownG();
+  doc["loadCellNoiseG"] = roundf(scale::noiseG() * 100.0f) / 100.0f;
+  doc["weightOn"]      = saved.weightOn;        // the weight tile's switch (2026-12-11)
+  doc["predictedG"]    = scale::predictedWeightG();               // predicted weight (predict.h), whatever the source
+  doc["pumpedG"]       = predict::pumpedG();
+  doc["predictReady"]  = predict::ready();
   doc["lastRestart"]   = s_lastRestart;               // why the machine last restarted (2026-12-21)
   JsonObject ask = doc["predictAsk"].to<JsonObject>();   // tuning: ask what the cup weighed (POST /api/predict)
   ask["pending"] = shot::tuneAskPending();
   ask["targetG"] = shot::tuneAskTargetG();
   ask["predictedG"] = shot::tuneAskTargetG();             // the same: the name says what it is (2026-12-20)
-  ask["learning"] = s.settings.logShots;                // learning predicted weight (LOG SHOTS, 2026-12-21)
+  ask["learning"] = saved.logShots;                // learning predicted weight (LOG SHOTS, 2026-12-21)
   ask["shots"] = flow_lab::learnShots();               // logged shots with a cup weight
   ask["need"] = config::kPredictLearnShots;            // before the first learning may be switched off
-  ask["done"] = s.settings.predictLearned;
+  ask["done"] = saved.predictLearned;
   JsonObject rep = ask["report"].to<JsonObject>();     // a logged shot weighed by a scale (no question)
   rep["pending"] = flow_lab::reportPending();
   rep["cupG"] = flow_lab::reportCupG();
@@ -444,31 +451,31 @@ String statusJson() {
   rep["by"] = flow_lab::reportBy();
 
   JsonObject set = doc["settings"].to<JsonObject>();
-  set["pidKp"]          = s.settings.pidKp;
-  set["pidKi"]          = s.settings.pidKi;
-  set["pidKd"]          = s.settings.pidKd;
-  set["brewTempC"]      = s.settings.brewTempC;
-  set["tempOffsetC"]    = s.settings.tempOffsetC;
-  set["steamTempC"]     = s.settings.steamTempC;
-  set["targetWeightG"]  = s.settings.targetWeightG;
-  set["weightOffsetG"]  = s.settings.weightOffsetG;
-  set["pidOnly"]        = s.settings.pidOnly;
-  set["loadCellFactor"] = s.settings.loadCellFactor;
-  set["weightOn"]       = s.settings.weightOn;
-  set["predictTrimG"]   = s.settings.predictTrimG;
-  set["predictTune"]    = s.settings.predictTune;
-  set["predictOn"]      = s.settings.predictOn;
-  set["logShots"]       = s.settings.logShots;
-  set["predictLearned"] = s.settings.predictLearned;
-  set["valveRelay"]     = s.settings.valveRelay;
-  set["valveRelayHigh"] = s.settings.valveRelayHigh;
-  set["tankLitres"]     = s.settings.tankLitres;
+  set["pidKp"]          = saved.pidKp;
+  set["pidKi"]          = saved.pidKi;
+  set["pidKd"]          = saved.pidKd;
+  set["brewTempC"]      = saved.brewTempC;
+  set["tempOffsetC"]    = saved.tempOffsetC;
+  set["steamTempC"]     = saved.steamTempC;
+  set["targetWeightG"]  = saved.targetWeightG;
+  set["weightOffsetG"]  = saved.weightOffsetG;
+  set["pidOnly"]        = saved.pidOnly;
+  set["loadCellFactor"] = saved.loadCellFactor;
+  set["weightOn"]       = saved.weightOn;
+  set["predictTrimG"]   = saved.predictTrimG;
+  set["predictTune"]    = saved.predictTune;
+  set["predictOn"]      = saved.predictOn;
+  set["logShots"]       = saved.logShots;
+  set["predictLearned"] = saved.predictLearned;
+  set["valveRelay"]     = saved.valveRelay;
+  set["valveRelayHigh"] = saved.valveRelayHigh;
+  set["tankLitres"]     = saved.tankLitres;
 
   JsonObject live = doc["live"].to<JsonObject>();
-  live["preinfusionS"]           = s.live.preinfusionS;
-  live["bloomS"]                 = s.live.bloomS;
-  live["extractionPressureBar"]  = s.live.extractionPressureBar;
-  live["preinfusionPressureBar"] = s.live.preinfusionPressureBar;
+  live["preinfusionS"]           = nudged.preinfusionS;
+  live["bloomS"]                 = nudged.bloomS;
+  live["extractionPressureBar"]  = nudged.extractionPressureBar;
+  live["preinfusionPressureBar"] = nudged.preinfusionPressureBar;
 
   // Which Wi-Fi (wifi_mode.h): "home" (your Wi-Fi), "own" (its own network "Discreet Coffee"),
   // or "starting". ownReason: notSet, cantJoin or dropped. homeBack: your Wi-Fi is back, so ask
@@ -486,19 +493,19 @@ String statusJson() {
   doc["built"]    = __DATE__ " " __TIME__;      // when this firmware was compiled (the build is always a full one)
 
   JsonObject mem = doc["memory"].to<JsonObject>();   // bytes; lowest and spare are the worst since start-up
-  mem["freeBytes"]               = s.freeHeapBytes;
-  mem["lowestFreeBytes"]         = s.lowestFreeHeapBytes;
-  mem["loopStackSpareBytes"]     = s.loopStackSpareBytes;
-  mem["scaleStackSpareBytes"]    = s.scaleStackSpareBytes;
-  mem["loadCellStackSpareBytes"] = s.loadCellStackSpareBytes;
+  mem["freeBytes"]               = memory.freeHeapBytes;
+  mem["lowestFreeBytes"]         = memory.lowestFreeHeapBytes;
+  mem["loopStackSpareBytes"]     = memory.loopStackSpareBytes;
+  mem["scaleStackSpareBytes"]    = memory.scaleStackSpareBytes;
+  mem["loadCellStackSpareBytes"] = memory.loadCellStackSpareBytes;
 
   JsonObject prof = doc["profile"].to<JsonObject>();
-  prof["name"]      = s.profileName;          // "" = Classic
-  prof["step"]      = s.profileStep;          // during a profile shot, 1-based; 0 otherwise
-  prof["steps"]     = s.profileStepCount;
-  prof["targetBar"] = s.profileTargetBar;
-  prof["stopAtWeightG"] = s.profileStopAtWeightG;   // the selected profile's (0 = none / Classic)
-  prof["temperatureC"] = s.profileTemperatureC;
+  prof["name"]      = profile::activeName();          // "" = Classic
+  prof["step"]      = shot::profileStep();          // during a profile shot, 1-based; 0 otherwise
+  prof["steps"]     = shot::profileStepCount();
+  prof["targetBar"] = static_cast<float>(shot::profileTargetBar());
+  prof["stopAtWeightG"] = selected ? selected->stopAtWeightG : 0.0f;   // the selected profile's (0 = none / Classic)
+  prof["temperatureC"] = selected ? selected->temperatureC : 0.0f;
 
   String out;
   serializeJson(doc, out);

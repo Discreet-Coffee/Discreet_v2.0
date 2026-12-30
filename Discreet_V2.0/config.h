@@ -48,10 +48,6 @@ constexpr uint32_t kBrewSwitchOffPasses   = 100;
 constexpr uint32_t kBrewSwitchOffMinMs    = 10;     // NEW. TUNE
 constexpr uint32_t kStartSwitchOnWarnMs   = 1000;   // brew switch still on this long after start-up: H9, the pump waits (V2.3.17)
 
-// How often the serial monitor shows how fast the main loop is running (passes per
-// second). Useful for comparing with the prototype. 0 = never.
-constexpr uint32_t kLoopRateReportMs      = 0;      // TUNE. Off (Skorch, 2026-12-01). 10000 = every 10 s
-
 // The loop guard (loop_guard.h, Skorch 2026-12-18, audit S1): if the main loop has not finished a
 // pass for this long, a separate task switches the heater and the pump off until it carries on.
 constexpr uint32_t kLoopStallMs           = 1000;   // TUNE

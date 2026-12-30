@@ -40,11 +40,11 @@ Their open ideas are TODO item 44; to read one: `git show aa83d4c:docs/REVIEW_RE
 
 | Folder or file | What it is |
 | --- | --- |
-| `Discreet_V2.0/` | The firmware: `Discreet_V2.0.ino` + 62 `.h` and `.cpp` files, one sketch folder (the folder and the `.ino` must share a name) |
+| `Discreet_V2.0/` | The firmware: `Discreet_V2.0.ino` + 64 `.h` and `.cpp` files, one sketch folder (the folder and the `.ino` must share a name) |
 | `sdcard/` | The web pages and styles to copy to the SD card |
 | `tests/` | The test harness, `run_all.sh` (needs g++, node and ArduinoJson 7.4.3, the firmware's own version, since 2026-12-16) and `test_results.txt` (the last full run) |
 | `builds/` | The ready-to-flash `.bin` files and `sdcard_ready/` (the card contents, with a `config.json` holding placeholder Wi-Fi details, and `profiles/` with three starter profiles) |
-| `docs/` | Printable beep cheat sheet and machine test checklist |
+| `docs/` | Printable beep cheat sheet, and the pictures |
 
 ### Firmware files
 
@@ -59,7 +59,7 @@ Their open ideas are TODO item 44; to read one: `git show aa83d4c:docs/REVIEW_RE
 | Predicted weight | `predict`; `flow_lab` | The weight in the cup worked out from the pump (2026-12-11). Its calibration: the pump test, learning (every shot logged, the numbers refitted after each cup weight) and `/predict.json` |
 | Water tank | `tank` | How much water is left, counted from what the pump moves since the last TANK REFILLED (2026-12-23). Kept in `/tank.json`. Low: a shot asks first (`shot::setWaterCheck`) |
 | Checks | `opv_check`; `install_test` | The pressure sensor against the OPV. The test for a newly built machine: pressure, valve, heater (V2.3.13) |
-| The shot | `shot`, `control`, `machine_status` | Pre-infusion, bloom, extraction, weight stop. Commands from the buttons. One snapshot of the whole machine |
+| The shot | `shot`, `control` | Pre-infusion, bloom, extraction, weight stop. Commands from the buttons. |
 | Network | `network`, `web_server`, `web_api`, `web_files` | Wi-Fi and updates, the standard interface (also used by the touchscreen), files |
 
 **Naming standard:** files `lower_snake_case`; types `PascalCase`; functions and variables `camelCase`; constants `kPascalCase`; units in names (`Ms`, `C`, `Bar`, `G`); one namespace per module (`pressure::bar()`); JSON names `camelCase`.

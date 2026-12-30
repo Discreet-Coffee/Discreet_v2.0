@@ -116,18 +116,17 @@ enum class LiveId : uint8_t {
 
 struct LiveSpec {
   const char* key;
-  const char* legacyKey;
   int         defaultValue;
   int         minValue;     // limits for the + and - buttons
   int         maxValue;
 };
 
-//                           key                       legacyKey          default min  max
+//                           key                       default min  max
 constexpr LiveSpec kLiveSpecs[] = {
-    /* kPreinfusionS           */ {"preinfusionS",           "preinftime",       8,   0,  20},
-    /* kBloomS                 */ {"bloomS",                 "bloomtime",        0,   0,  20},
-    /* kExtractionPressureBar  */ {"extractionPressureBar",  "pressuresetpoint", 9,   3,  12},   // 12, was 13: no more than the sensor can read (Skorch, 2026-12-23)
-    /* kPreinfusionPressureBar */ {"preinfusionPressureBar", "prepressure",      3,   1,   9},
+    /* kPreinfusionS           */ {"preinfusionS",           8,   0,  20},
+    /* kBloomS                 */ {"bloomS",                 0,   0,  20},
+    /* kExtractionPressureBar  */ {"extractionPressureBar",  9,   3,  12},   // 12, was 13: no more than the sensor can read (Skorch, 2026-12-23)
+    /* kPreinfusionPressureBar */ {"preinfusionPressureBar", 3,   1,   9},
 };
 
 constexpr uint8_t kLiveSpecCount = static_cast<uint8_t>(LiveId::kCount);

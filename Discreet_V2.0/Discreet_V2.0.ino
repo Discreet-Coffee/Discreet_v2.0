@@ -11,7 +11,7 @@
 //    temperature pressure pump valve             the machine
 //    steam_watch                                 steaming: is the steam valve open, and is it over
 //    load_cell ble_scale scale                   weighing
-//    shot profile control machine_status         the shot, pressure profiles and the commands
+//    shot profile control         the shot, pressure profiles and the commands
 //    predict                                     predicted weight with no scale (flow_lab: its calibration)
 //    opv_check install_test                      the OPV check, and the test for a new machine
 //    memory_watch                                warns (H7) if memory runs low
@@ -48,28 +48,6 @@
 #include "web_api.h"
 #include "web_files.h"
 #include "web_server.h"
-
-namespace {
-
-uint32_t s_loopPasses = 0;
-uint32_t s_lastLoopReportMs = 0;
-
-// True once periodMs has passed. A function, so that a period of 0 in config.h
-// (report off) does not make the compiler warn "comparison is always true".
-bool periodPassed(uint32_t elapsedMs, uint32_t periodMs) { return elapsedMs >= periodMs; }
-
-// Prints how many times the main loop ran per second, if switched on in config.h.
-void reportLoopRate(uint32_t nowMs) {
-  if (config::kLoopRateReportMs == 0) return;
-  s_loopPasses++;
-  if (periodPassed(nowMs - s_lastLoopReportMs, config::kLoopRateReportMs)) {
-    Serial.printf("Loop: %lu passes/s\n", static_cast<unsigned long>(s_loopPasses * 1000UL / (nowMs - s_lastLoopReportMs)));
-    s_loopPasses = 0;
-    s_lastLoopReportMs = nowMs;
-  }
-}
-
-}  // namespace
 
 // Why the chip last restarted, in plain words (2026-12-21: an unexplained restart after a shot).
 const char* restartReason() {
@@ -174,6 +152,4 @@ void loop() {
   tank::update(now);                        // the water used: after everything that can run the pump (tank.h)
   memory_watch::update(now);
   buzzer::update();
-
-  reportLoopRate(now);
 }
