@@ -14,6 +14,20 @@ need each other are named in both.
 
 ---
 
+## V2.4.11 (2026-12-30): one choice for what weighs the shots
+
+For touchscreen V1.5.6: an older one can't change it, and shows WEIGHT OFF. **Copy the new web page files to the card:** `index.html`, `app.js`, `app.css`, `alerts.js`.
+
+- **WEIGH WITH: LOAD CELL, BLUETOOTH SCALE, PREDICTED or OFF** (Skorch). CHANGE on the weight tile of the Brew page, on the touchscreen and the web page. It replaces the weighing switch and the predicted weight switch. New setting `weighWith` (0 off, 1 Bluetooth, 2 load cell, 3 predicted, 4 not chosen yet); /api/status has `weighWith`; the commands are weighOff, weighLoadCell, weighBluetooth and weighPredict. `weightOn` and `predictOn` are gone.
+- **A new machine weighs with nothing until a load cell answers:** that one then chooses itself, once. After that only the user changes it.
+- **Bluetooth only starts when it is chosen.** It used to search all the time, also with a load cell, and took memory for every device it heard. Choosing something else ends the search at the next restart.
+- **No backup in the middle of a shot any more:** a scale that fails means no weight stop, so the user ends the shot. It handed over to predicted weight if that was on.
+- **After the update:** weighing that was off stays off, and predicted weight that was on is chosen. Anyone with a Bluetooth scale has to choose it once.
+- **Tested on the PC:** 34 of 34 suites; the touchscreen's 77 pages.
+- **Not tested:** a real Bluetooth scale.
+
+---
+
 ## V2.4.10 (2026-12-30): the pump stays on after a crash, and a clean-up
 
 - **A crash in the middle of a coffee no longer stops the pump** (Skorch). After a crash, a freeze or a dip in the power it comes back on at full power and stays on until the brew switch goes off. New error E11: "The machine crashed. The pump is still on and won't stop by itself. You are in control: turn the brew switch off when your cup is ready." There is no weight stop and no 90 s limit then. After an update, the restart button or switching on, the pump is off and waits (H9), as before.

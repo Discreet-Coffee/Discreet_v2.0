@@ -273,7 +273,7 @@ void endShot() {
   // The cup question (shot.h): a logged shot (learning, LOG SHOTS on) with no scale to weigh it
   // : the answer is its cup weight. A scale's shots are weighed by the scale.
   const ScaleSource src = scale::source();
-  const bool noScale = src == ScaleSource::kPredict || (src == ScaleSource::kNone && !scale::anyScaleAnswering());
+  const bool noScale = src == ScaleSource::kPredict || (src == ScaleSource::kNone && !scale::available());
   if (!s_testShot && !s_flushShot && !s_aborted && s_state != ShotState::kHold && s_state != ShotState::kIdle &&
       s_elapsedMs >= config::kPredictAskMinPumpMs && noScale && settings::active().logShots) {
     s_tuneAsk = true;

@@ -10,6 +10,7 @@ enum class ScaleSource : uint8_t {
   kBluetooth = 1,
   kLoadCell  = 2,
   kPredict   = 3,   // no scale, the weight is predicted from the pump (predict.h)
+  kNotChosen = 4,   // the weighWith setting only: weighs with nothing, until a load cell is found (scale.cpp)
 };
 
 // What the checks have decided about the chosen scale during the current shot.
@@ -125,10 +126,9 @@ struct Settings {
   float weightOffsetG  = 0;
   bool  pidOnly        = false;
   float loadCellFactor = 0;
-  bool  weightOn       = true;    // false = no weighing at all (no zeroing, no weight stop)
+  ScaleSource weighWith = ScaleSource::kNotChosen;   // what weighs the shots, chosen by the user
   float predictTrimG   = 0;       // grams added to the predicted weight, learnt from the user's answers
   bool  predictTune    = false;   // unused, kept so old files still read
-  bool  predictOn      = false;   // predicted weight may stop a shot (no scale). Off until the user switches it on
   bool  logShots       = false;   // log every shot (flow_lab) to calibrate predicted weight. Kept through restarts
   bool  predictLearned = false;   // the first 5 learning shots are done; until then, predicted weight on keeps logging on
   bool  valveRelay     = false;   // the 3-way valve relay is fitted. Off: the relay is never driven, and predicted weight stays off

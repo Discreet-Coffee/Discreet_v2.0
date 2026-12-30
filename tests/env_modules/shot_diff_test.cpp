@@ -62,7 +62,7 @@ static int failures = 0;
 
 int main() {
   srand(777);
-  settings::load(); pump::begin(); valve::begin(); pressure::begin(); shot::begin(); fakeLoadCellValid(false);
+  settings::load(); pump::begin(); valve::begin(); pressure::begin(); shot::begin(); fakeLoadCellValid(false); settings::setWeighWith(ScaleSource::kNone);
   long passes = 0, mismatches = 0, shots = 0, weightStops = 0, reachedShots = 0, valvePasses = 0, boostPasses = 0, bloomPasses = 0; bool printed = false, reachedThisShot = false;
   for (int scenario = 0; scenario < 600; scenario++) {
     Old o; Settings& a = settings::fakeActive(); LiveSettings& l = settings::fakeLive();

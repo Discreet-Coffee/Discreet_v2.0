@@ -75,31 +75,31 @@ int main() {
     CHECK(server.request(HTTP_POST, "/api/wifi", {}, "{\"ssid\":\"OpenNet\",\"password\":\"\"}").code == 200, "/api/wifi: no password (an open network) is allowed");
     a = server.request(HTTP_POST, "/api/calibrate", {}, "{\"knownWeightG\":100}"); fakeLoadCellValid(true); CHECK(a.code == 202 || a.code == 409, "calibrate answers 202 started or 409 with a reason");
     a = server.request(HTTP_POST, "/api/calibrate", {}, "{\"knownWeightG\":\"heavy\"}"); CHECK(a.code == 400, "calibrate needs a number");
-    a = server.request(HTTP_GET, "/api/limits"); JsonDocument lim; CHECK(a.code == 200 && !deserializeJson(lim, a.body) && lim["settings"].size() == 19 && lim["live"].size() == 4, "limits: 19 saved (valveRelayHigh V2.4.8, valveRelay and tankLitres V2.4.0, weightOn, predictTrimG and predictTune 2026-12-11, predictOn 2026-12-20, logShots and predictLearned 2026-12-21) and 4 live settings");
+    a = server.request(HTTP_GET, "/api/limits"); JsonDocument lim; CHECK(a.code == 200 && !deserializeJson(lim, a.body) && lim["settings"].size() == 18 && lim["live"].size() == 4, "limits: 18 saved and 4 live settings");
     CHECK(lim["settings"][0]["key"] == "pidKp" && lim["settings"][0]["default"] == 75 && lim["settings"][0]["min"] == 0 && lim["settings"][0]["max"] == 500, "Kp default, min and max come from the table");
     CHECK(lim["settings"][9]["key"] == "loadCellFactor" && lim["settings"][9]["allowZero"] == false && lim["wifi"]["ssidMaxLength"] == 32 && lim["wifi"]["passwordMaxLength"] == 63, "load cell factor may not be zero; Wi-Fi length limits");
     a = server.request(HTTP_GET, "/api/calibration"); JsonDocument c; CHECK(a.code == 200 && !deserializeJson(c, a.body) && !c["state"].isNull() && !c["message"].isNull() && !c["factor"].isNull(), "calibration status");
 
     printf("Scale shown between shots follows the scales:\n");
     { JsonDocument st;
-      fakeBle(true, 12.5f); fakeLoadCellValid(true);
-      deserializeJson(st, web_api::statusJson()); CHECK(st["scaleSource"] == "bluetooth", "Bluetooth scale connected: bluetooth (it wins over the load cell, as in a shot)");
-      fakeBle(false, 0); st.clear();
-      deserializeJson(st, web_api::statusJson()); CHECK(st["scaleSource"] == "loadCell", "Bluetooth scale disconnected: load cell, without pulling a shot");
-      fakeLoadCellValid(false); scale::forgetLoadCell(); st.clear();
-      deserializeJson(st, web_api::statusJson()); CHECK(st["scaleSource"] == "none", "neither: none");
+      fakeBle(true, 12.5f); fakeLoadCellValid(true); settings::setWeighWith(ScaleSource::kBluetooth);
+      deserializeJson(st, web_api::statusJson()); CHECK(st["scaleSource"] == "bluetooth", "the Bluetooth scale chosen");
+      fakeBle(false, 0); settings::setWeighWith(ScaleSource::kLoadCell); st.clear();
+      deserializeJson(st, web_api::statusJson()); CHECK(st["scaleSource"] == "loadCell", "the load cell chosen: seen without pulling a shot");
+      fakeLoadCellValid(false); settings::setWeighWith(ScaleSource::kNone); st.clear();
+      deserializeJson(st, web_api::statusJson()); CHECK(st["scaleSource"] == "none", "off: none");
       CHECK(st["scaleOn"] == false && st["scaleWaiting"] == false && st["flushMode"] == false && st["scaleCheck"].is<const char*>(), "status has scaleWaiting, flushMode and scaleCheck");
       shot::setFlushMode(true); st.clear(); deserializeJson(st, web_api::statusJson()); CHECK(st["flushMode"] == true, "flush mode shows in the status"); shot::setFlushMode(false);
       // predicted weight (2026-12-11)
-      CHECK(st["weightOn"] == true && st["settings"]["weightOn"] == true && st["predictReady"].is<bool>() && st["predictedG"].is<float>() && st["pumpedG"].is<float>(), "status has weightOn, predictReady, predictedG and pumpedG");
-      predict::overrideReadyForTests(true); st.clear(); deserializeJson(st, web_api::statusJson());
-      CHECK(st["scaleSource"] == "predict" && st["scaleOn"] == true, "no scale, predicted weight set up: source predict, and a weight to show");
-      control::run(control::Command::kWeightOff); st.clear(); deserializeJson(st, web_api::statusJson());
-      CHECK(st["weightOn"] == false && st["scaleSource"] == "none" && st["scaleOn"] == false, "weightOff command: weighing off, nothing to show");
-      control::run(control::Command::kWeightOn); st.clear(); deserializeJson(st, web_api::statusJson());
-      CHECK(st["weightOn"] == true && st["scaleSource"] == "predict", "weightOn command: back on");
-      control::Command cmd; CHECK(control::parseCommand("weightOn", &cmd) && cmd == control::Command::kWeightOn && control::parseCommand("weightOff", &cmd), "weightOn and weightOff are known commands");
-      predict::overrideReadyForTests(false);
+      CHECK(st["weighWith"] == "none" && st["predictReady"].is<bool>() && st["predictedG"].is<float>() && st["pumpedG"].is<float>(), "status has weighWith, predictReady, predictedG and pumpedG");
+      control::run(control::Command::kWeighPredict); st.clear(); deserializeJson(st, web_api::statusJson());
+      CHECK(st["weighWith"] == "predict" && st["scaleSource"] == "predict" && st["scaleOn"] == true, "predicted weight chosen: source predict, and a weight to show");
+      control::run(control::Command::kWeighOff); st.clear(); deserializeJson(st, web_api::statusJson());
+      CHECK(st["weighWith"] == "none" && st["scaleSource"] == "none" && st["scaleOn"] == false, "weighOff command: weighing off, nothing to show");
+      control::run(control::Command::kWeighPredict); st.clear(); deserializeJson(st, web_api::statusJson());
+      CHECK(st["scaleSource"] == "predict", "and back");
+      control::Command cmd; CHECK(control::parseCommand("weighLoadCell", &cmd) && cmd == control::Command::kWeighLoadCell && control::parseCommand("weighBluetooth", &cmd) && !control::parseCommand("weightOn", &cmd), "the commands, and the old ones are gone");
+      settings::setWeighWith(ScaleSource::kLoadCell);
       fakeLoadCellValid(true); }
 
     printf("Alerts (/api/alerts):\n");
@@ -177,7 +177,7 @@ int main() {
   { WebServer ts; web_api::registerRoutes(ts);
     CHECK(ts.request(HTTP_POST, "/api/predict", {}, "{\"cupG\":40}").code == 409, "nothing waiting: 409");
     CHECK(ts.request(HTTP_POST, "/api/predict", {}, "{\"skip\":true}").code == 409, "nothing to skip: 409");
-    predict::overrideReadyForTests(true); fakeLoadCellValid(false); scale::forgetLoadCell(); fakeBle(false, 0);
+    fakeLoadCellValid(false); settings::setWeighWith(ScaleSource::kPredict); fakeBle(false, 0);
     settings::fakeActive().logShots = true; settings::fakeActive().predictTrimG = 0; settings::fakeActive().targetWeightG = 36;
     // learning: a predicted shot at 9 bar is NOT stopped by the prediction; the brew switch ends it
     pinInputs()[pins::kDimmerSync] = 0; analogValues()[pins::kPressureSensor] = (int)(6.0 / 12.0 * 4095);
@@ -209,7 +209,7 @@ int main() {
     CHECK(reached && predict::weightG() >= 36.0 && predict::weightG() < 37.6, "learning off: the shot stops at its 36 g on predicted weight");
     pinInputs()[pins::kDimmerSync] = 1; for (int i = 0; i < 300; i++) { fakeNow()++; shot::update(fakeNow()); }
     CHECK(!shot::tuneAskPending(), "learning off: never asks");
-    predict::overrideReadyForTests(false); fakeLoadCellValid(true); settings::fakeActive().predictTrimG = 0; }
+    settings::setWeighWith(ScaleSource::kLoadCell); fakeLoadCellValid(true); settings::fakeActive().predictTrimG = 0; }
 
   // MN-05 (V2.4.1): any website open in a browser at home could press the machine's buttons
   printf("Requests sent by other websites:\n");
@@ -225,7 +225,7 @@ int main() {
     CHECK(post("{\"action\":\"left\",\"part\":1}").code == 400 && post("{\"action\":\"left\",\"part\":-1}").code == 400 && post("{\"action\":\"left\"}").code == 400 && post("{\"action\":\"drain\"}").code == 400 && post("{}").code == 400, "a part outside 0 to 1, none at all, or an unknown action: refused");
     CHECK(fabs(tank::leftG() - 210) < 1, "and nothing changed");
     // a shot with the tank low: it asks, and each answer does what it says
-    const bool wasOn = settings::active().weightOn; settings::fakeActive().weightOn = false; tk.request(HTTP_POST, "/api/profiles/select", {}, "{\"name\":\"\"}"); shot::setWaterCheck(tank::mustAsk);
+    const ScaleSource wasWith = settings::active().weighWith; settings::setWeighWith(ScaleSource::kNone); tk.request(HTTP_POST, "/api/profiles/select", {}, "{\"name\":\"\"}"); shot::setWaterCheck(tank::mustAsk);
     auto sw = [&](bool on, int ms) { for (int i = 0; i < ms; i++) { fakeNow() += 1; pinInputs()[pins::kDimmerSync] = on ? ((fakeNow() % 10 != 9) ? 0 : 1) : 1; shot::update(fakeNow()); } };
     sw(false, 300); fakeNow() += 60000; sw(true, 100); CHECK(water()["tank"]["ask"] == true && water()["shotState"] == "hold", "tank low, brew switch on: the status asks");
     CHECK(post("{\"action\":\"cancel\"}").code == 200, "cancel"); sw(true, 100); CHECK(water()["tank"]["ask"] == false && water()["shotState"] == "aborted", "the shot is off"); sw(false, 300);
@@ -240,7 +240,7 @@ int main() {
     CHECK(post("{\"action\":\"left\",\"part\":0.5}").code == 200, "half is left"); sw(true, 100); CHECK(water()["shotState"] == "preinfusion" && fabs(tank::leftG() - 1050) < 1, "half is plenty: the shot starts"); sw(false, 300);
     CHECK(post("{\"action\":\"refilled\"}").code == 200 && fabs(tank::leftG() - 2100) < 0.1, "refilled: full");
     settings::fakeActive().tankLitres = 0; CHECK(post("{\"action\":\"refilled\"}").code == 409 && water()["tank"]["on"] == false, "no tank size: nothing to refill"); settings::fakeActive().tankLitres = 2.1f;
-    shot::setWaterCheck(nullptr); settings::fakeActive().weightOn = wasOn;
+    shot::setWaterCheck(nullptr); settings::setWeighWith(wasWith);
     storage::end(); if (system((std::string("rm -rf ") + card).c_str()) != 0) printf("(could not delete the test card folder)\n"); fakeState().root = oldRoot; }
 
   { web_api::registerRoutes(server);                 // the handlers answer on the last server registered: this one again

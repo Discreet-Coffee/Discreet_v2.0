@@ -70,12 +70,14 @@ int main() {
     std::string f = get("/config.json");
     CHECK(contains(f, "\"pidKp\":99") && contains(f, "\"brewTempC\":90") && contains(f, "\"loadCellFactor\":-642.98") && contains(f, "\"pidOnly\":false"), "file holds every setting under standard names");
     CHECK(!contains(f, "\"Kp\""), "file has no prototype key names");
-    CHECK(contains(f, "\"weightOn\":true") && saved().weightOn, "weighing is on by default and saved as true/false (2026-12-11)"); }
+    CHECK(contains(f, "\"weighWith\":4") && saved().weighWith == ScaleSource::kNotChosen && !contains(f, "weightOn") && !contains(f, "predictOn"), "what weighs the shots: not chosen yet; the two old switches are gone"); }
   { wipe(); load();
-    CHECK(setWeightOn(false) && !saved().weightOn && !active().weightOn && contains(get("/config.json"), "\"weightOn\":false"), "the weight tile switch saves weighing off at once");
-    load(); CHECK(!active().weightOn, "and it is still off after a restart");
-    const char* j = "{\"weightOn\":true}"; CHECK(saveFromJson(j, strlen(j)) == SaveResult::kSaved && active().weightOn, "a settings save can turn it on");
-    j = "{\"weightOn\":7}"; CHECK(saveFromJson(j, strlen(j)) == SaveResult::kSavedWithDefaults && active().weightOn, "out of range: back to the default (on)"); }
+    CHECK(setWeighWith(ScaleSource::kNone) && saved().weighWith == ScaleSource::kNone && active().weighWith == ScaleSource::kNone && contains(get("/config.json"), "\"weighWith\":0"), "a choice is saved at once");
+    load(); CHECK(active().weighWith == ScaleSource::kNone, "and it is still there after a restart");
+    const char* j = "{\"weighWith\":2}"; CHECK(saveFromJson(j, strlen(j)) == SaveResult::kSaved && active().weighWith == ScaleSource::kLoadCell, "a settings save can change it");
+    j = "{\"weighWith\":7}"; CHECK(saveFromJson(j, strlen(j)) == SaveResult::kSavedWithDefaults && active().weighWith == ScaleSource::kNotChosen, "out of range: not chosen");
+    wipe(); put("/config.json", "{\"pidKp\":75,\"weightOn\":false}"); load(); CHECK(active().weighWith == ScaleSource::kNone, "an older file with weighing off: off");
+    wipe(); put("/config.json", "{\"pidKp\":75,\"weightOn\":true,\"predictOn\":false}"); load(); CHECK(active().weighWith == ScaleSource::kNotChosen, "with it on: not chosen, so a load cell chooses itself"); }
   { wipe(); load(); const char* j = "{\"Kp\":1000,\"Ki\":2,\"offset\":3}";
     SaveResult r = saveFromJson(j, strlen(j));
     CHECK(r == SaveResult::kSavedWithDefaults, "out of range value reported");
@@ -124,9 +126,9 @@ int main() {
 
   printf("Predicted weight's first learning keeps LOG SHOTS on (Skorch, 2026-12-21):\n");
   { wipe(); put("/config.json", "{\"pidKp\":50,\"valveRelay\":true}"); load();   // it needs the valve relay (V2.4.0)
-    const char on[] = "{\"predictOn\":true}";
+    const char on[] = "{\"weighWith\":3}";
     saveFromJson(on, strlen(on));
-    CHECK(active().predictOn && active().logShots && saved().logShots, "predicted weight on for the first time: learning comes on with it");
+    CHECK(active().weighWith == ScaleSource::kPredict && active().logShots && saved().logShots, "predicted weight on for the first time: learning comes on with it");
     const char off[] = "{\"logShots\":false}";
     saveFromJson(off, strlen(off));
     CHECK(active().logShots && saved().logShots, "and cannot be switched off before the first 5 shots");
@@ -159,14 +161,14 @@ int main() {
   { wipe(); load(); CHECK(std::string(active().profile) == "Maintenance" && !active().valveRelay && near(active().brewTempC, 90), "no settings: Maintenance, relay not fitted, Classic still 90 C");
     wipe(); put("/config.json", kLegacyFile); load(); CHECK(active().profile[0] == 0, "an old file with no profile in it: Classic, as before");
     put("/config.json", "{\"pidKp\":75,\"profile\":\"Turbo Shot\"}"); load(); CHECK(std::string(active().profile) == "Turbo Shot", "a file with one keeps it");
-    wipe(); put("/config.json", "{\"predictOn\":true,\"predictLearned\":true}"); load(); CHECK(active().valveRelay && active().predictOn, "from before V2.4.0 with predicted weight on: the relay must be fitted");
-    wipe(); put("/config.json", "{\"predictOn\":true,\"valveRelay\":false}"); load(); CHECK(!active().valveRelay && !active().predictOn, "no relay: predicted weight stays off");
-    CHECK(setValveRelay(true) && active().valveRelay && !active().predictOn && contains(get("/config.json"), "\"valveRelay\":true"), "switched on: saved at once");
+    wipe(); put("/config.json", "{\"predictOn\":true,\"predictLearned\":true}"); load(); CHECK(active().valveRelay && active().weighWith == ScaleSource::kPredict, "from before V2.4.0 with predicted weight on: the relay must be fitted");
+    wipe(); put("/config.json", "{\"predictOn\":true,\"valveRelay\":false}"); load(); CHECK(!active().valveRelay && active().weighWith != ScaleSource::kPredict, "no relay: predicted weight stays off");
+    CHECK(setValveRelay(true) && active().valveRelay && active().weighWith != ScaleSource::kPredict && contains(get("/config.json"), "\"valveRelay\":true"), "switched on: saved at once");
     CHECK(!active().valveRelayHigh && contains(get("/config.json"), "\"valveRelayHigh\":false"), "its jumper: on L unless told otherwise (V2.4.8), so a machine that is updated carries on as it was");
     CHECK(setValveRelayHigh(true) && active().valveRelayHigh && contains(get("/config.json"), "\"valveRelayHigh\":true"), "on H: saved at once"); load(); CHECK(active().valveRelayHigh && active().valveRelay, "and still there after a restart");
     CHECK(setValveRelayHigh(false) && !active().valveRelayHigh, "and back to L");
-    const char* j = "{\"predictOn\":true}"; saveFromJson(j, strlen(j)); CHECK(active().predictOn, "now predicted weight can go on");
-    CHECK(setValveRelay(false) && !active().predictOn && !saved().predictOn, "relay off takes predicted weight with it"); saveFromJson(j, strlen(j)); CHECK(!active().predictOn, "and it cannot be switched on without it");
+    const char* j = "{\"weighWith\":3}"; saveFromJson(j, strlen(j)); CHECK(active().weighWith == ScaleSource::kPredict, "now predicted weight can go on");
+    CHECK(setValveRelay(false) && active().weighWith != ScaleSource::kPredict && saved().weighWith != ScaleSource::kPredict, "relay off takes predicted weight with it"); saveFromJson(j, strlen(j)); CHECK(active().weighWith != ScaleSource::kPredict, "and it cannot be switched on without it");
     std::string longest = "{\"wifiSsid\":\"" + std::string(32, '\"').replace(0, 32, std::string(32, 'W')) + "\",\"wifiPassword\":\"" + std::string(63, 'P') + "\",\"profile\":\"" + std::string(40, 'N') + "\",\"loadCellFactor\":-12345.678,\"pidKi\":123.4567}";
     CHECK(saveFromJson(longest.c_str(), longest.size()) == SaveResult::kSaved, "the longest settings still fit the file"); }
 

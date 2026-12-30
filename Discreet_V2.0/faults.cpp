@@ -175,7 +175,7 @@ const char* advice(FaultCode code) {
     case FaultCode::kHeaterNotHeating:  return "Heater full on for 5 minutes with under 5 C rise: the heater is locked off. Check the heater relay (SSR), its wiring and the boiler thermostat, then switch off and on.";
     case FaultCode::kMaxShotTime:       return "90 s reached: the shot was stopped and the pressure released. Turn the brew switch off.";
     case FaultCode::kUpdateFailed:      return "A Wi-Fi update did not finish. The old firmware keeps running. Try the update again.";
-    case FaultCode::kScaleProblem:      return "The scale would not settle at zero, or stopped answering, so the pump is waiting. Turn off the brew switch and check the scale, or continue the shot (with predicted weight if it is switched on, otherwise no weight stop).";
+    case FaultCode::kScaleProblem:      return "The scale would not settle at zero, or stopped answering, so the pump is waiting. Turn off the brew switch and check the scale, or continue the shot without a weight stop.";
     case FaultCode::kCrashedMidCoffee:  return "The pump is still on and won't stop by itself. You are in control: turn the brew switch off when your cup is ready.";
   }
   return "";
@@ -184,10 +184,10 @@ const char* advice(FaultCode code) {
 const char* advice(HeadsUpCode code) {
   switch (code) {
     case HeadsUpCode::kNone:                  return "";
-    case HeadsUpCode::kBluetoothScaleLost:    return "A shot running now carries on with predicted weight if it is switched on, otherwise no weight stop until it reconnects. Check the scale is on and charged.";
+    case HeadsUpCode::kBluetoothScaleLost:    return "A shot running now has no weight stop: turn the brew switch off yourself. It reconnects by itself.";
     case HeadsUpCode::kScaleFailedZeroCheck:  return "Weight not steady at zero at the start of the shot. No weight stop for this shot.";
-    case HeadsUpCode::kScaleNotBelievable:    return "Unexpected weight on the scale. The shot carries on, with predicted weight if it is switched on, otherwise no weight stop.";
-    case HeadsUpCode::kLoadCellNotResponding: return "No readings from the load cell board. The shot carries on, with predicted weight if it is switched on, otherwise no weight stop. Check its wiring.";
+    case HeadsUpCode::kScaleNotBelievable:    return "Unexpected weight on the scale. The shot carries on, but there is no weight stop: turn the brew switch off yourself.";
+    case HeadsUpCode::kLoadCellNotResponding: return "No readings from the load cell board. The shot carries on, but there is no weight stop: turn the brew switch off yourself.";
     case HeadsUpCode::kSettingsBackupUsed:    return "config.json could not be read, so the last good copy was used. Check your settings and save them once.";
     case HeadsUpCode::kSettingsReset:         return "No readable settings file on the card. Copy your config.json back, or enter your settings again.";
     case HeadsUpCode::kMemoryLow:             return "The machine carries on. Please screenshot the bottom of the Settings page and send it to the developer.";

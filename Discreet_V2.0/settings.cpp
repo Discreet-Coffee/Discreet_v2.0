@@ -31,10 +31,9 @@ float getValue(const Settings& s, Id id) {
     case Id::kWeightOffsetG:  return s.weightOffsetG;
     case Id::kPidOnly:        return s.pidOnly ? 1.0f : 0.0f;
     case Id::kLoadCellFactor: return s.loadCellFactor;
-    case Id::kWeightOn:       return s.weightOn ? 1.0f : 0.0f;
+    case Id::kWeighWith:      return static_cast<float>(s.weighWith);
     case Id::kPredictTrimG:   return s.predictTrimG;
     case Id::kPredictTune:    return s.predictTune ? 1.0f : 0.0f;
-    case Id::kPredictOn:      return s.predictOn ? 1.0f : 0.0f;
     case Id::kLogShots:       return s.logShots ? 1.0f : 0.0f;
     case Id::kPredictLearned: return s.predictLearned ? 1.0f : 0.0f;
     case Id::kValveRelay:     return s.valveRelay ? 1.0f : 0.0f;
@@ -57,10 +56,9 @@ void setValue(Settings& s, Id id, float v) {
     case Id::kWeightOffsetG:  s.weightOffsetG = v; break;
     case Id::kPidOnly:        s.pidOnly = (v != 0.0f); break;
     case Id::kLoadCellFactor: s.loadCellFactor = v; break;
-    case Id::kWeightOn:       s.weightOn = (v != 0.0f); break;
+    case Id::kWeighWith:      s.weighWith = static_cast<ScaleSource>(static_cast<int>(v)); break;
     case Id::kPredictTrimG:   s.predictTrimG = v; break;
     case Id::kPredictTune:    s.predictTune = (v != 0.0f); break;
-    case Id::kPredictOn:      s.predictOn = (v != 0.0f); break;
     case Id::kLogShots:       s.logShots = (v != 0.0f); break;
     case Id::kPredictLearned: s.predictLearned = (v != 0.0f); break;
     case Id::kValveRelay:     s.valveRelay = (v != 0.0f); break;
@@ -73,7 +71,7 @@ void setValue(Settings& s, Id id, float v) {
 Id idAt(uint8_t i) { return static_cast<Id>(i); }
 
 // The on/off settings, kept as true/false in the file.
-bool isSwitch(Id id) { return id == Id::kPidOnly || id == Id::kWeightOn || id == Id::kPredictTune || id == Id::kPredictOn || id == Id::kLogShots || id == Id::kPredictLearned || id == Id::kValveRelay || id == Id::kValveRelayHigh; }
+bool isSwitch(Id id) { return id == Id::kPidOnly || id == Id::kPredictTune || id == Id::kLogShots || id == Id::kPredictLearned || id == Id::kValveRelay || id == Id::kValveRelayHigh; }
 
 bool numberAcceptable(const Spec& spec, float v) {
   return !isnan(v) && !isinf(v) && v >= spec.minValue && v <= spec.maxValue &&
@@ -202,8 +200,8 @@ bool writeSavedToCard() {
 // ---- Start-up ----
 // Predicted weight needs the valve relay, and keeps LOG SHOTS on until its first learning is done.
 static void keepConsistent(Settings& s) {
-  if (!s.valveRelay) s.predictOn = false;
-  if (s.predictOn && !s.predictLearned) s.logShots = true;
+  if (s.weighWith == ScaleSource::kPredict && !s.valveRelay) s.weighWith = ScaleSource::kNone;
+  if (s.weighWith == ScaleSource::kPredict && !s.predictLearned) s.logShots = true;
 }
 
 LoadSource load() {
@@ -223,8 +221,13 @@ LoadSource load() {
       deserializeJson(doc, static_cast<const char*>(buffer));
       applyDocument(doc, s_saved, nullptr);
       if (doc[kProfileKey].isNull()) s_saved.profile[0] = 0;       // a file from before profiles: Classic, as it always was
-      // A file from before V2.4.0 has no valveRelay. Predicted weight on means the relay is fitted (it needs it).
-      if (doc[spec(Id::kValveRelay).key].isNull() && s_saved.predictOn) s_saved.valveRelay = true;
+      // An older file has two switches instead of weighWith
+      if (doc[spec(Id::kWeighWith).key].isNull()) {
+        if (!(doc["weightOn"] | true)) s_saved.weighWith = ScaleSource::kNone;
+        else if (doc["predictOn"] | false) s_saved.weighWith = ScaleSource::kPredict;
+      }
+      // An even older one has no valveRelay: predicted weight on means it is fitted
+      if (doc[spec(Id::kValveRelay).key].isNull() && s_saved.weighWith == ScaleSource::kPredict) s_saved.valveRelay = true;
       keepConsistent(s_saved);
 
       if (used == 0) {
@@ -297,7 +300,7 @@ bool setLogShots(bool on)            { return setOne(&Settings::logShots, on); }
 bool setPredictLearned(bool done)    { return setOne(&Settings::predictLearned, done); }
 bool setValveRelay(bool fitted)      { return setOne(&Settings::valveRelay, fitted); }
 bool setValveRelayHigh(bool high)    { return setOne(&Settings::valveRelayHigh, high); }
-bool setWeightOn(bool on)            { return setOne(&Settings::weightOn, on); }
+bool setWeighWith(ScaleSource what)  { return setOne(&Settings::weighWith, what); }
 
 size_t toJson(char* out, size_t outSize, bool legacyKeys) {
   if (out == nullptr || outSize == 0) return 0;

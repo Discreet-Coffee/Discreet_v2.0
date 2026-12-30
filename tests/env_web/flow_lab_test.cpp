@@ -126,14 +126,14 @@ int main() {
   { run(500, true); CHECK(!shot::testRunning() && (shot::state() == ShotState::kHold || shot::state() == ShotState::kPreinfusion), "a normal shot"); run(300, false); }
 
   printf("No scale: the sweep does not pump:\n");
-  { fakeLoadCellValid(false); scale::forgetLoadCell();
+  { fakeLoadCellValid(false); settings::setWeighWith(ScaleSource::kNone);
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"arm\",\"powers\":[180],\"seconds\":3}");
     bool pumped = false; for (long i = 0; i < 10000; i++) { tick(true); if (DimHistory::last() > 0) pumped = true; }
     CHECK(!pumped, "no scale answering: the pump never runs");
     run(300, false);
     CHECK(status(server)["flow"]["armed"] == false, "and the sweep is no longer armed, so the next brew-switch-on is a normal shot (MS-07)");
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"stop\"}");
-    fakeLoadCellValid(true); fakeLoadCellSample(0); }
+    fakeLoadCellValid(true); settings::setWeighWith(ScaleSource::kLoadCell); fakeLoadCellSample(0); }
 
   printf("Test shots: logged to the card:\n");
   { server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":true}");
@@ -181,7 +181,7 @@ int main() {
   printf("Learning: each shot with a cup weight refits the numbers at once (Skorch, 2026-12-21):\n");
   { server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"clear\"}");
     settings::fakeActive().targetWeightG = 100;                  // no weight stop: shots of different lengths
-    fakeLoadCellValid(false); scale::forgetLoadCell();          // no scale: the cups come from the answers only
+    fakeLoadCellValid(false); settings::setWeighWith(ScaleSource::kNone);          // no scale: the cups come from the answers only
     settings::fakeActive().predictLearned = false;
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":true}");
     g_bar = 8.0;                                                 // (at a steady 9.0 the pump keeps its first guess, which moves next to nothing)
@@ -205,19 +205,19 @@ int main() {
     cup(4);
     CHECK(settings::active().predictLearned && status(server)["learn"]["done"] == true, "5 shots with a cup weight: the first learning is done");
     CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"saveShots\"}").code == 400, "no SAVE SHOT FIT any more");
-    shot::clearTuneAsk(); fakeLoadCellValid(true); fakeLoadCellSample(0);
+    shot::clearTuneAsk(); fakeLoadCellValid(true); settings::setWeighWith(ScaleSource::kLoadCell); fakeLoadCellSample(0);
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"clear\"}");
     settings::fakeActive().targetWeightG = 36; }
 
   printf("The first learning stays on until 5 shots (Skorch, 2026-12-21):\n");
-  { settings::fakeActive().predictOn = true; settings::fakeActive().predictLearned = false; settings::fakeActive().logShots = true;
+  { settings::setWeighWith(ScaleSource::kPredict); settings::fakeActive().predictLearned = false; settings::fakeActive().logShots = true;
     CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}").code == 409 && settings::active().logShots, "predicted weight on, not 5 shots yet: learning cannot be switched off");
     settings::fakeActive().predictLearned = true;
     CHECK(server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}").code == 200 && !settings::active().logShots, "after the first 5: off whenever");
-    settings::fakeActive().predictOn = false; settings::fakeActive().predictLearned = false; }
+    settings::setWeighWith(ScaleSource::kNone); settings::fakeActive().predictLearned = false; }
 
   printf("A logged shot weighed by the load cell: a report, no question (Skorch, 2026-12-21):\n");
-  { server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":true}");
+  { settings::setWeighWith(ScaleSource::kLoadCell); server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":true}");
     g_bar = 8.0; g_cupG = 36.4f; run(24000, true); run(3500, false);
     const float logged = status(server)["log"]["shots"][0]["scaleG"];
     CHECK(flow_lab::reportPending() && logged > 20.0f && fabs(flow_lab::reportCupG() - logged) < 0.05f && strcmp(flow_lab::reportBy(), "load cell") == 0 && flow_lab::reportPredictedG() > 0,
@@ -257,7 +257,7 @@ int main() {
     CHECK((int)status(server)["log"]["shots"][1]["file"] == firstFile + 1, "the next shot's file follows on");
     printf("No scale: the cup question is asked after each logged shot:\n");
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}");
-    fakeLoadCellValid(false); scale::forgetLoadCell();
+    fakeLoadCellValid(false); settings::setWeighWith(ScaleSource::kNone);
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":true}");
     run(20000, true); run(3500, false);
     CHECK(shot::tuneAskPending(), "after the shot, the cup weight is asked (predicted weight off)");
@@ -267,7 +267,7 @@ int main() {
     run(1500, true); shot::setFlushMode(true); run(20000, true); run(3500, false); shot::setFlushMode(false);
     CHECK(status(server)["log"]["shots"].size() == 3 && !shot::tuneAskPending(), "a shot that became a flush is not logged, and no cup weight is asked");
     server.request(HTTP_POST, "/api/flowtest", {}, "{\"action\":\"log\",\"on\":false}");
-    fakeLoadCellValid(true); fakeLoadCellSample(0); g_bar = 0.8; }
+    fakeLoadCellValid(true); settings::setWeighWith(ScaleSource::kLoadCell); fakeLoadCellSample(0); g_bar = 0.8; }
 
   printf("START, and the brew switch not turned on (Skorch, 2026-12-23):\n");
   { auto post = [&](const char* body) { return server.request(HTTP_POST, "/api/flowtest", {}, body).code; }; g_bar = 0.8; g_cupG = 0;
@@ -288,8 +288,8 @@ int main() {
     auto learnt = [&]() { auto d = status(server); return (int)d["learn"]["shots"]; };
     auto same = [](const predict::Calibration& a, const predict::Calibration& b) { return a.retainG == b.retainG && a.powerPerBar == b.powerPerBar && a.stallBar == b.stallBar; };
     post("{\"action\":\"builtIn\"}"); post("{\"action\":\"clear\"}");
-    settings::fakeActive().targetWeightG = 100; settings::fakeActive().predictOn = false; settings::fakeActive().predictLearned = false;
-    fakeLoadCellValid(true); fakeLoadCellSample(0); post("{\"action\":\"log\",\"on\":true}");
+    settings::fakeActive().targetWeightG = 100; settings::setWeighWith(ScaleSource::kNone); settings::fakeActive().predictLearned = false;
+    fakeLoadCellValid(true); settings::setWeighWith(ScaleSource::kLoadCell); fakeLoadCellSample(0); post("{\"action\":\"log\",\"on\":true}");
     g_bar = 9.0; g_cupG = 0; run(24000, true); run(3500, false); flow_lab::clearReport();
     CHECK(count() == 1 && used(0) && learnt() == 1, "a normal shot on the load cell teaches");
     const predict::Calibration after1 = predict::calibration();
@@ -305,7 +305,7 @@ int main() {
     CHECK(count() == 3 && used(0) && !used(1) && !used(2) && learnt() == 1, "and that is still known after a restart");
     CHECK(cup(0, 0) == 200 && !used(0) && learnt() == 0, "typing 0 leaves a shot out");
 
-    fakeLoadCellValid(false); scale::forgetLoadCell(); post("{\"action\":\"clear\"}");      // no scale from here
+    fakeLoadCellValid(false); settings::setWeighWith(ScaleSource::kNone); post("{\"action\":\"clear\"}");      // no scale from here
     g_cupG = 0; run(95000, true); run(4000, false);
     CHECK(!shot::tuneAskPending(), "and what was in the cup is not asked after an error");
     post("{\"action\":\"clear\"}");
@@ -324,16 +324,16 @@ int main() {
     CHECK(count() == 25 && learnt() == 20, "25 in the list, the newest 20 in the numbers");
 
     printf("Starting again, and a new pump test, start the learning again (2026-12-23):\n");
-    settings::fakeActive().predictOn = true; settings::fakeActive().predictLearned = true; settings::fakeActive().logShots = false;
+    settings::setWeighWith(ScaleSource::kPredict); settings::fakeActive().predictLearned = true; settings::fakeActive().logShots = false;
     CHECK(post("{\"action\":\"builtIn\"}") == 200 && predict::usingBuiltIn() && count() == 0, "BUILT-IN forgets the shots too, so the next one can't bring the old numbers back");
     CHECK(!settings::active().predictLearned && settings::active().logShots, "and the first learning starts over");
     run(20000, true); run(3500, false); teach(0, 7.0f);
     CHECK(fabs(predict::calibration().retainG - 7.0f) < 0.3f && learnt() == 1, "the next shot teaches from scratch");
-    shot::clearTuneAsk(); fakeLoadCellValid(true); fakeLoadCellSample(0); settings::fakeActive().predictLearned = true;
+    shot::clearTuneAsk(); fakeLoadCellValid(true); settings::setWeighWith(ScaleSource::kLoadCell); fakeLoadCellSample(0); settings::fakeActive().predictLearned = true;
     g_bar = 0.8; g_cupG = 0; post("{\"action\":\"arm\",\"powers\":[150,180,200,255],\"seconds\":3}"); run(60000, true); run(300, false);
     CHECK(post("{\"action\":\"saveFlow\"}") == 200 && predict::calibration().rowCount == 4 && count() == 0 && !settings::active().predictLearned && settings::active().logShots,
           "SAVE PUMP TEST: the shots counted with the old pump numbers are forgotten, and it learns again");
-    settings::fakeActive().predictOn = false; settings::fakeActive().predictLearned = false; settings::fakeActive().targetWeightG = 36;
+    settings::setWeighWith(ScaleSource::kNone); settings::fakeActive().predictLearned = false; settings::fakeActive().targetWeightG = 36;
     post("{\"action\":\"clear\"}"); post("{\"action\":\"log\",\"on\":false}"); flow_lab::clearReport(); g_bar = 0.8; }
 
   printf("BUILT-IN: back to Skorch's numbers:\n");

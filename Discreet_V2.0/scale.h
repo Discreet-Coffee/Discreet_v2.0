@@ -1,7 +1,7 @@
 // Which scale to trust, and when to stop the shot for weight.
 //
-// At the start of a shot: the Bluetooth scale if connected, else the load cell if it has ever answered, else predicted weight if switched on,
-// else none. It is kept for the whole shot, but a scale that fails mid-shot hands over to predicted weight (or there is no weight stop).
+// The user chooses what weighs the shots: the Bluetooth scale, the load cell, predicted weight or nothing (settings weighWith). Until then a load
+// cell that answers chooses itself. A scale that fails during a shot: no weight stop for the rest of it.
 //
 //   HOLD       the pump waits while the scale is zeroed and must stay at zero. Two tries, then E10: Continue, or the brew switch off
 //   LOCKOUT    no weight stop in the first seconds
@@ -36,8 +36,7 @@ const char* checkNote();
 
 // Error E10 is showing and the pump is waiting for this (or the brew switch off).
 bool waitingForContinue();
-// Starts the pump without the scale: with predicted weight once it is set up
-// (predict::ready()), otherwise no weight stop. False if nothing was waiting.
+// Starts the pump without the scale: no weight stop. False if nothing was waiting.
 bool continueWithoutScale(uint32_t nowMs);
 
 // The coffee in the cup, as far as the shot is concerned: the scale's weight (or the
@@ -50,16 +49,13 @@ bool cutOffReached(uint32_t nowMs, double targetG, double offsetG);
 
 // ---- for the display (not tied to the shot) ----
 bool  available();                        // some scale is giving a weight right now
-float weightG();                          // Bluetooth scale if connected, else load cell, else 0
+float weightG();                          // the Bluetooth scale if that is chosen, else the load cell; 0 = none
 float shownG();                           // the same for the displays: the load cell's number does not jump about (shown_weight.h)
 float noiseG();                           // how much the load cell's readings jump about by themselves (0 = no load cell)
 float predictedWeightG();                 // the predicted weight (this or the last shot), whatever the source
 float shotWeightG();                      // the weight the shot is using: predicted, or weightG()
-ScaleSource sourceNow();                  // the scale a shot started now would use
-bool anyScaleAnswering();                 // a Bluetooth scale or the load cell (whether weighing is on or off)
+ScaleSource sourceNow();                  // what a shot started now would use
 
-// Back to "no load cell has answered since start-up" (no scale fitted). For the host tests.
-void forgetLoadCell();
 
 // ---- buttons ----
 void tare();                              // zero both scales

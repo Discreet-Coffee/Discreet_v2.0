@@ -26,8 +26,10 @@ enum class Command : uint8_t {
   kFlushOff,
   kWifiUseHome,    // your Wi-Fi is back: yes, close its own network (wifi_mode.h)
   kWifiStayOwn,    // no, stay on its own network
-  kWeightOn,       // weighing on: scale, or predicted weight (the weight tile switch). Saved.
-  kWeightOff,      // weighing off: no zeroing and no weight stop. Ignored while the brew switch is on
+  kWeighOff,       // what weighs the shots. Saved. Ignored while the brew switch is on
+  kWeighBluetooth,
+  kWeighLoadCell,
+  kWeighPredict,   // needs the valve relay
   kValveRelayOn,   // the 3-way valve relay is fitted. Saved. Ignored while the brew switch is on
   kValveRelayOff,  // it is not: never driven, and predicted weight goes off
   kValveRelayHigh, // its jumper is on H. Saved. Ignored while the brew switch is on

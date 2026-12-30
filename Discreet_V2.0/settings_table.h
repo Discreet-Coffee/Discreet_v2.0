@@ -23,10 +23,9 @@ enum class Id : uint8_t {
   kWeightOffsetG,
   kPidOnly,
   kLoadCellFactor,
-  kWeightOn,
+  kWeighWith,
   kPredictTrimG,
   kPredictTune,
-  kPredictOn,
   kLogShots,
   kPredictLearned,
   kValveRelay,
@@ -57,10 +56,9 @@ constexpr Spec kSpecs[] = {
     /* kWeightOffsetG  */ {"weightOffsetG",  "weightOffset",    1.0f,     0.0f,    10.0f, true,  "g"},
     /* kPidOnly        */ {"pidOnly",        "PIDonly",         0.0f,     0.0f,     1.0f, true,  ""},
     /* kLoadCellFactor */ {"loadCellFactor", nullptr,        -642.9802f, -100000.0f, 100000.0f, false, ""},
-    /* kWeightOn       */ {"weightOn",       nullptr,          1.0f,     0.0f,     1.0f, true,  ""},   // weighing on or off
+    /* kWeighWith      */ {"weighWith",      nullptr,          4.0f,     0.0f,     4.0f, true,  ""},   // 0 nothing, 1 Bluetooth scale, 2 load cell, 3 predicted, 4 not chosen yet
     /* kPredictTrimG   */ {"predictTrimG",   nullptr,          0.0f,   -20.0f,    20.0f, true,  "g"},  // added to the predicted weight (user tuning)
     /* kPredictTune    */ {"predictTune",    nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // ask how each predicted shot landed
-    /* kPredictOn      */ {"predictOn",      nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // predicted weight may stop a shot
     /* kLogShots       */ {"logShots",       nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // log every shot for calibration
     /* kPredictLearned */ {"predictLearned", nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // the first 5 learning shots are done: learning may be switched off
     /* kValveRelay     */ {"valveRelay",     nullptr,          0.0f,     0.0f,     1.0f, true,  ""},   // the 3-way valve relay is fitted (version 1 boards have none)

@@ -41,6 +41,10 @@ void adjust(Parameter parameter, int delta) {
   }
 }
 
+static void weighWith(ScaleSource what) {
+  if (!shot::brewSwitchOn()) settings::setWeighWith(what);   // a shot keeps what it started with
+}
+
 void run(Command command) {
   switch (command) {
     case Command::kSteamOn:                           // steaming and flushing are never on together: the last one tapped counts
@@ -59,10 +63,10 @@ void run(Command command) {
     case Command::kFlushOff:   shot::setFlushMode(false); break;
     case Command::kWifiUseHome: wifi_mode::useHome(); break;
     case Command::kWifiStayOwn: wifi_mode::stayOwn(); break;
-    case Command::kWeightOn:
-    case Command::kWeightOff:
-      if (!shot::brewSwitchOn()) settings::setWeightOn(command == Command::kWeightOn);   // a shot keeps what it started with
-      break;
+    case Command::kWeighOff:       weighWith(ScaleSource::kNone); break;
+    case Command::kWeighBluetooth: weighWith(ScaleSource::kBluetooth); break;
+    case Command::kWeighLoadCell:  weighWith(ScaleSource::kLoadCell); break;
+    case Command::kWeighPredict:   weighWith(ScaleSource::kPredict); break;
     case Command::kValveRelayOn:
     case Command::kValveRelayOff:
       if (!shot::brewSwitchOn()) settings::setValveRelay(command == Command::kValveRelayOn);
@@ -98,8 +102,10 @@ const CommandName kCommands[] = {
     {"flushOff", Command::kFlushOff},
     {"wifiUseHome", Command::kWifiUseHome},
     {"wifiStayOwn", Command::kWifiStayOwn},
-    {"weightOn", Command::kWeightOn},
-    {"weightOff", Command::kWeightOff},
+    {"weighOff", Command::kWeighOff},
+    {"weighBluetooth", Command::kWeighBluetooth},
+    {"weighLoadCell", Command::kWeighLoadCell},
+    {"weighPredict", Command::kWeighPredict},
     {"valveRelayOn", Command::kValveRelayOn},
     {"valveRelayOff", Command::kValveRelayOff},
     {"valveRelayHigh", Command::kValveRelayHigh},

@@ -48,7 +48,7 @@ bool setLoadCellFactor(float factor);
 
 // Weighing on or off (the switch on the weight tile). Saved at once. False if
 // the card could not be written (the choice then stays in force until power-off).
-bool setWeightOn(bool on);
+bool setWeighWith(ScaleSource what);
 
 // Predicted weight tuning: the new trim from the user's answer after a shot. Saved at once.
 // False if outside the limits (-20 to 20 g) or the card could not be written.

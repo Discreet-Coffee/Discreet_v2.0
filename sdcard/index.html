@@ -38,7 +38,7 @@
         <div class="card b-weight">
           <div class="ctitle-row"><div class="ctitle">BREW WEIGHT</div><div class="src" id="weightSrc">DISABLED</div></div>
           <div class="ring" id="weightRing"><div class="ring-mid"><div class="big" id="weightVal">--</div><div class="sub" id="weightSub">target --</div></div>
-            <button class="wtoggle on" id="weightToggle" role="switch" aria-checked="true" aria-label="Weighing on or off"><span class="knob"></span></button></div>
+            <button class="weigh-btn" id="weighBtn" type="button" aria-label="Choose what weighs your shots">CHANGE</button></div>
         </div>
         <div class="card b-temp">
           <div class="ctitle">TEMPERATURE</div>
@@ -194,8 +194,20 @@
     </div>
   </div>
 
-  <!-- start from a template -->
-  <!-- predicted weight switched on (Skorch, 2026-12-20; learning 2026-12-21): a warning first -->
+  <!-- what weighs the shots: sent at once -->
+  <div class="overlay hidden" id="weighOv">
+    <div class="sheet stack">
+      <div class="ctitle">WEIGH WITH</div>
+      <button class="btn big-btn" data-weigh="loadCell" type="button">LOAD CELL</button>
+      <button class="btn big-btn" data-weigh="bluetooth" type="button">BLUETOOTH SCALE</button>
+      <button class="btn big-btn" data-weigh="predict" type="button">PREDICTED</button>
+      <button class="btn big-btn" data-weigh="none" type="button">OFF</button>
+      <div class="sub small">Off: no weight stop, so you end the shot yourself. Predicted: no scale, the weight is worked out from the pump.</div>
+      <button class="btn" id="weighClose" type="button">CLOSE</button>
+    </div>
+  </div>
+
+  <!-- predicted weight chosen: a warning first -->
   <div class="overlay hidden" id="predictOv">
     <div class="sheet stack">
       <div class="ctitle" style="color:var(--amber)">PREDICTED WEIGHT: USE WITH CAUTION</div>
@@ -209,8 +221,6 @@
           about 5 g either way is normal.</li>
         <li>Check it with scales every few weeks. If it is way off, switch learning on and weigh your
           shots until it is back in line.</li>
-        <li>Got a Bluetooth scale or the load cell? It weighs each shot for you.</li>
-        <li>Tap <b>SAVE</b> to keep it.</li>
       </ol>
       <button class="btn green big-btn" id="predictOk" type="button">OK</button>
     </div>

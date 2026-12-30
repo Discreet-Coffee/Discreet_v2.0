@@ -102,6 +102,9 @@ void task(void* param) {
 }  // namespace
 
 void begin() {
+  static bool started = false;
+  if (started) return;
+  started = true;
   NimBLEDevice::init("");
   NimBLEScan* scan = NimBLEDevice::getScan();
   scan->setScanCallbacks(new ScanCallbacks());

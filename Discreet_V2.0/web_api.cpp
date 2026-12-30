@@ -66,6 +66,7 @@ const char* scaleSourceName(ScaleSource s) {
     case ScaleSource::kBluetooth: return "bluetooth";
     case ScaleSource::kLoadCell:  return "loadCell";
     case ScaleSource::kPredict:   return "predict";
+    case ScaleSource::kNotChosen: return "none";
   }
   return "none";
 }
@@ -428,7 +429,7 @@ String statusJson() {
   water["remindIn"] = tank::remindIn();                 // put off: this many shots go ahead before it asks again
   doc["weightG"]       = predicting ? scale::predictedWeightG() : scale::shownG();
   doc["loadCellNoiseG"] = roundf(scale::noiseG() * 100.0f) / 100.0f;
-  doc["weightOn"]      = saved.weightOn;        // the weight tile's switch
+  doc["weighWith"]     = scaleSourceName(saved.weighWith);   // what the user chose: none, bluetooth, loadCell or predict
   doc["predictedG"]    = scale::predictedWeightG();               // predicted weight (predict.h), whatever the source
   doc["pumpedG"]       = predict::pumpedG();
   doc["predictReady"]  = predict::ready();
@@ -458,10 +459,8 @@ String statusJson() {
   set["weightOffsetG"]  = saved.weightOffsetG;
   set["pidOnly"]        = saved.pidOnly;
   set["loadCellFactor"] = saved.loadCellFactor;
-  set["weightOn"]       = saved.weightOn;
   set["predictTrimG"]   = saved.predictTrimG;
   set["predictTune"]    = saved.predictTune;
-  set["predictOn"]      = saved.predictOn;
   set["logShots"]       = saved.logShots;
   set["predictLearned"] = saved.predictLearned;
   set["valveRelay"]     = saved.valveRelay;

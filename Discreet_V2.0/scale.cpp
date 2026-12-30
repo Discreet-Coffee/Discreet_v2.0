@@ -21,14 +21,12 @@ ScaleTrust  s_trust = ScaleTrust::kIgnored;
 uint32_t    s_shotStartMs = 0;     // when the brew switch went on
 uint32_t    s_pumpStartMs = 0;     // when the pump was allowed to start
 bool        s_holding = false;
-bool        s_loadCellSeen = false; // the load cell has answered since start-up, so it is fitted
 
 // readings from the chosen scale (the load cell counts its own; the Bluetooth
 // scale is read every kBleReadingMs)
 uint32_t s_readingMark = 0;
 uint32_t s_readingNo = 0;          // counts readings once the pump runs
 float    s_coffeeG = 0;            // what the shot goes by (scale.h, coffeeG)
-float    s_predictBaseG = 0;         // predicted weight: added to the prediction (the last good scale reading when a scale failed mid-shot)
 
 // the hold before the pump starts
 uint32_t s_tryStartMs = 0;
@@ -74,16 +72,13 @@ uint32_t         s_calLastCount = 0;
 uint32_t         s_calStartMs = 0;
 float            s_calFactor = 0;
 
+ScaleSource chosen() { return settings::active().weighWith; }
+bool bluetooth()     { return chosen() == ScaleSource::kBluetooth; }
 bool usingLoadCell() { return s_source == ScaleSource::kLoadCell; }
 bool usingPredict()  { return s_source == ScaleSource::kPredict; }
 bool answering()     { return usingLoadCell() ? load_cell::valid() : ble_scale::connected(); }
 
 void markReadings(uint32_t nowMs) { s_readingMark = usingLoadCell() ? load_cell::sampleCount() : nowMs; }
-
-float predictedNowG() {
-  const float w = predict::rawWeightG() + s_predictBaseG;   // held at 0 only once, here
-  return w > 0 ? w : 0.0f;
-}
 
 // How fast the coffee is coming, from the readings the scale was sure of
 float paceGPerS() { return (s_peakG - s_slowG) * 1000.0f / config::kPaceMs; }
@@ -103,7 +98,7 @@ bool newReading(uint32_t nowMs, float* w) {
   if (usingPredict()) {
     if (nowMs - s_readingMark < config::kPredictReadingMs) return false;
     s_readingMark = nowMs;
-    *w = predictedNowG();
+    *w = predict::weightG();
     return true;
   }
   if (nowMs - s_readingMark < config::kBleReadingMs) return false;
@@ -112,21 +107,10 @@ bool newReading(uint32_t nowMs, float* w) {
   return true;
 }
 
-// The scale can't be trusted any more. With predicted weight on, the shot carries on with that, from the last weight the scale was sure of;
-// otherwise there is no weight stop.
-void ignore(HeadsUpCode why, uint32_t nowMs) {
+// The scale can't be trusted any more: no weight stop for the rest of the shot. The shot itself carries on.
+void ignore(HeadsUpCode why) {
   if (why != HeadsUpCode::kNone) faults::headsUp(why);
-  if (!predict::ready()) {
-    s_trust = ScaleTrust::kIgnored;
-    return;
-  }
-  s_source = ScaleSource::kPredict;
-  s_trust = ScaleTrust::kTrusted;
-  s_coffeeG = expectedG(nowMs);
-  s_predictBaseG = s_coffeeG - predict::rawWeightG();
-  s_readingMark = nowMs;
-  s_overRun = 0;
-  Serial.printf("[scale] switched to predicted weight from %.1f g\n", static_cast<double>(s_coffeeG));
+  s_trust = ScaleTrust::kIgnored;
 }
 
 void startPump(uint32_t nowMs, bool trusted) {
@@ -215,7 +199,7 @@ void updateRunning(uint32_t nowMs) {
   }
   if (!answering()) {
     // a lost Bluetooth scale was already announced
-    ignore(usingLoadCell() ? HeadsUpCode::kLoadCellNotResponding : HeadsUpCode::kNone, nowMs);
+    ignore(usingLoadCell() ? HeadsUpCode::kLoadCellNotResponding : HeadsUpCode::kNone);
     return;
   }
   float w;
@@ -275,7 +259,7 @@ void updateRunning(uint32_t nowMs) {
       snprintf(s_checkNote, sizeof(s_checkNote), "weight stop off: %.1f g %s, %lu ms after pump start",
                static_cast<double>(w), leftOnIt ? "not coffee" : tooHigh ? "too fast" : "dropped", static_cast<unsigned long>(age));
       Serial.printf("[scale] %s\n", s_checkNote);
-      ignore(HeadsUpCode::kScaleNotBelievable, nowMs);
+      ignore(HeadsUpCode::kScaleNotBelievable);
     }
   } else {
     s_implausibleRun = 0;
@@ -330,18 +314,21 @@ void updateCalibration(uint32_t nowMs) {
 
 void begin() {
   load_cell::begin();
-  ble_scale::begin();
 }
 
 void update(uint32_t nowMs) {
-  switch (ble_scale::takeEvent()) {
-    case ble_scale::Event::kConnected: faults::goodNews(GoodNews::kBluetoothScaleConnected); break;
-    case ble_scale::Event::kLost:      faults::headsUp(HeadsUpCode::kBluetoothScaleLost); break;
-    case ble_scale::Event::kNone:      break;
-  }
-  if (!s_loadCellSeen && load_cell::valid()) {
-    s_loadCellSeen = true;
-    Serial.println("[scale] load cell found");
+  // Bluetooth only starts when it is chosen: it takes a lot of memory, and shares the aerial with the Wi-Fi.
+  // Choosing something else leaves it running, unused, until the next restart.
+  if (chosen() == ScaleSource::kBluetooth) {
+    ble_scale::begin();
+    switch (ble_scale::takeEvent()) {
+      case ble_scale::Event::kConnected: faults::goodNews(GoodNews::kBluetoothScaleConnected); break;
+      case ble_scale::Event::kLost:      faults::headsUp(HeadsUpCode::kBluetoothScaleLost); break;
+      case ble_scale::Event::kNone:      break;
+    }
+  } else if (chosen() == ScaleSource::kNotChosen && !s_shotActive && load_cell::valid()) {
+    Serial.println("[scale] load cell found: it weighs the shots from now on");
+    settings::setWeighWith(ScaleSource::kLoadCell);
   }
 
   updateCalibration(nowMs);
@@ -365,13 +352,12 @@ void startShot(uint32_t nowMs) {
   s_stableSinceMs = 0;
   s_lastHoldW = 0;
   s_checkNote[0] = 0;
-  s_predictBaseG = 0;
   predict::setTrimG(settings::active().predictTrimG);       // the user's tuning, as it is now
 
-  if (s_source == ScaleSource::kNone) {                      // no scale fitted (or weighing off): no hold, no weight stop
+  if (s_source == ScaleSource::kNone) {                      // weighing off: no hold, no weight stop
     s_holding = false;
     s_trust = ScaleTrust::kIgnored;
-    snprintf(s_checkNote, sizeof(s_checkNote), settings::active().weightOn ? "no scale fitted" : "weighing switched off");
+    snprintf(s_checkNote, sizeof(s_checkNote), "weighing is off");
     return;
   }
   if (s_source == ScaleSource::kPredict) {                   // no scale, predicted weight: nothing to zero, no hold
@@ -395,14 +381,6 @@ bool continueWithoutScale(uint32_t nowMs) {
   if (!s_shotActive || !s_holding || !s_holdFailed) return false;
   s_holdFailed = false;
   faults::clear(FaultCode::kScaleProblem);
-  if (predict::ready()) {                    // carry on with predicted weight
-    s_source = ScaleSource::kPredict;
-    s_predictBaseG = 0;
-    snprintf(s_checkNote, sizeof(s_checkNote), "continued with predicted weight");
-    Serial.println("[scale] continued with predicted weight");
-    startPump(nowMs, true);
-    return true;
-  }
   snprintf(s_checkNote, sizeof(s_checkNote), "continued without the scale");
   Serial.println("[scale] continued without the scale: no weight stop for this shot");
   startPump(nowMs, false);
@@ -413,21 +391,12 @@ bool waitingForContinue() { return s_shotActive && s_holding && s_holdFailed; }
 
 ScaleSource source() { return s_source; }
 
-// The order is in scale.h. A load cell that has answered once is always chosen, so one that stops answering is reported.
-ScaleSource sourceNow() {
-  if (!settings::active().weightOn) return ScaleSource::kNone;
-  if (ble_scale::connected()) return ScaleSource::kBluetooth;
-  if (s_loadCellSeen || load_cell::valid()) return ScaleSource::kLoadCell;
-  if (predict::ready()) return ScaleSource::kPredict;
-  return ScaleSource::kNone;
-}
-void forgetLoadCell() { s_loadCellSeen = false; }
-bool anyScaleAnswering() { return ble_scale::connected() || s_loadCellSeen || load_cell::valid(); }
+ScaleSource sourceNow() { return chosen() == ScaleSource::kNotChosen ? ScaleSource::kNone : chosen(); }
 ScaleTrust  trust()  { return s_trust; }
 bool        holding() { return s_holding; }
 const char* checkNote() { return s_checkNote; }
 
-float coffeeG() { return usingPredict() ? predictedNowG() : s_coffeeG; }
+float coffeeG() { return usingPredict() ? predict::weightG() : s_coffeeG; }
 
 bool cutOffReached(uint32_t nowMs, double targetG, double offsetG) {
   if (!s_shotActive || s_holding || s_trust != ScaleTrust::kTrusted) return false;
@@ -447,24 +416,24 @@ bool cutOffReached(uint32_t nowMs, double targetG, double offsetG) {
   return s_overRun >= config::kCutoffSamples;
 }
 
-bool  available() { return ble_scale::connected() || load_cell::valid(); }
+// (With Bluetooth not chosen the load cell counts, whatever weighs the shots: the pump test needs it.)
+bool  available() { return bluetooth() ? ble_scale::connected() : load_cell::valid(); }
 
 float weightG() {
-  if (ble_scale::connected()) return ble_scale::weightG();
-  if (load_cell::valid()) return load_cell::weightG();
-  return 0.0f;
+  if (!available()) return 0.0f;
+  return bluetooth() ? ble_scale::weightG() : load_cell::weightG();
 }
 
-float shownG() { return !ble_scale::connected() && load_cell::valid() ? load_cell::shownG() : weightG(); }
+float shownG() { return !bluetooth() && load_cell::valid() ? load_cell::shownG() : weightG(); }
 float noiseG() { return load_cell::valid() ? load_cell::noiseG() : 0.0f; }
 
-float predictedWeightG() { return predictedNowG(); }
+float predictedWeightG() { return predict::weightG(); }
 
-float shotWeightG() { return usingPredict() ? predictedNowG() : weightG(); }
+float shotWeightG() { return usingPredict() ? predict::weightG() : weightG(); }
 
 void tare() {
-  ble_scale::requestTare();
-  load_cell::requestTare();
+  if (bluetooth()) ble_scale::requestTare();
+  else load_cell::requestTare();
 }
 
 bool startCalibration(double knownWeightG) {

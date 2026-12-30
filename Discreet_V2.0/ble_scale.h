@@ -6,7 +6,7 @@
 
 namespace ble_scale {
 
-void begin();               // starts Bluetooth and the task
+void begin();                 // starts the search. Again does nothing
 
 bool  connected();
 float weightG();            // zero when not connected

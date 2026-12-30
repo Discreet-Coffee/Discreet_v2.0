@@ -38,7 +38,7 @@ static void gone(const char* path) { remove((fakeState().root + path).c_str()); 
 
 int main() {
   char tmpl[] = "/tmp/tankXXXXXX"; fakeState().root = mkdtemp(tmpl); fakeState().mountOk = true; storage::begin();
-  settings::load(); pump::begin(); pressure::begin(); shot::begin(); fakeLoadCellReset(); fakeLoadCellValid(false); fakeBle(false, 0); fakeNow() = 500000;
+  settings::load(); settings::setWeighWith(ScaleSource::kNone); pump::begin(); pressure::begin(); shot::begin(); fakeLoadCellReset(); fakeLoadCellValid(false); fakeBle(false, 0); fakeNow() = 500000;
   settings::fakeActive().tankLitres = 2.1f; settings::fakeActive().pidOnly = false; settings::fakeActive().targetWeightG = 100;
   run(200, false);
 

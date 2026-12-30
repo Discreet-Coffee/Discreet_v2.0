@@ -5,7 +5,7 @@
 //
 // Open flow comes from the pump test's table. The fixed amount is what each machine learns from its own cups (flow_lab.h).
 // The built-in numbers are in config.h section 14; a builder's own are in /predict.json.
-// It never stops a shot until the user switches it on (settings predictOn).
+// It never stops a shot until the user chooses it (settings weighWith).
 #pragma once
 
 #include <stdint.h>
@@ -56,11 +56,9 @@ float rawWeightG();   // the same before it is held at 0: below 0 while the puck
 float openFlowGPerS(double power);                   // from the table, no pressure
 float flowGPerS(uint8_t power, double pressureBar);  // with the pressure taken into account
 
-// True when the user has switched predicted weight on (settings predictOn): only then
+// True when the user has chosen predicted weight (settings weighWith): only then
 // may a shot stop on the predicted weight.
 bool ready();
 
-// For the host tests only: pretend it is switched on (or off).
-void overrideReadyForTests(bool ready);
 
 }  // namespace predict

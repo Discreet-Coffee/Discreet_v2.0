@@ -108,13 +108,9 @@ main { max-width: 560px; margin: 0 auto; padding: var(--gap); }
 /* ---- Brew page ---- */
 .src { font-size: 12px; font-weight: 700; color: var(--dim); text-align: right; }
 /* the weighing on/off switch, in the middle under the target weight, where the ring is open (Skorch, 2026-12-23) */
-.wtoggle { position: absolute; left: calc(50% - 26px); bottom: 4%; width: 52px; height: 28px; border-radius: 14px; border: 0;
-  background: var(--border); padding: 0; margin: 0; box-shadow: none; cursor: pointer; }
-.wtoggle .knob { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--card);
-  box-shadow: 0 1px 3px var(--shadow); transition: left .15s; }
-.wtoggle.on { background: var(--green); }
-.wtoggle.on .knob { left: 27px; }
-.wtoggle.off { opacity: .4; cursor: default; }
+.weigh-btn { position: absolute; left: calc(50% - 36px); bottom: 3%; width: 72px; height: 30px; border-radius: 15px; border: 0; background: var(--border);
+  color: var(--text); font: inherit; font-size: 12px; font-weight: 600; padding: 0; margin: 0; box-shadow: none; cursor: pointer; }
+.weigh-btn.off { opacity: .4; cursor: default; }
 .info-line { font-size: 13px; line-height: 1.6; }
 .info-link { color: var(--blue); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .legend { display: flex; gap: 10px; font-size: 12px; font-weight: 600; }
@@ -333,7 +329,7 @@ body.wide .gauge-val { position: absolute; left: 0; right: 0; top: 190px; margin
 body.wide .gauge-val .big { font-size: 44px; }
 body.wide .gauge-val .sub { display: block; font-size: 18px; }
 body.wide .b-weight .ring, body.wide .b-temp .ring { max-width: 250px; margin-top: 4px; }
-body.wide .wtoggle { bottom: 16%; }
+body.wide .weigh-btn { bottom: 15%; }
 body.wide .ring .big { font-size: 40px; font-weight: 600; }
 body.wide .ring .sub { font-size: 18px; margin-top: 6px; }
 body.wide .src { font-size: 15px; }

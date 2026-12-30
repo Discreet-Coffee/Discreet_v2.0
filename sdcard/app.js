@@ -71,11 +71,11 @@ const discreet = (() => {
       targetWeight: set.targetWeightG || 0, weightOffset: set.weightOffsetG || 0,
       scaleOn: !!j.scaleOn, steaming: !!j.steaming,
       source: j.scaleSource === 'bluetooth' ? 1 : j.scaleSource === 'loadCell' ? 2 : j.scaleSource === 'predict' ? 3 : 0,
-      weightOn: j.weightOn !== false,
+      weighWith: j.weighWith || 'none', weightOn: (j.weighWith || 'none') !== 'none',
       tuneAsk: !!pa.pending, tuneTargetG: pa.predictedG || pa.targetG || 0,
       // learning (machine V2.3.12): on, shots with a cup weight, and the scale's report after a shot
       learning: !!pa.learning, learnShots: pa.shots || 0, learnNeed: pa.need || 5, learnDone: pa.done !== false,
-      predictOn: !!set.predictOn, pidOnly: !!set.pidOnly,
+      predictOn: j.weighWith === 'predict', pidOnly: !!set.pidOnly,
       valveRelay: set.valveRelay !== false,   // the 3-way valve relay is fitted (V2.4.0; older machines do not say)
       relayHigh: typeof set.valveRelayHigh === 'boolean' ? set.valveRelayHigh : null,   // its jumper is on H, not L (V2.4.8; null: this machine has no such setting)
       maintAsk: !!j.maintenanceAsk,           // a shot in Maintenance waits for an answer
@@ -98,7 +98,7 @@ const discreet = (() => {
   // the label at the top right of the weight card
   function weightLabel(d) {
     if (d.maintAsk || (d.tank.ask && d.brewOn)) return { text: 'PUMP WAITING', colour: 'amber' };   // (the tank question stays when the switch goes off)
-    if (!d.weightOn) return { text: 'WEIGHT OFF', colour: 'dim' };   // switched off on the weight tile
+    if (!d.weightOn) return { text: 'WEIGHT OFF', colour: 'dim' };
     if (d.scaleWaiting) return { text: 'SCALE PROBLEM', colour: 'red' };
     if (d.scaleHold) return { text: 'ZEROING SCALE...', colour: 'amber' };
     if (d.weightStopOff) return { text: 'NO WEIGHT STOP', colour: 'amber' };
@@ -420,10 +420,9 @@ const discreet = (() => {
       setRing(weightRing, 0, 'blue');
     }
     setText($('weightSub'), d.weightOn ? 'target ' + Math.round(d.targetWeight) + ' g' : 'no weight stop');
-    const wt = $('weightToggle');                     // the weighing on/off switch
-    wt.classList.toggle('on', d.weightOn);
-    wt.setAttribute('aria-checked', d.weightOn ? 'true' : 'false');
-    wt.classList.toggle('off', d.brewOn);              // not while the brew switch is on (the machine ignores it)
+    $('weighBtn').classList.toggle('off', d.brewOn);   // not while the brew switch is on (the machine ignores it)
+    if (d.brewOn) $('weighOv').classList.add('hidden');
+    document.querySelectorAll('[data-weigh]').forEach((b) => b.classList.toggle('green', b.dataset.weigh === d.weighWith));
     const wl = weightLabel(d);
     setText($('weightSrc'), wl.text);
     $('weightSrc').style.color = css(wl.colour);
@@ -696,7 +695,7 @@ const discreet = (() => {
   const cfg = { loaded: false, dirty: false, v: {}, saveStage: 0, saveStageAt: 0, saving: false };
   const fieldTiles = {};
   const saveCards = [];
-  let graphTile = null, pidSwitch = null, learnSwitch = null, predictSwitch = null, learnLine = null, calStatusEl = null, calInfoEl = null, relaySwitch = null, jumperSwitch = null;
+  let graphTile = null, pidSwitch = null, learnSwitch = null, learnLine = null, calStatusEl = null, calInfoEl = null, relaySwitch = null, jumperSwitch = null;
 
   function fieldStep(key, dir) {
     if (!cfg.loaded) return;
@@ -715,7 +714,6 @@ const discreet = (() => {
       setRing(t.ring, (cfg.v[k] - r[0]) / (r[1] - r[0]), FIELDS[k].colour);
     });
     if (pidSwitch) pidSwitch.checked = !!cfg.v.pidOnly;
-    if (predictSwitch) predictSwitch.checked = !!cfg.v.predictOn;
     refreshLearn();
   }
   // learning (LOG SHOTS, machine V2.3.12): from the status, so it follows the machine
@@ -785,7 +783,7 @@ const discreet = (() => {
     const want = relaySwitch.checked;
     if (!d || d.brewOn) { relaySwitch.checked = !want; showToast('Not while the brew switch is on'); return; }
     relaySentAt = Date.now();
-    if (!want && cfg.v.predictOn) { cfg.v.predictOn = false; refreshFields(); showToast('Predicted weight is off too: it needs the relay'); }
+    if (!want && d.predictOn) showToast('Predicted weight is off too: it needs the relay');
     await command(want ? 'valveRelayOn' : 'valveRelayOff');
   }
   // Which way the relay's own jumper is, L or H (V2.4.8): sent at once too.
@@ -869,20 +867,11 @@ const discreet = (() => {
     oa.addEventListener('click', (e) => { if (d && !d.valveRelay) { e.preventDefault(); showToast(NEEDS_RELAY); } });
     const tb = el('button', 'btn', ot, 'CONFIGURE TANK SIZE'); tb.type = 'button';
     tb.addEventListener('click', sizeOpen);
-    // predicted weight (Skorch, 2026-12-20; learning 2026-12-21): switch it on (off by default: a
-    // warning first; SAVE also switches learning on the first time), learning (every shot logged,
-    // switched at once; the first 5 shots keep it on), and CALIBRATE (calibrate.html).
+    // predicted weight: learning (every shot logged; the first 5 keep it on), and its calibration. It is chosen on the Brew page.
     const bw = el('div', 'card tile pw-tile', ag);
     el('div', 'ctitle', bw, 'PREDICTED WEIGHT');
-    predictSwitch = switchRow(bw, 'Use predicted weight');
+    el('div', 'sub small', bw, 'To use it, choose PREDICTED on the Brew page, under the weight.');
     learnSwitch = switchRow(bw, 'Learning (log every shot)');
-    predictSwitch.addEventListener('change', () => {
-      if (!cfg.loaded) { predictSwitch.checked = !!cfg.v.predictOn; return; }
-      if (predictSwitch.checked && !d.valveRelay) { predictSwitch.checked = false; showToast(NEEDS_RELAY); return; }
-      cfg.v.predictOn = predictSwitch.checked;
-      if (cfg.v.predictOn) $('predictOv').classList.remove('hidden');   // SAVE switches learning on the first time
-      markDirty(); refreshFields();
-    });
     // learning is switched at once (not with SAVE); the first 5 shots keep it on
     learnSwitch.addEventListener('change', async () => {
       const want = learnSwitch.checked;
@@ -911,7 +900,6 @@ const discreet = (() => {
       if (typeof c.brewTempC !== 'number' && d) cfg.v.brewTempC = d.setpoint;
       if (typeof c.targetWeightG !== 'number' && d) cfg.v.targetWeightG = d.targetWeight;
       cfg.v.pidOnly = !!c.pidOnly;
-      cfg.v.predictOn = !!c.predictOn;
       cfg.loaded = true;
       refreshFields();
     } catch (e) { /* the info line says so */ }
@@ -933,7 +921,6 @@ const discreet = (() => {
     // only the settings these pages edit: the machine keeps everything else (the Wi-Fi details too)
     const body = { pidKp: cfg.v.pidKp, pidKi: cfg.v.pidKi, pidKd: cfg.v.pidKd, tempOffsetC: cfg.v.tempOffsetC,
                    steamTempC: cfg.v.steamTempC, weightOffsetG: cfg.v.weightOffsetG, pidOnly: !!cfg.v.pidOnly,
-                   predictOn: !!cfg.v.predictOn,
                    brewTempC: Math.round(cfg.v.brewTempC), targetWeightG: Math.round(cfg.v.targetWeightG) };
     try {
       await api.saveConfig(body);
@@ -1385,7 +1372,17 @@ const discreet = (() => {
       setTimeout(() => { $('btnTare').textContent = 'TARE'; }, 900);
     });
     $('btnFlush').addEventListener('click', () => flushSet(true));
-    $('weightToggle').addEventListener('click', () => { if (!d.brewOn) command(d.weightOn ? 'weightOff' : 'weightOn'); });
+    $('weighBtn').addEventListener('click', () => { if (d && !d.brewOn) $('weighOv').classList.remove('hidden'); });
+    $('weighClose').addEventListener('click', () => $('weighOv').classList.add('hidden'));
+    const WEIGH = { none: 'weighOff', loadCell: 'weighLoadCell', bluetooth: 'weighBluetooth', predict: 'weighPredict' };
+    document.querySelectorAll('[data-weigh]').forEach((b) => b.addEventListener('click', () => {
+      const what = b.dataset.weigh;
+      if (what === 'predict' && !d.valveRelay) { showToast(NEEDS_RELAY); return; }
+      $('weighOv').classList.add('hidden');
+      if (what === d.weighWith) return;
+      command(WEIGH[what]);
+      if (what === 'predict' && !d.learnDone) $('predictOv').classList.remove('hidden');
+    }));
     $('maintCancel').addEventListener('click', () => maintAnswer('maintenanceCancel', 'Shot cancelled. Turn the brew switch off'));
     $('maintGo').addEventListener('click', () => maintAnswer('maintenanceContinue'));
     // the water tank

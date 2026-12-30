@@ -412,7 +412,8 @@ void finishLog() {
 }
 
 void noteEndScale() {
-  if (!scale::available()) return;
+  const ScaleSource src = scale::source();                  // only a scale that was zeroed for this shot
+  if ((src != ScaleSource::kBluetooth && src != ScaleSource::kLoadCell) || !scale::available()) return;
   const float w = scale::weightG();
   if (w > s_endScaleG) s_endScaleG = w;
 }
@@ -571,7 +572,7 @@ void learnAgain() {
   s_shotCount = 0;
   saveShots();
   if (settings::active().predictLearned) settings::setPredictLearned(false);         // (each of these writes the settings to the card)
-  if (settings::active().predictOn && !settings::active().logShots) settings::setLogShots(true);
+  if (predict::ready() && !settings::active().logShots) settings::setLogShots(true);
 }
 
 // ---- the page ----
@@ -636,7 +637,7 @@ void handleGet() {
 
   const predict::Calibration& cal = predict::calibration();
   JsonObject model = doc["model"].to<JsonObject>();         // the numbers in use
-  model["ready"] = predict::ready();                         // switched on (settings predictOn)
+  model["ready"] = predict::ready();                         // switched on (settings weighWith)
   model["builtIn"] = predict::usingBuiltIn();
   model["powerPerBar"] = cal.powerPerBar;
   model["stallBar"] = cal.stallBar;
@@ -732,7 +733,7 @@ void handlePost() {
   } else if (strcmp(action, "log") == 0) {
     const bool on = doc["on"] | false;
     // the first learning stays on until 5 shots have a cup weight
-    if (!on && settings::active().predictOn && !settings::active().predictLearned) {
+    if (!on && predict::ready() && !settings::active().predictLearned) {
       sendError(*s_server, 409, "Learning stays on until 5 shots have a cup weight"); return;
     }
     if (!settings::setLogShots(on)) { sendError(*s_server, 500, "Could not save the setting on the card"); return; }

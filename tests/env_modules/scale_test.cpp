@@ -36,8 +36,8 @@ int main() {
   settings::load(); fakeLoadCellReset();
 
   // Rules from 2026-12-03 (scale.h): all checks before the pump; E10 if the scale will not zero.
-  printf("No scale fitted (the load cell has never answered since start-up):\n");
-  { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeLoadCellValid(false); fakeBle(false, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
+  printf("Weighing is off:\n");
+  { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(false, 0); settings::load(); settings::setWeighWith(ScaleSource::kNone); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
     CHECK(scale::source() == ScaleSource::kNone && !scale::holding() && scale::trust() == ScaleTrust::kIgnored, "no scale: none chosen, no hold, the pump starts at once");
     for (long ms = 0; ms < 20000; ms += 10) { fakeNow() = start + ms; scale::update(fakeNow()); CHECK(!scale::cutOffReached(fakeNow(), 0, 0), "no scale never cuts"); if (failures) break; }
     CHECK(!faults::isActive(FaultCode::kScaleProblem) && fakeHeadsUps().empty(), "no E10 and no heads-up"); scale::endShot(); fakeLoadCellValid(true); }
@@ -120,14 +120,14 @@ int main() {
   { Result r = run([](long ms) { return ms < 3000 ? 0.0f : (ms - 3000) * 0.002f + (ms >= 12000 ? 3.0f : 0.0f); }, 30000);
     CHECK(r.heads == 0 && r.cutAtMs >= 18900 && r.cutAtMs <= 19500, "a cup that reads 3 g more once it is in the middle: believed, 35 g is 35 g"); }
 
-  printf("A load cell that answered once counts as fitted:\n");
+  printf("The load cell chosen, and it does not answer:\n");
   { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeLoadCellValid(false); fakeBle(false, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
-    CHECK(scale::source() == ScaleSource::kLoadCell && scale::holding(), "not answering now, but seen earlier: load cell chosen, pump held");
+    CHECK(scale::source() == ScaleSource::kLoadCell && scale::holding(), "the choice is kept: pump held");
     for (long ms = 0; ms < 200; ms++) { fakeNow() = start + ms; scale::update(fakeNow()); }
     CHECK(faults::isActive(FaultCode::kScaleProblem), "and E10 straight away"); scale::endShot(); fakeLoadCellValid(true); }
 
   printf("Bluetooth scale (same rules since 2026-12-03):\n");
-  { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(true, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; int bleTares0 = fakeBleTares(); scale::startShot(start);
+  { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(true, 0); settings::load(); settings::setWeighWith(ScaleSource::kBluetooth); uint32_t start = T0; T0 += 200000; fakeNow() = start; int bleTares0 = fakeBleTares(); scale::startShot(start);
     CHECK(scale::source() == ScaleSource::kBluetooth && scale::holding(), "Bluetooth chosen, pump held");
     long releasedAt = -1, cutAt = -1;
     for (long ms = 0; ms < 15000; ms++) { fakeNow() = start + ms; fakeBle(true, ms < 3000 ? 0.0f : ms < 10000 ? fminf(34.0f, (ms - 3000) * 0.006f) : 36.0f); scale::update(fakeNow());   // 34 g, and from 10 s 36 g
@@ -137,31 +137,37 @@ int main() {
     CHECK(cutAt >= 10200 && cutAt <= 10300 && fakeHeadsUps().empty(), "cut-off after 3 readings over target, not a single one");
     scale::endShot(); }
   // the link hangs: the scale repeats its last weight, then catches up in one go. 3 g/s from 3 s: 35 g at 14.7 s
-  { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(true, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start); long cutAt = -1; float shown = 0;
+  { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(true, 0); settings::load(); settings::setWeighWith(ScaleSource::kBluetooth); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start); long cutAt = -1; float shown = 0;
     for (long ms = 0; ms < 20000 && cutAt < 0; ms++) { fakeNow() = start + ms; if (!(ms >= 9000 && ms < 11000)) shown = ms < 3000 ? 0.0f : (ms - 3000) * 0.003f; fakeBle(true, shown); scale::update(fakeNow()); if (scale::cutOffReached(fakeNow(), 36, 1)) cutAt = ms; }
     CHECK(cutAt >= 14600 && cutAt <= 15000 && fakeHeadsUps().empty() && scale::trust() == ScaleTrust::kTrusted, "a link that hangs for 2 s and catches up by 6 g at once: that is coffee, no H3, and it stops at the weight"); scale::endShot(); }
-  { fakeHeadsUps().clear(); fakeBle(true, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start); long e10 = -1;
+  { fakeHeadsUps().clear(); fakeBle(true, 0); settings::load(); settings::setWeighWith(ScaleSource::kBluetooth); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start); long e10 = -1;
     for (long ms = 0; ms < 8000; ms++) { fakeNow() = start + ms; fakeBle(true, ms < 1000 ? 0.0f : 3.0f); scale::update(fakeNow()); if (e10 < 0 && faults::isActive(FaultCode::kScaleProblem)) e10 = ms; }
     CHECK(e10 >= 4500 && e10 <= 4700 && scale::holding(), "3 g on the Bluetooth scale after zeroing: E10 after two tries (about 4.6 s), pump waits"); scale::endShot(); }
-  { fakeHeadsUps().clear(); fakeBle(true, 0); settings::load(); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
+  { fakeHeadsUps().clear(); fakeBle(true, 0); settings::load(); settings::setWeighWith(ScaleSource::kBluetooth); uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
     for (long ms = 0; ms < 1000; ms++) { fakeNow() = start + ms; fakeBle(ms < 800, 0); scale::update(fakeNow()); }
     CHECK(faults::isActive(FaultCode::kScaleProblem) && scale::holding(), "Bluetooth lost during the hold: E10"); scale::endShot(); }
 
   printf("The displays are told when a shot is pouring (V2.4.8):\n");
-  { fakeLoadCellReset(); fakeBle(false, 0); fakeHeadsUps().clear(); uint32_t t = 900000; auto go = [&](uint32_t ms) { for (uint32_t e = t + ms; t < e;) { t += 20; if (t % 100 == 0) fakeLoadCellSample(0); scale::update(t); } };
+  { settings::setWeighWith(ScaleSource::kLoadCell); fakeLoadCellReset(); fakeBle(false, 0); fakeHeadsUps().clear(); uint32_t t = 900000; auto go = [&](uint32_t ms) { for (uint32_t e = t + ms; t < e;) { t += 20; if (t % 100 == 0) fakeLoadCellSample(0); scale::update(t); } };
     go(500); CHECK(!fakeLoadCellPouring(), "no shot: no"); scale::startShot(t); go(300); CHECK(scale::holding() && !fakeLoadCellPouring(), "the pump waits for the scale: not yet");
     go(3000); CHECK(!scale::holding() && fakeLoadCellPouring(), "the pump runs: yes"); scale::endShot(); go(100); CHECK(!fakeLoadCellPouring(), "the brew switch is off: no"); }
 
   printf("Events, display and tare:\n");
-  { fakeGoodNews().clear(); fakeHeadsUps().clear(); fakeBleEvent(ble_scale::Event::kConnected); scale::update(1); fakeBleEvent(ble_scale::Event::kLost); scale::update(2);
+  { settings::setWeighWith(ScaleSource::kBluetooth); fakeGoodNews().clear(); fakeHeadsUps().clear(); fakeBleEvent(ble_scale::Event::kConnected); scale::update(1); fakeBleEvent(ble_scale::Event::kLost); scale::update(2);
     CHECK(fakeGoodNews().size() == 1 && fakeGoodNews()[0] == GoodNews::kBluetoothScaleConnected, "connected event: good news");
     CHECK(fakeHeadsUps().size() == 1 && fakeHeadsUps()[0] == HeadsUpCode::kBluetoothScaleLost, "lost event: heads-up H1"); }
-  { fakeLoadCellReset(); fakeLoadCellSample(12.5f); fakeBle(true, 7.0f); CHECK(scale::available() && scale::weightG() == 7.0f, "display: Bluetooth scale wins when connected");
-    fakeBle(false, 0); CHECK(scale::available() && scale::weightG() == 12.5f, "display: load cell weight when Bluetooth is off");
+  { fakeLoadCellReset(); fakeLoadCellSample(12.5f); fakeBle(true, 7.0f); CHECK(scale::available() && scale::weightG() == 7.0f, "display: the Bluetooth scale, when that is chosen"); fakeBle(false, 0); CHECK(!scale::available() && scale::weightG() == 0.0f, "not connected: nothing, though a load cell answers"); fakeBle(true, 7.0f);
+    settings::setWeighWith(ScaleSource::kLoadCell); CHECK(scale::available() && scale::weightG() == 12.5f, "display: the load cell, when that is chosen, though Bluetooth is connected");
     CHECK(scale::shownG() == 12.75f && scale::noiseG() > 0, "the displays get the load cell's own steady number (V2.4.8), and how noisy it is");
-    fakeBle(true, 7.0f); CHECK(scale::shownG() == 7.0f, "a Bluetooth scale is shown as it is: it does that itself"); fakeBle(false, 0);
+    settings::setWeighWith(ScaleSource::kBluetooth); CHECK(scale::shownG() == 7.0f, "a Bluetooth scale is shown as it is: it does that itself"); fakeBle(false, 0); settings::setWeighWith(ScaleSource::kLoadCell);
     fakeLoadCellValid(false); CHECK(!scale::available() && scale::weightG() == 0.0f && scale::shownG() == 0.0f && scale::noiseG() == 0.0f, "display: nothing available"); fakeLoadCellValid(true);
-    int l0 = fakeLoadCellTares(), b0 = fakeBleTares(); scale::tare(); CHECK(fakeLoadCellTares() == l0 + 1 && fakeBleTares() == b0 + 1, "tare button zeroes both scales"); }
+    int l0 = fakeLoadCellTares(), b0 = fakeBleTares(); scale::tare(); CHECK(fakeLoadCellTares() == l0 + 1 && fakeBleTares() == b0, "tare button zeroes the one that is chosen"); }
+
+  printf("Not chosen yet (a new machine):\n");
+  { settings::load(); settings::setWeighWith(ScaleSource::kNotChosen); fakeLoadCellReset(); fakeLoadCellValid(false); scale::update(3); CHECK(scale::sourceNow() == ScaleSource::kNone && settings::active().weighWith == ScaleSource::kNotChosen, "no load cell: weighs with nothing");
+    fakeLoadCellValid(true); scale::update(4); CHECK(settings::active().weighWith == ScaleSource::kLoadCell && scale::sourceNow() == ScaleSource::kLoadCell, "a load cell answers: it is chosen, and saved");
+    for (ScaleSource w : {ScaleSource::kNone, ScaleSource::kPredict, ScaleSource::kBluetooth}) { settings::setWeighWith(w); scale::update(5); CHECK(settings::active().weighWith == w, "once the user has chosen, it never changes by itself"); }
+    settings::load(); }
 
   printf("Calibration:\n");
   { settings::load(); fakeLoadCellReset(); fakeBle(false, 0); fakeNow() = 5000000;

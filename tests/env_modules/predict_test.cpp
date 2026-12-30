@@ -21,7 +21,8 @@ namespace C = config;
 static uint32_t T0 = 3000000;
 
 // No scale at all: the load cell never answered and Bluetooth is off.
-static void noScale() { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeLoadCellValid(false); fakeBle(false, 0); scale::forgetLoadCell(); settings::load(); }
+static bool g_predict = true;
+static void noScale() { fakeHeadsUps().clear(); fakeLoadCellReset(); fakeLoadCellValid(false); fakeBle(false, 0); settings::load(); settings::setWeighWith(g_predict ? ScaleSource::kPredict : ScaleSource::kNone); }
 
 int main() {
   settings::load();
@@ -92,27 +93,20 @@ int main() {
     CHECK(predict::usingBuiltIn() && near(predict::openFlowGPerS(255), C::kPredictFlowTable[C::kPredictFlowTableRows - 1].gPerS, 1e-4), "BUILT-IN: back to Skorch's numbers");
   }
 
-  printf("Off until the user switches it on (settings predictOn, Skorch 2026-12-20):\n");
+  printf("Only when the user has chosen it:\n");
   {
-    CHECK(!settings::active().predictOn && !predict::ready(), "off by default");
-    settings::fakeActive().predictOn = true;
-    CHECK(predict::ready(), "switched on: ready");
-    settings::fakeActive().predictOn = false;
-  }
-
-  printf("Not switched on (predictOn false): exactly as before:\n");
-  {
-    predict::overrideReadyForTests(false); noScale();
-    CHECK(scale::sourceNow() == ScaleSource::kNone, "no scale: none");
+    CHECK(!predict::ready(), "not by default");
+    settings::setWeighWith(ScaleSource::kPredict); CHECK(predict::ready(), "chosen: ready");
+    g_predict = false; noScale();
+    CHECK(!predict::ready() && scale::sourceNow() == ScaleSource::kNone, "off: none");
     uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
     CHECK(scale::source() == ScaleSource::kNone && scale::trust() == ScaleTrust::kIgnored, "no weight stop");
     predict::startShot(start);
     bool cut = false;
     for (long ms = 0; ms < 30000; ms += 10) { fakeNow() = start + ms; predict::update(fakeNow(), 255, 0); scale::update(fakeNow()); if (scale::cutOffReached(fakeNow(), 36, 1)) cut = true; }
-    CHECK(!cut, "never cuts, however much the pump pushed"); scale::endShot();
+    CHECK(!cut, "never cuts, however much the pump pushed"); scale::endShot(); g_predict = true;
   }
 
-  predict::overrideReadyForTests(true);
   printf("No scale, set up: predicted weight stops the shot:\n");
   {
     noScale();
@@ -140,79 +134,14 @@ int main() {
     CHECK(!cut, "a small target is still not cut during the lockout"); scale::endShot();
   }
 
-  printf("Weighing switched off (the weight tile switch):\n");
+  printf("A scale that fails does not hand over to predicted weight (2026-12-30: one choice, no backup):\n");
   {
-    noScale(); settings::fakeActive().weightOn = false;
-    CHECK(scale::sourceNow() == ScaleSource::kNone, "no predicted weight");
-    fakeLoadCellReset(); fakeLoadCellSample(0);
-    CHECK(scale::sourceNow() == ScaleSource::kNone, "and no load cell either, though it answers");
-    uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
-    CHECK(!scale::holding() && scale::trust() == ScaleTrust::kIgnored && strcmp(scale::checkNote(), "weighing switched off") == 0, "no zeroing, no weight stop");
-    scale::endShot(); settings::fakeActive().weightOn = true;
-    CHECK(scale::sourceNow() == ScaleSource::kLoadCell, "switched on again: the load cell");
-  }
-
-  printf("E10, set up: Continue carries on with predicted weight:\n");
-  {
-    fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(false, 0); settings::load();
-    uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
-    long ms = 0; for (; ms < 5000; ms++) { fakeNow() = start + ms; if (ms % 100 == 50) fakeLoadCellSample((ms / 100) % 2 ? 3.0f : 0.0f); scale::update(fakeNow()); }
-    CHECK(scale::waitingForContinue(), "E10 waiting");
-    CHECK(scale::continueWithoutScale(fakeNow()), "continue accepted");
-    CHECK(scale::source() == ScaleSource::kPredict && scale::trust() == ScaleTrust::kTrusted && !scale::holding(), "predicted weight, trusted, pump released");
-    predict::startShot(fakeNow());
-    bool cut = false;
-    for (; ms < 60000 && !cut; ms += 10) { fakeNow() = start + ms; if (ms % 100 == 50) fakeLoadCellSample(99.0f); predict::update(fakeNow(), 255, 0); scale::update(fakeNow()); cut = scale::cutOffReached(fakeNow(), 36, 1); }
-    CHECK(cut, "the shot stops on the prediction (the faulty scale's 99 g is ignored)"); scale::endShot();
-  }
-
-  printf("A scale that fails mid-shot hands over to predicted weight:\n");
-  {
-    fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(false, 0); fakeLoadCellSample(0); settings::load();
-    uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
-    long ms = 0, pumpAt = -1;
-    for (; ms < 15000; ms++) {
-      fakeNow() = start + ms;
-      if (pumpAt < 0 && !scale::holding()) { pumpAt = ms; predict::startShot(fakeNow()); }
-      if (pumpAt >= 0) predict::update(fakeNow(), 255, 0);
-      if (ms % 100 == 50) fakeLoadCellSample(pumpAt >= 0 && ms > pumpAt + 3000 ? (ms - pumpAt - 3000) * 0.002f : 0.0f);   // 2 g/s once it starts dripping
-      scale::update(fakeNow());
-      scale::cutOffReached(fakeNow(), 36, 1);
-    }
-    CHECK(scale::source() == ScaleSource::kLoadCell && scale::trust() == ScaleTrust::kTrusted, "the load cell is in charge");
-    const float scaleNow = scale::weightG();
-    fakeLoadCellValid(false);
-    fakeNow() = start + ms; predict::update(fakeNow(), 255, 0); scale::update(fakeNow());
-    CHECK(!fakeHeadsUps().empty() && fakeHeadsUps()[0] == HeadsUpCode::kLoadCellNotResponding, "H4 for the lost load cell");
-    CHECK(scale::source() == ScaleSource::kPredict && scale::trust() == ScaleTrust::kTrusted, "predicted weight takes over, still a weight stop");
-    CHECK(near(scale::shotWeightG(), scaleNow, 0.6), "carrying on from the last weight the scale was sure of, not the raw prediction");
-    bool cut = false; long cutAt = -1;
-    for (ms++; ms < 90000 && !cut; ms += 10) { fakeNow() = start + ms; predict::update(fakeNow(), 255, 0); scale::update(fakeNow()); cut = scale::cutOffReached(fakeNow(), 36, 1); if (cut) cutAt = ms; }
-    CHECK(cut && scale::shotWeightG() >= 35.0f, "and stops at the weight"); scale::endShot(); fakeLoadCellValid(true);
-  }
-  // a spoon left on the scale: after 8 s predicted weight takes over, from the coffee (not the spoon), with what came in those 8 s
-  {
-    fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(false, 0); fakeLoadCellSample(0); settings::load();
-    uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start); long pumpAt = -1, spoonAt = -1, overAt = -1; float coffee = 0;
-    for (long ms = 0; ms < 40000 && overAt < 0; ms++) {
-      fakeNow() = start + ms;
-      if (pumpAt < 0 && !scale::holding()) { pumpAt = ms; spoonAt = ms + 9000; predict::startShot(fakeNow()); }
-      if (pumpAt >= 0) predict::update(fakeNow(), 255, 0);
-      coffee = pumpAt >= 0 && ms > pumpAt + 3000 ? (ms - pumpAt - 3000) * 0.001f : 0.0f;   // 1 g/s
-      if (ms % 100 == 50) fakeLoadCellSample(coffee + (spoonAt >= 0 && ms >= spoonAt ? 25.0f : 0.0f));
-      scale::update(fakeNow());
-      if (scale::source() == ScaleSource::kPredict) overAt = ms;
-    }
-    CHECK(overAt >= spoonAt + 8000 && overAt <= spoonAt + 8500 && fakeHeadsUps().size() == 1 && fakeHeadsUps()[0] == HeadsUpCode::kScaleNotBelievable, "a spoon left on the scale: H3 after 8 s, and predicted weight takes over");
-    CHECK(near(scale::shotWeightG(), coffee, 1.0), "from the coffee that is in the cup by then: not the spoon, and not the weight of 8 s ago"); scale::endShot();
-  }
-  {
-    predict::overrideReadyForTests(false);
     fakeHeadsUps().clear(); fakeLoadCellReset(); fakeBle(false, 0); fakeLoadCellSample(0); settings::load();
     uint32_t start = T0; T0 += 200000; fakeNow() = start; scale::startShot(start);
     for (long ms = 0; ms < 8000; ms++) { fakeNow() = start + ms; if (ms % 100 == 50) fakeLoadCellSample(0); scale::update(fakeNow()); }
     fakeLoadCellValid(false); fakeNow() += 1; scale::update(fakeNow());
-    CHECK(scale::source() == ScaleSource::kLoadCell && scale::trust() == ScaleTrust::kIgnored, "not set up: as before, no weight stop"); scale::endShot(); fakeLoadCellValid(true);
+    CHECK(!fakeHeadsUps().empty() && fakeHeadsUps()[0] == HeadsUpCode::kLoadCellNotResponding, "H4 for the lost load cell");
+    CHECK(scale::source() == ScaleSource::kLoadCell && scale::trust() == ScaleTrust::kIgnored, "no weight stop for the rest of the shot"); scale::endShot(); fakeLoadCellValid(true);
   }
 
   if (failures) { printf("%d predicted weight check(s) FAILED\n", failures); return 1; }

@@ -26,9 +26,7 @@ bool     s_builtIn = true;
 double   s_pumpedG = 0;
 uint32_t s_lastMs = 0;
 bool     s_running = false;
-bool     s_testReady = false;
 float    s_trimG = 0;
-bool     s_testOverride = false;
 
 }  // namespace
 
@@ -108,11 +106,7 @@ float weightG() {
   return cup > 0 ? cup : 0.0f;
 }
 
-bool ready() { return s_testOverride ? s_testReady : settings::active().predictOn; }
+bool ready() { return settings::active().weighWith == ScaleSource::kPredict; }
 
-void overrideReadyForTests(bool r) {
-  s_testOverride = true;
-  s_testReady = r;
-}
 
 }  // namespace predict
