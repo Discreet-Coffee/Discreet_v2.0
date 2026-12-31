@@ -6,8 +6,7 @@
 //     stays at the top of the page while the error is still active
 //   - a heads-up or good news shows at the top for 3 seconds, then goes
 //   - error E10 (problem with the scale) also has CONTINUE WITH SHOT, which starts
-//     the pump without the weight stop (CONTINUE WITH PREDICT, with predicted weight,
-//     once that is set up on the machine), and closes by itself once E10 is over
+//     the pump without the weight stop, and closes by itself once E10 is over
 //
 // OK only dismisses it on this browser (remembered across reloads). Events are
 // numbered by the machine from 1 at every power-on; if the newest number goes
@@ -18,10 +17,6 @@
 // Needs api.js. Builds its own elements, so a page only has to include it (a page
 // with an element id="alertStrip" gets the red strip there instead of at the top).
 // ============================================================================
-// Whether predicted weight is switched on (status predictReady, read by wifiView every 3 s):
-// the E10 button says CONTINUE WITH PREDICT only then (review 2026-12-20).
-let machinePredictOn = false;
-
 const alertsView = (() => {
   const POLL_MS = 1000;
   const MESSAGE_MS = 3000;
@@ -92,7 +87,6 @@ const alertsView = (() => {
     popup.classList.remove('hidden');
     const go = popup.querySelector('.alert-popup-continue');
     go.classList.toggle('hidden', a.code !== 'E10');
-    go.textContent = machinePredictOn ? 'CONTINUE WITH PREDICT' : 'CONTINUE WITH SHOT';
     popup.querySelector('.alert-popup-ok').focus();
   }
 
@@ -108,7 +102,7 @@ const alertsView = (() => {
     showNextPopup();
   }
 
-  // E10: start the pump without the scale (predicted weight once it is set up, else no weight stop)
+  // E10: start the pump without the scale (no weight stop)
   function continueShot() {
     api.command('continueShot').catch(() => { /* the machine says so if it did not happen */ });
     dismissPopup();
@@ -247,7 +241,6 @@ const wifiView = (() => {
   }
 
   function handle(status) {
-    machinePredictOn = !!(status && status.predictReady);
     const w = status && status.wifi;
     if (!w) return;
     if (w.mode !== 'own') { remember(''); if (shown) hide(); return; }

@@ -16,10 +16,12 @@ need each other are named in both.
 
 ## V2.4.15 (2026-12-30): a freeze no longer stops the pump
 
+Released on 2026-12-31 with touchscreen V1.5.7. It holds everything from V2.4.10 on.
+
 - **If the firmware freezes for over a second, only the heater goes off** (Skorch). The pump carries on at the power it had, and when the firmware carries on the shot does too, and still stops at the weight. Before, the pump went off as well.
 - While it is frozen nothing watches the weight, the pressure or the 90 second limit: the OPV holds the pressure and the brew switch stops the pump.
 - The predicted weight and the tank now count all the water pumped during a freeze, not only the first second.
-- **Tested on the PC:** 33 of 33 suites. Flashed to Skorch's machine. **Not tested:** a real freeze.
+- **Tested on the PC:** 33 of 33 suites. Flashed to Skorch's machine. Two real coffees on it before the release (TESTING.md): both stopped on their weight. **Not tested:** a real freeze.
 - SD card files and touchscreen: no change.
 
 ---
@@ -36,7 +38,7 @@ need each other are named in both.
 
 - **Each new load cell reading counts for 50%, not 20%** (Skorch). A weight put on the scale reads right in about 1 second, not 3. Possible since the HX711 runs on 3.3 V and is steady to 0.03 g.
 - **The weight stop uses the same number:** in a shot it is 0.1 s behind the cup, not 0.4 s, so shots stop about 0.6 g lighter at 2 g a second. The weight offset can be lower.
-- **Not tested:** a shot with it. With the pump running the load cell may shake more.
+- **Real shots since:** two coffees on 31 December (TESTING.md). With the pump running the weight was steady to 0.05 g on average, 0.2 g at most.
 - SD card files and touchscreen: no change.
 
 ---

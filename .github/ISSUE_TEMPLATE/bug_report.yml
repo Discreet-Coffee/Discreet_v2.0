@@ -13,16 +13,16 @@ body:
     id: firmware
     attributes:
       label: Machine firmware version
-      description: At the bottom of the web page's Settings tab, for example V2.4.9
-      placeholder: V2.4.9
+      description: At the bottom of the web page's Settings tab, for example V2.4.15
+      placeholder: V2.4.15
     validations:
       required: true
   - type: input
     id: screen
     attributes:
       label: Touchscreen version (if you have one)
-      description: At the bottom of the screen's Settings page, for example V1.5.5
-      placeholder: V1.5.5, or no screen
+      description: At the bottom of the screen's Settings page, for example V1.5.7
+      placeholder: V1.5.7, or no screen
   - type: textarea
     id: what
     attributes:

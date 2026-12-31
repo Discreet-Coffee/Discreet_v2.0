@@ -2,8 +2,9 @@
 
 *Machine firmware and web pages, rewritten from the prototype into separate modules. Read this before you flash anything.*
 
-## Where things stand (29 Dec 2026)
+## Where things stand (31 Dec 2026)
 
+- **Released on 31 December 2026: machine V2.4.15 and screen V1.5.7,** the builds on Skorch's machine and screen. His load cell is steady since its HX711 board runs on the ESP32's 3.3 V (30 December). That wire still has to be soldered.
 - **Released on 29 December 2026: machine V2.4.9 and screen V1.5.5,** the builds on Skorch's machine and screen. The web page's new names came after the tag v2.4.9: they are on `main` and in the SD card files.
 - **Released on 27 December 2026: machine V2.4.6 and screen V1.5.4** (before that V2.4.0 and V1.5.0, on 24 December). What it holds is in CHANGELOG.md, and what has
   not been tried on a real machine is in TESTING.md.
@@ -11,7 +12,7 @@
   new install test has passed every time, with the relay on, and shots stop by themselves on the weight: two with coffee on 25 December (TESTING.md).
 - **V2.4.6 and V1.5.4** (27 December, the released files): the machine notices when steaming is over and goes back to brew by itself. Full power all the time in steam mode, and
   only the pressure says when the steam valve is opened and shut. V2.4.1 is in it (25 December: a hand or a spoon on the scale mid-shot no longer ends the shot early).
-- **On his machine since 28 December: V2.4.9:** his new board's 5 V relay has its jumper on H, which is a setting now (V2.4.8), and the weight on the screens stands still. His load cell is noisy since the new
+- **On his machine 28 to 30 December: V2.4.9:** his new board's 5 V relay has its jumper on H, which is a setting now (V2.4.8), and the weight on the screens stands still. His load cell was noisy after the new
   board went in (0.5 g a reading; it was about 0.05), and its HX711 board restarts now and then: TODO.md.
 - **After it:** small releases as V2.4.x and V1.5.x. What to do next is in TODO.md: predicted weight stopping real shots, the ideas
   from the Wi-Fi trouble (item 43), and the rest of the review of 22 December, one point at a time (item 41).

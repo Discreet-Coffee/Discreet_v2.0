@@ -107,6 +107,17 @@ How much runs in after the stop depends on the shot: about 3 g after 21 s, 2 g a
 
 **Fourth coffee, 29 December 2026** (`shotlog_2026-12-29_shot4.csv`, offset 1 g, nothing read by the PC during it): 40 s to the stop, scale 36.1 g at the stop, a bump to 42.2 g, settled near 36.2 g, predicted 46.1 g. The scale also drifted to -2.7 g in the first 8 s. The touchscreen froze for moments again, while the machine's own log has a row every 0.2 s all through the shot: the machine kept working and only the readings reached the screen late. Afterwards, idle: no ping lost to either (average about 43 ms), but 2 gaps in 40 s of readings, the longest 1.9 s (28 December: none).
 
+**Two coffees on V2.4.15, 31 December 2026** (`shotlog_2026-12-31_shot1.csv` and `shot2`, 93 C, target 36 g, offset 1 g, HX711 on 3.3 V, each reading counting 50%, nothing read by the PC during them). No restart, no error.
+
+| | First | Second |
+| --- | --- | --- |
+| Pump off after | 22.4 s | 31.2 s |
+| Scale as the pump stopped | 36.1 g | 35.7 g |
+| Settled at | 38.2 g | 36.9 g |
+| Predicted | 42.8 g | 38.7 g |
+
+With the pump running the weight strayed 0.05 g from its line on average, 0.2 g at most (30 December, on 5 V: 0.8 and 4.2 g). About 0.6 s after the first one stopped the log shows -271.5 g for 0.4 s, which fits one false reading of about -580 g and then none for half a second. The pump was off already.
+
 ## Not verified, and where to look first
 
 - **The new install test** has passed once, on Skorch's machine (2026-12-23), before its heater rule changed. Other boilers may go further over than his 8 C.
