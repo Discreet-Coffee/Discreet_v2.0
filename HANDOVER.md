@@ -2,8 +2,9 @@
 
 *Machine firmware and web pages, rewritten from the prototype into separate modules. Read this before you flash anything.*
 
-## Where things stand (31 Dec 2026)
+## Where things stand (2 Jan 2027)
 
+- **Released on 2 January 2027: machine V2.4.16,** with screen V1.5.7 as before. Only change: no H9 in PID only mode. Not flashed to Skorch's machine, which has V2.4.15.
 - **Released on 31 December 2026: machine V2.4.15 and screen V1.5.7,** the builds on Skorch's machine and screen. His load cell is steady since its HX711 board runs on the ESP32's 3.3 V (30 December). That wire still has to be soldered.
 - **Released on 29 December 2026: machine V2.4.9 and screen V1.5.5,** the builds on Skorch's machine and screen. The web page's new names came after the tag v2.4.9: they are on `main` and in the SD card files.
 - **Released on 27 December 2026: machine V2.4.6 and screen V1.5.4** (before that V2.4.0 and V1.5.0, on 24 December). What it holds is in CHANGELOG.md, and what has

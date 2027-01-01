@@ -13,8 +13,8 @@ body:
     id: firmware
     attributes:
       label: Machine firmware version
-      description: At the bottom of the web page's Settings tab, for example V2.4.15
-      placeholder: V2.4.15
+      description: At the bottom of the web page's Settings tab, for example V2.4.16
+      placeholder: V2.4.16
     validations:
       required: true
   - type: input

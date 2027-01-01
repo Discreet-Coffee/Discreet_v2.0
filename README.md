@@ -1,6 +1,6 @@
 # Discreet ☕
 
-> **Latest release: V2.4.15 (31 Dec 2026),** for touchscreen [V1.5.7](https://github.com/Discreet-Coffee/Screen_Discreet/releases/tag/v1.5.7). You choose what weighs your shots, there is much more memory free, and the scale answers faster. Using a Bluetooth scale? Choose it once after updating ([release notes](https://github.com/Discreet-Coffee/Discreet_v2.0/releases/latest)). Still on V2.2.1? Please update: it is safer. Report anything odd on the [Discord](https://discreetcoffee.co.uk/discord).
+> **Latest release: V2.4.16 (2 Jan 2027),** for touchscreen [V1.5.7](https://github.com/Discreet-Coffee/Screen_Discreet/releases/tag/v1.5.7). Small change: no false H9 warning in PID only mode. Since V2.4.15 you choose what weighs your shots, there is much more memory free, and the scale answers faster. Using a Bluetooth scale? Choose it once after updating ([release notes](https://github.com/Discreet-Coffee/Discreet_v2.0/releases/latest)). Still on V2.2.1? Please update: it is safer. Report anything odd on the [Discord](https://discreetcoffee.co.uk/discord).
 
 A free ESP32 espresso machine controller: PID temperature control, pressure
 profiling, pre-infusion and bloom, a weight stop with a Bluetooth scale or a load cell,

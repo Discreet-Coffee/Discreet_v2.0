@@ -16,7 +16,7 @@ constexpr uint32_t kReadyDelayMs          = 2000;   // pause before the machine 
 // The firmware version, shown on the web page and the screen. Add 1 to the last
 // number for every build that is flashed. The middle number (a new feature) and the
 // first only change when Skorch decides.
-constexpr const char* kFirmwareVersion = "V2.4.15";
+constexpr const char* kFirmwareVersion = "V2.4.16";
 
 //  2. Control loop timing
 constexpr uint32_t kPressureIntervalMs    = 50;     // pressure read and pump control rate

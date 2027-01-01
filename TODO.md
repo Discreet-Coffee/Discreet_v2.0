@@ -47,6 +47,7 @@ plugged into the PC.** Claude's exact steps are in the workspace, `tools/release
   work too. Not needed on his board with the jumper on H (Skorch asked, 28 December)
 - [x] V2.4.9 and V1.5.5 released (29 December), with the website: the new names, the relay's jumper on L or H, and the pretend machine built again
 - [x] V2.4.15 and V1.5.7 released (31 December), with the website
+- [x] V2.4.16 released (2 January 2027), with the website: no H9 in PID only mode
 - [ ] Skorch: solder the 3.3 V wire to the HX711 (it is only pushed into the ESP32's socket)
 - [ ] Weight offset: 1 g left the two coffees of 31 December 0.9 and 2.2 g over; 2 g suggested
 - [ ] The first coffee of 31 December: one false scale reading of about -580 g just after the pump and valve switched, then half a second with none. After the stop, so no harm. Look for it in the next logs, above all in the middle of a shot

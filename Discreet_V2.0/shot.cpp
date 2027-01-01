@@ -170,7 +170,8 @@ void waitForOff(uint32_t nowMs) {
     faults::clear(FaultCode::kCrashedMidCoffee);
   } else if (!cutOff && !s_waitSaid && nowMs - s_waitSinceMs >= config::kStartSwitchOnWarnMs) {
     s_waitSaid = true;
-    faults::headsUp(HeadsUpCode::kBrewSwitchOnAtStart);
+    // (PID only: not said. The switch is read through the dimmer, and there may be none)
+    if (!settings::active().pidOnly) faults::headsUp(HeadsUpCode::kBrewSwitchOnAtStart);
   }
 }
 

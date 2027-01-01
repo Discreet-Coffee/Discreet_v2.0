@@ -14,6 +14,18 @@ need each other are named in both.
 
 ---
 
+## V2.4.16 (2027-01-02): no H9 in PID only mode
+
+Released on 2027-01-02. Goes with touchscreen V1.5.7, as V2.4.15 did.
+
+- **With PID ONLY on, heads-up H9 ("Brew switch was on at start-up") is no longer given** (Skorch). The brew switch is read through the pump dimmer, and a PID only build has none, so the warning could be false.
+- The pump still waits for the switch to be off once after a start-up. So in PID only with a dimmer fitted, and the brew switch on at start-up, it waits without saying why: turn the switch off and on.
+- The pressure gauge and settings stay on the pages in PID only (Skorch).
+- **Tested:** by GitHub's automatic run of the test suites. **Not tested:** on a real machine (Skorch: too small a change).
+- SD card files and touchscreen: no change.
+
+---
+
 ## V2.4.15 (2026-12-30): a freeze no longer stops the pump
 
 Released on 2026-12-31 with touchscreen V1.5.7. It holds everything from V2.4.10 on.
